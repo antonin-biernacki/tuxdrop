@@ -5,7 +5,7 @@ Each version has a matching milestone on GitHub.
 | Version | Content | Done when | Status |
 |---|---|---|---|
 | 0.0 | Skeleton: Meson and Cargo build, CI, license, minimal README | CI passes on the empty project | Done |
-| 0.1 | Daemon: receive files into `~/OwlyPost`, pending requests waiting for an answer, session D-Bus API | A photo sent from an iPhone is accepted with `busctl` | Planned |
+| 0.1 | Daemon: receive files into `~/OwlyPost`, pending requests waiting for an answer, session D-Bus API | A photo sent from an iPhone is accepted with `busctl` | Done |
 | 0.2 | Daemon: discovery and sending | A file reaches an iPhone through `busctl` | Planned |
 | 0.3 | GNOME Shell extension: Quick Settings toggle, visibility timer, notifications with Accept and Decline, compatibility state | Receiving works without a terminal | Planned |
 | 0.4 | GTK4 window to pick a receiver, Nautilus extension | Sending works without a terminal | Planned |
