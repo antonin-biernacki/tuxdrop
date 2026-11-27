@@ -10,6 +10,10 @@ publish = false
 
 [dependencies]
 owlypost-common = { path = "../common" }
+# owly comes from git, pinned to a commit: its crates on crates.io are older,
+# and owlyd, which holds the D-Bus client, is not published.
+owlyd = { git = "https://github.com/t4t5/owly", rev = "658980a647696bdc45ac92e106f83fd9234517fe" }
+futures-util = { version = "0.3", default-features = false }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "sync", "time"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
