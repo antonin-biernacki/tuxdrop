@@ -104,10 +104,10 @@ async fn run() -> Result<(), String> {
     Ok(())
 }
 
-/// Where received files go: `~/AirDrop`.
+/// Where received files go: `~/OwlyPost` (`DOWNLOAD_DIR` in `identifiers.env`).
 fn download_dir() -> Result<PathBuf, String> {
     let home = std::env::var_os("HOME").ok_or("HOME is not set")?;
-    Ok(PathBuf::from(home).join("AirDrop"))
+    Ok(PathBuf::from(home).join(owlypost_common::DOWNLOAD_DIR))
 }
 
 /// Where the daemon keeps its TLS identity: `$XDG_STATE_HOME/owlypost`.

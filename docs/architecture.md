@@ -76,7 +76,7 @@ busctl --user call io.github.antonin_biernacki.OwlyPost /io/github/antonin_biern
 
 ## Receiving
 
-While visible, the daemon runs owly-airdrop's receiver on the lease's link (`awdl0`), on TCP port 8771, and announces it over mDNS at the pace owlyd gives. The name shown on the iPhone is GNOME's device name (`PrettyHostname`), else the host name. Received files go to `~/AirDrop`; an existing file is never overwritten (`name (2).ext`). Photos and videos arrive in the most compatible formats (JPEG, H.264): the daemon announces legacy media capabilities. The TLS identity is kept in `$XDG_STATE_HOME/owlypost`.
+While visible, the daemon runs owly-airdrop's receiver on the lease's link (`awdl0`), on TCP port 8771, and announces it over mDNS at the pace owlyd gives. The name shown on the iPhone is GNOME's device name (`PrettyHostname`), else the host name. Received files go to `~/OwlyPost`; an existing file is never overwritten (`name (2).ext`). Photos and videos arrive in the most compatible formats (JPEG, H.264): the daemon announces legacy media capabilities. The TLS identity is kept in `$XDG_STATE_HOME/owlypost`.
 
 ## Radio lease
 

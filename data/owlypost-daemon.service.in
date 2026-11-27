@@ -25,5 +25,5 @@ PrivateTmp=yes
 ProtectSystem=strict
 ProtectHome=read-only
 StateDirectory=owlypost
-ExecStartPre=+/usr/bin/mkdir -p %h/AirDrop
-ReadWritePaths=%h/AirDrop
+ExecStartPre=+/usr/bin/mkdir -p %h/@DOWNLOAD_DIR@
+ReadWritePaths=%h/@DOWNLOAD_DIR@
