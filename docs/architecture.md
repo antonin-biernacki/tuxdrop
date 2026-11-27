@@ -78,8 +78,6 @@ busctl --user call io.github.antonin_biernacki.OwlyPost /io/github/antonin_biern
 
 While visible, the daemon runs owly-airdrop's receiver on the lease's link (`awdl0`), on TCP port 8771, and announces it over mDNS at the pace owlyd gives. The name shown on the iPhone is GNOME's device name (`PrettyHostname`), else the host name. Received files go to `~/OwlyPost`; an existing file is never overwritten (`name (2).ext`). Photos and videos arrive in the most compatible formats (JPEG, H.264): the daemon announces legacy media capabilities. The TLS identity and the mDNS service ID are kept in `$XDG_STATE_HOME/owlypost`. Keeping the service ID means that an iPhone which still remembers an earlier announcement updates that entry instead of listing the computer twice. When visibility stops, the daemon waits a second before giving the radio back, so that the mDNS goodbye can go out.
 
-Known issue: owly answers a declined request with `403`, and iOS 26 then keeps the transfer waiting instead of showing it as declined. With `401`, the iPhone shows it as declined at once. This is reported to owly.
-
 ## Radio lease
 
 The daemon takes owlyd's radio with no time limit of its own and keeps the visibility timer itself, so that a visibility period can change while it runs. owlyd ends the lease when the daemon leaves the bus, including after a crash. When the radio goes down on its own (card unplugged, failure), `State` goes back to `off`.
