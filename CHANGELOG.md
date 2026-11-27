@@ -7,6 +7,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added
+
+- Session daemon: owns its name on the session bus and serves a first `Version` property. A second daemon stops at once.
+- systemd user service and D-Bus activation file for the daemon, installed by Meson.
+
 ## [0.0.0] - 2026-11-26
 
 ### Added

@@ -41,6 +41,7 @@ custom_target(
   install_dir: get_option('libexecdir'),
 )
 
+subdir('data')
 subdir('shell-extension')
 
 test(

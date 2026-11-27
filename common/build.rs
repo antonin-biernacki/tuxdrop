@@ -30,6 +30,17 @@ fn main() {
         out.push_str(&format!("pub const {key}: &str = {value:?};\n"));
     }
 
+    // Derived identifiers.
+    let app_id = values["APP_ID"];
+    out.push_str(&format!(
+        "pub const DBUS_INTERFACE: &str = {:?};\n",
+        format!("{app_id}.Daemon1")
+    ));
+    out.push_str(&format!(
+        "pub const OBJECT_PATH: &str = {:?};\n",
+        format!("/{}", app_id.replace('.', "/"))
+    ));
+
     let dest = Path::new(&env::var("OUT_DIR").expect("OUT_DIR is set by cargo")).join("ids.rs");
     fs::write(dest, out).expect("cannot write ids.rs");
 }
