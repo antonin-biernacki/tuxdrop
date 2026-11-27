@@ -22,6 +22,16 @@ Nautilus extension -> receiver picker              |
 
 Settings are stored in GSettings and read by both the daemon and the extension.
 
+## Starting the daemon
+
+The daemon is a `systemd --user` service (`owlypost-daemon.service`) started by D-Bus activation: the first call to its name starts it. The unit has no `[Install]` section. Logs go to the journal:
+
+```bash
+journalctl --user -u owlypost-daemon
+```
+
+The log level is set with `OWLYPOST_LOG`, in `tracing` syntax (`debug`, `owlypost_daemon=trace`).
+
 ## Why a separate daemon
 
 A GNOME Shell extension runs inside the desktop process. Network code that parses data sent by strangers does not belong there. The daemon also works without the extension, and can be driven with `busctl`.

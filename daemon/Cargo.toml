@@ -10,6 +10,10 @@ publish = false
 
 [dependencies]
 owlypost-common = { path = "../common" }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "sync", "time"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+zbus = { version = "5", default-features = false, features = ["tokio"] }
 
 [lints]
 workspace = true

@@ -1,24 +1,25 @@
 //! Identifiers shared by the OwlyPost components.
 //!
-//! The values come from `identifiers.env` at the root of the repository.
+//! `APP_ID` and `EXTENSION_UUID` come from `identifiers.env` at the root of
+//! the repository. `DBUS_INTERFACE` and `OBJECT_PATH` are derived from `APP_ID`.
 
 include!(concat!(env!("OUT_DIR"), "/ids.rs"));
 
 /// Well-known name of the session daemon on the session bus.
 pub const DBUS_NAME: &str = APP_ID;
 
-/// Object path matching a D-Bus name: `a.b.C` becomes `/a/b/C`.
-pub fn object_path(name: &str) -> String {
-    format!("/{}", name.replace('.', "/"))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn object_path_replaces_dots() {
-        assert_eq!(object_path("org.example.App"), "/org/example/App");
+    fn object_path_matches_app_id() {
+        assert_eq!(OBJECT_PATH, format!("/{}", APP_ID.replace('.', "/")));
+    }
+
+    #[test]
+    fn interface_is_versioned_under_app_id() {
+        assert_eq!(DBUS_INTERFACE, format!("{APP_ID}.Daemon1"));
     }
 
     #[test]
