@@ -1,0 +1,8 @@
+{
+  "uuid": "@EXTENSION_UUID@",
+  "name": "OwlyPost",
+  "description": "Send and receive files with Apple devices, on top of owly.",
+  "shell-version": ["49", "50"],
+  "url": "https://github.com/antonin-biernacki/owlypost",
+  "version-name": "@VERSION@"
+}

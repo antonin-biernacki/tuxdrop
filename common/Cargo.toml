@@ -1,0 +1,12 @@
+[package]
+name = "owlypost-common"
+description = "Identifiers and types shared by the OwlyPost components"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
