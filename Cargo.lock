@@ -662,6 +662,7 @@ dependencies = [
  "owlyd",
  "owlypost-common",
  "rustls",
+ "tempfile",
  "tokio",
  "tracing",
  "tracing-subscriber",

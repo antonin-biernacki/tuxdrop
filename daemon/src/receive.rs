@@ -7,7 +7,7 @@
 use std::collections::HashMap;
 use std::io;
 use std::net::{Ipv6Addr, SocketAddrV6};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -143,7 +143,7 @@ impl Receiving {
         let (receiver, events) = Receiver::bind(socket, &identity, options).await?;
         let serve = tokio::spawn(receiver.run()).abort_handle();
 
-        let service_id = random_service_id()?;
+        let service_id = load_or_generate_service_id(&self.state_dir).await?;
         let burst = link.announce.as_ref().map(|a| mdns::Burst {
             count: a.count,
             interval: a.interval,
@@ -307,8 +307,53 @@ async fn pretty_hostname() -> Option<String> {
     (!name.is_empty()).then_some(name)
 }
 
-fn random_service_id() -> io::Result<String> {
+/// File in the state directory that keeps the service ID.
+const SERVICE_ID_FILE: &str = "service-id";
+
+/// The mDNS service ID, kept from one start to the next. A sender that
+/// still remembers an earlier announcement then updates that entry instead
+/// of listing the computer twice.
+async fn load_or_generate_service_id(state_dir: &Path) -> io::Result<String> {
+    let path = state_dir.join(SERVICE_ID_FILE);
+    match tokio::fs::read_to_string(&path).await {
+        Ok(text) if is_service_id(text.trim()) => return Ok(text.trim().to_owned()),
+        Ok(_) => tracing::warn!("{} is not a service ID, replacing it", path.display()),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+        Err(e) => return Err(e),
+    }
     let mut bytes = [0; 6];
     getrandom::fill(&mut bytes).map_err(|e| io::Error::other(e.to_string()))?;
-    Ok(mdns::service_id(bytes))
+    let id = mdns::service_id(bytes);
+    tokio::fs::write(&path, format!("{id}\n")).await?;
+    Ok(id)
+}
+
+/// 12 lowercase hexadecimal digits, as `mdns::service_id` makes them.
+fn is_service_id(text: &str) -> bool {
+    text.len() == 12 && text.chars().all(|c| matches!(c, '0'..='9' | 'a'..='f'))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn service_ids_are_twelve_hex_digits() {
+        assert!(is_service_id(&mdns::service_id([0xab, 1, 2, 3, 4, 0xff])));
+        assert!(!is_service_id(""));
+        assert!(!is_service_id("ABCDEF012345"));
+        assert!(!is_service_id("abcdef01234"));
+        assert!(!is_service_id("../../etc/xx"));
+    }
+
+    #[tokio::test]
+    async fn the_service_id_is_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        let first = load_or_generate_service_id(dir.path()).await.unwrap();
+        let second = load_or_generate_service_id(dir.path()).await.unwrap();
+        assert_eq!(first, second);
+        std::fs::write(dir.path().join(SERVICE_ID_FILE), "garbage").unwrap();
+        let third = load_or_generate_service_id(dir.path()).await.unwrap();
+        assert!(is_service_id(&third));
+    }
 }

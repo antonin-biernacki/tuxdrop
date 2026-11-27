@@ -12,6 +12,9 @@ use owlyd::api::{self, LinkInfo, RadioProxy};
 use tokio::task::AbortHandle;
 
 use crate::receive::{Receiving, Session};
+
+/// How long the mDNS goodbye has to leave before the radio is given back.
+const GOODBYE_DELAY: Duration = Duration::from_secs(1);
 use crate::wifi;
 
 /// Where visibility stands, as the `State` property says it.
@@ -169,9 +172,14 @@ impl Visibility {
         if let Some(timer) = &lease.timer {
             timer.abort();
         }
-        drop(lease.session.take());
+        let had_session = lease.session.take().is_some();
         (self.notify)();
         tracing::info!(lease = lease.id, "visibility stopped: {reason}");
+        if had_session {
+            // Dropping the session sends the mDNS goodbye. Leave it time to
+            // go out on awdl0 before the link goes away.
+            tokio::time::sleep(GOODBYE_DELAY).await;
+        }
         if let Some(radio) = radio
             && let Err(e) = radio.release(lease.id).await
         {
