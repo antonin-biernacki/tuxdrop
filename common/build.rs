@@ -5,7 +5,7 @@ use std::env;
 use std::fs;
 use std::path::Path;
 
-const KEYS: [&str; 2] = ["APP_ID", "EXTENSION_UUID"];
+const KEYS: [&str; 3] = ["APP_ID", "EXTENSION_UUID", "DOWNLOAD_DIR"];
 
 fn main() {
     let manifest_dir = env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR is set by cargo");

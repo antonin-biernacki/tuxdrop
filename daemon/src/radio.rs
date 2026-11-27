@@ -11,6 +11,10 @@ use futures_util::StreamExt;
 use owlyd::api::{self, LinkInfo, RadioProxy};
 use tokio::task::AbortHandle;
 
+use crate::receive::{Receiving, Session};
+
+/// How long the mDNS goodbye has to leave before the radio is given back.
+const GOODBYE_DELAY: Duration = Duration::from_secs(1);
 use crate::wifi;
 
 /// Where visibility stands, as the `State` property says it.
@@ -52,6 +56,7 @@ pub type Notify = Arc<dyn Fn() + Send + Sync>;
 pub struct Visibility {
     inner: Mutex<Inner>,
     notify: Notify,
+    receiving: Arc<Receiving>,
 }
 
 #[derive(Default)]
@@ -71,13 +76,16 @@ struct Lease {
     timer: Option<AbortHandle>,
     /// Wi-Fi connections that were up before the lease.
     wifi: Vec<wifi::Connection>,
+    /// The receiver on the lease's link. Dropped before the lease ends.
+    session: Option<Session>,
 }
 
 impl Visibility {
-    pub fn new(notify: Notify) -> Arc<Self> {
+    pub fn new(notify: Notify, receiving: Arc<Receiving>) -> Arc<Self> {
         Arc::new(Visibility {
             inner: Mutex::new(Inner::default()),
             notify,
+            receiving,
         })
     }
 
@@ -102,13 +110,6 @@ impl Visibility {
             .and_then(|l| l.until)
             .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
             .map_or(0, |d| d.as_secs())
-    }
-
-    /// The link of the current lease, for the receiver.
-    #[allow(dead_code)] // Used by receiving, in the next pull request.
-    pub fn link(&self) -> Option<LinkInfo> {
-        let inner = self.inner.lock().unwrap();
-        inner.lease.as_ref().map(|l| l.link.clone())
     }
 
     /// Becomes visible for `seconds`, 0 meaning until turned off. When
@@ -165,14 +166,20 @@ impl Visibility {
             let mut inner = self.inner.lock().unwrap();
             (inner.lease.take(), inner.radio.clone())
         };
-        let Some(lease) = lease else {
+        let Some(mut lease) = lease else {
             return;
         };
         if let Some(timer) = &lease.timer {
             timer.abort();
         }
+        let had_session = lease.session.take().is_some();
         (self.notify)();
         tracing::info!(lease = lease.id, "visibility stopped: {reason}");
+        if had_session {
+            // Dropping the session sends the mDNS goodbye. Leave it time to
+            // go out on awdl0 before the link goes away.
+            tokio::time::sleep(GOODBYE_DELAY).await;
+        }
         if let Some(radio) = radio
             && let Err(e) = radio.release(lease.id).await
         {
@@ -193,12 +200,13 @@ impl Visibility {
                 _ => None,
             }
         };
-        let Some(lease) = lease else {
+        let Some(mut lease) = lease else {
             return;
         };
         if let Some(timer) = &lease.timer {
             timer.abort();
         }
+        drop(lease.session.take());
         tracing::warn!(lease = id, "the radio went down: {reason}");
         (self.notify)();
         wifi::restore(lease.wifi).await;
@@ -214,6 +222,17 @@ impl Visibility {
                 "owlyd gave no link for the lease.".into(),
             ));
         };
+        let session = match self.receiving.start(&link).await {
+            Ok(session) => session,
+            Err(e) => {
+                let _ = radio.release(id).await;
+                wifi::restore(wifi).await;
+                return Err(StartError::NoRadio(format!(
+                    "Cannot receive on {}: {e}",
+                    link.interface
+                )));
+            }
+        };
         Ok((
             radio,
             Lease {
@@ -222,6 +241,7 @@ impl Visibility {
                 until: None,
                 timer: None,
                 wifi,
+                session: Some(session),
             },
         ))
     }

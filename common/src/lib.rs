@@ -1,6 +1,6 @@
 //! Identifiers shared by the OwlyPost components.
 //!
-//! `APP_ID` and `EXTENSION_UUID` come from `identifiers.env` at the root of
+//! `APP_ID`, `EXTENSION_UUID` and `DOWNLOAD_DIR` come from `identifiers.env` at the root of
 //! the repository. `DBUS_INTERFACE` and `OBJECT_PATH` are derived from `APP_ID`.
 
 include!(concat!(env!("OUT_DIR"), "/ids.rs"));
