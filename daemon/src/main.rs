@@ -1,11 +1,14 @@
 //! OwlyPost session daemon.
 //!
 //! Owns the daemon's name on the session bus and serves its API until it is
-//! stopped. Receiving and sending arrive in versions 0.1 and 0.2.
+//! stopped. On the way out, it gives the radio back.
 
 mod dbus;
+mod radio;
+mod wifi;
 
 use std::process::ExitCode;
+use std::sync::{Arc, OnceLock};
 
 use owlypost_common::{DBUS_NAME, OBJECT_PATH};
 use tokio::signal::unix::{SignalKind, signal};
@@ -42,9 +45,16 @@ async fn run() -> Result<(), String> {
     let connection = zbus::Connection::session()
         .await
         .map_err(|e| format!("cannot connect to the session bus: {e}"))?;
+    let session = Arc::new(OnceLock::new());
+    let visibility = radio::Visibility::new(notifier(session.clone()));
     connection
         .object_server()
-        .at(OBJECT_PATH, dbus::Daemon)
+        .at(
+            OBJECT_PATH,
+            dbus::Daemon {
+                visibility: visibility.clone(),
+            },
+        )
         .await
         .map_err(|e| format!("cannot serve {OBJECT_PATH}: {e}"))?;
     // Fail at once if another daemon runs, instead of queueing for the name.
@@ -55,6 +65,7 @@ async fn run() -> Result<(), String> {
     if reply != RequestNameReply::PrimaryOwner {
         return Err(format!("{DBUS_NAME} is already owned: another daemon runs"));
     }
+    let _ = session.set(connection.clone());
     tracing::info!(
         "owlypost-daemon {} serving {DBUS_NAME}",
         env!("CARGO_PKG_VERSION")
@@ -66,5 +77,21 @@ async fn run() -> Result<(), String> {
         _ = term.recv() => {}
     }
     tracing::info!("stopping");
+    visibility.stop("the daemon is stopping").await;
     Ok(())
+}
+
+/// Emits the changed properties on the session bus, once it is set up.
+fn notifier(session: Arc<OnceLock<zbus::Connection>>) -> radio::Notify {
+    Arc::new(move || {
+        let Some(connection) = session.get().cloned() else {
+            return;
+        };
+        tokio::spawn(async move {
+            let server = connection.object_server();
+            if let Ok(iface) = server.interface::<_, dbus::Daemon>(OBJECT_PATH).await {
+                dbus::emit_changes(iface.signal_emitter(), &*iface.get().await).await;
+            }
+        });
+    })
 }
