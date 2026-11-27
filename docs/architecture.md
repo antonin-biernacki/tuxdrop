@@ -46,24 +46,37 @@ Name and object path come from `identifiers.env`: name `io.github.antonin_bierna
 
 | Member | Kind | Meaning |
 |---|---|---|
-| `SetVisible(u seconds)` | Method | Takes the radio from owlyd and becomes visible for `seconds`, 0 meaning until `Stop`. When already visible, only the end changes |
-| `Stop()` | Method | Stops being visible and gives the radio back. Does nothing when off |
+| `SetVisible(u seconds)` | Method | Takes the radio from owlyd and becomes visible for `seconds`, 0 meaning until `Stop`. When already visible, only the end changes. While visible, the daemon receives |
+| `Stop()` | Method | Stops being visible and gives the radio back. Does nothing when off. Requests still waiting are declined |
+| `Answer(t id, b accept)` | Method | Accepts or declines an incoming request |
+| `IncomingRequest(t id, s sender, s model, a(sst) files, as urls, ay thumbnail)` | Signal | A nearby device wants to send files (name, type as a UTI, size in bytes, 0 if unknown) or links. `thumbnail` is the preview it attached, possibly empty |
+| `RequestWithdrawn(t id)` | Signal | The request ended before an answer: the sender left, or 30 s went by and it was declined |
+| `TransferDone(t id, as paths)` | Signal | The accepted files are in the download folder |
+| `UrlsReceived(t id, as urls)` | Signal | The accepted links. They are never opened without the user |
+| `TransferFailed(t id, s reason)` | Signal | The accepted transfer failed |
 | `Version` | Property, `s` | Version of the running daemon |
 | `State` | Property, `s` | `off`, `starting` or `visible` |
 | `VisibleUntil` | Property, `t` | End of visibility in seconds since the Unix epoch. 0 when off, or when visible until `Stop` |
 
-`State` and `VisibleUntil` emit `PropertiesChanged`. Errors are under `io.github.antonin_biernacki.OwlyPost.Error`: `Busy` (already starting, or another program holds the radio), `NotNow` (try again later, for example on the wrong Wi-Fi channel), `NoRadio`, `NotAuthorized`, `Unavailable` (owlyd can't be reached).
+`State` and `VisibleUntil` emit `PropertiesChanged`. Request ids are unique for the daemon's lifetime. Every string in `IncomingRequest` comes from the sender and must be escaped before display.
+
+Errors are under `io.github.antonin_biernacki.OwlyPost.Error`: `Busy` (already starting, or another program holds the radio), `NotNow` (try again later, for example on the wrong Wi-Fi channel), `NoRadio`, `NotAuthorized`, `Unavailable` (owlyd can't be reached), `UnknownRequest` (answered, withdrawn or timed out).
 
 ```bash
 busctl --user call io.github.antonin_biernacki.OwlyPost /io/github/antonin_biernacki/OwlyPost io.github.antonin_biernacki.OwlyPost.Daemon1 SetVisible u 600
-busctl --user get-property io.github.antonin_biernacki.OwlyPost /io/github/antonin_biernacki/OwlyPost io.github.antonin_biernacki.OwlyPost.Daemon1 State
+busctl --user monitor io.github.antonin_biernacki.OwlyPost
+busctl --user call io.github.antonin_biernacki.OwlyPost /io/github/antonin_biernacki/OwlyPost io.github.antonin_biernacki.OwlyPost.Daemon1 Answer tb 1 true
 ```
 
 ### Planned
 
-- Methods: `Browse(duration)`, `Send(files, receiver) -> transfer`, `Cancel(transfer)`, `Answer(request, accept)`.
-- Signals: `PeerFound`, `PeerLost`, `IncomingRequest(request, sender, files, thumbnail)`, `TransferProgress`, `TransferDone`, `TransferFailed`.
+- Methods: `Browse(duration)`, `Send(files, receiver) -> transfer`, `Cancel(transfer)`.
+- Signals: `PeerFound`, `PeerLost`, `TransferProgress`.
 - Property: `Compatibility` (taken from `Probe()` in `owlyd`).
+
+## Receiving
+
+While visible, the daemon runs owly-airdrop's receiver on the lease's link (`awdl0`), on TCP port 8771, and announces it over mDNS at the pace owlyd gives. The name shown on the iPhone is GNOME's device name (`PrettyHostname`), else the host name. Received files go to `~/AirDrop`; an existing file is never overwritten (`name (2).ext`). Photos and videos arrive in the most compatible formats (JPEG, H.264): the daemon announces legacy media capabilities. The TLS identity is kept in `$XDG_STATE_HOME/owlypost`.
 
 ## Radio lease
 
@@ -74,7 +87,7 @@ In exclusive mode, owlyd brings Wi-Fi back as root, which fails when the Wi-Fi p
 ## Security
 
 - Incoming requests need an explicit answer by default. There is no automatic acceptance for everyone.
-- Incoming data is parsed in the session daemon, with the user's rights, never in GNOME Shell and never as root. The user service is sandboxed by systemd, with write access limited to the download folder.
+- Incoming data is parsed in the session daemon, with the user's rights, never in GNOME Shell and never as root. The user service is sandboxed by systemd: the file system is read-only except the download folder and the state directory, and only Unix, IPv6 and netlink sockets are allowed.
 - Archives are extracted without absolute paths, `..` components or symbolic links, with limits on size and file count (done by `owly-airdrop`).
 - Visibility is limited in time by default, and an icon in the top bar shows it while it is on.
 - No telemetry. Logs stay local and never contain file contents.

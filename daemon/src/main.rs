@@ -5,8 +5,10 @@
 
 mod dbus;
 mod radio;
+mod receive;
 mod wifi;
 
+use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::{Arc, OnceLock};
 
@@ -45,14 +47,23 @@ async fn run() -> Result<(), String> {
     let connection = zbus::Connection::session()
         .await
         .map_err(|e| format!("cannot connect to the session bus: {e}"))?;
+    // owly-airdrop leaves the choice of crypto provider to the application.
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    let (notices, mut notices_rx) = tokio::sync::mpsc::unbounded_channel();
+    let receiving = Arc::new(receive::Receiving::new(
+        notices,
+        download_dir()?,
+        state_dir()?,
+    ));
     let session = Arc::new(OnceLock::new());
-    let visibility = radio::Visibility::new(notifier(session.clone()));
+    let visibility = radio::Visibility::new(notifier(session.clone()), receiving.clone());
     connection
         .object_server()
         .at(
             OBJECT_PATH,
             dbus::Daemon {
                 visibility: visibility.clone(),
+                inbox: receiving.inbox.clone(),
             },
         )
         .await
@@ -66,6 +77,18 @@ async fn run() -> Result<(), String> {
         return Err(format!("{DBUS_NAME} is already owned: another daemon runs"));
     }
     let _ = session.set(connection.clone());
+    let signals = connection.clone();
+    tokio::spawn(async move {
+        let server = signals.object_server();
+        let Ok(iface) = server.interface::<_, dbus::Daemon>(OBJECT_PATH).await else {
+            return;
+        };
+        while let Some(notice) = notices_rx.recv().await {
+            if let Err(e) = dbus::emit_notice(iface.signal_emitter(), notice).await {
+                tracing::warn!("cannot emit a signal: {e}");
+            }
+        }
+    });
     tracing::info!(
         "owlypost-daemon {} serving {DBUS_NAME}",
         env!("CARGO_PKG_VERSION")
@@ -79,6 +102,21 @@ async fn run() -> Result<(), String> {
     tracing::info!("stopping");
     visibility.stop("the daemon is stopping").await;
     Ok(())
+}
+
+/// Where received files go: `~/AirDrop`.
+fn download_dir() -> Result<PathBuf, String> {
+    let home = std::env::var_os("HOME").ok_or("HOME is not set")?;
+    Ok(PathBuf::from(home).join("AirDrop"))
+}
+
+/// Where the daemon keeps its TLS identity: `$XDG_STATE_HOME/owlypost`.
+fn state_dir() -> Result<PathBuf, String> {
+    std::env::var_os("XDG_STATE_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/state")))
+        .map(|dir| dir.join("owlypost"))
+        .ok_or_else(|| "neither XDG_STATE_HOME nor HOME is set".into())
 }
 
 /// Emits the changed properties on the session bus, once it is set up.
