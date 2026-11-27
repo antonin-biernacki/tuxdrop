@@ -7,6 +7,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.0.0] - 2026-11-26
+
 ### Added
 
 - Project skeleton: Cargo workspace, Meson build, GNOME Shell extension stub, CI.
+
+[Unreleased]: https://github.com/antonin-biernacki/owlypost/compare/v0.0.0...HEAD
+[0.0.0]: https://github.com/antonin-biernacki/owlypost/releases/tag/v0.0.0
