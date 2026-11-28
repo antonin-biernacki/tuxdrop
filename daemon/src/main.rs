@@ -3,6 +3,11 @@
 //! Owns the daemon's name on the session bus and serves its API until it is
 //! stopped. On the way out, it gives the radio back.
 
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "used by browsing and sending, next")
+)]
+mod ble;
 mod dbus;
 mod radio;
 mod receive;
