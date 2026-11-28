@@ -40,7 +40,7 @@ dbus-run-session -- bash -c '
   wait'
 ```
 
-The nested shell has a session bus of its own, so it starts a daemon of its own: the one of the desktop session is stopped first, so that both don't compete for the radio. Close the window to stop it. Enabling the extension there also enables it in the desktop session, from the next login, since both read the same settings.
+The nested shell has a session bus of its own, so it starts a daemon of its own: the one of the desktop session is stopped first, so that both don't compete for the radio. Close the window to stop it. Enabling the extension there may not last in the desktop session: after logging in again, check it with `gnome-extensions info owlypost@antonin-biernacki.github.io`, and turn it on with `gnome-extensions enable` if needed.
 
 JavaScript errors show in the terminal that started the nested shell. Before a commit, run the linter:
 

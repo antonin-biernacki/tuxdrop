@@ -1,6 +1,6 @@
-# Testing the daemon by hand
+# Testing by hand
 
-Until the GNOME Shell extension exists (version 0.3), the session daemon is driven with `busctl`. This guide receives a photo from an iPhone, then sends one to it, without any user interface.
+This guide first receives from an iPhone with the GNOME Shell extension, without a terminal. The rest drives the session daemon with `busctl`, to receive a photo then send one, without any user interface. Sending from the desktop arrives in version 0.4.
 
 ## Before starting
 
@@ -8,6 +8,30 @@ Until the GNOME Shell extension exists (version 0.3), the session daemon is driv
 - The iPhone is unlocked, near the computer, with AirDrop set to "Everyone for 10 Minutes".
 - TCP port 8771 is open on `awdl0` in the firewall. Fedora Workstation allows it by default.
 - To send: Bluetooth is available. The daemon turns it on for the time of the transfer if it is off.
+
+## Receive with the extension
+
+Install OwlyPost (see [development.md](development.md)), log out and back in, and check that the extension is enabled:
+
+```bash
+gnome-extensions info owlypost@antonin-biernacki.github.io
+```
+
+If it says it is not enabled, `gnome-extensions enable owlypost@antonin-biernacki.github.io` turns it on in the running session.
+
+1. Turn on the OwlyPost toggle in Quick Settings. Its subtitle shows the time left, and an icon shows in the top bar.
+2. On the iPhone, share a photo with AirDrop: the computer is listed under GNOME's device name.
+3. A notification shows the sender, the photo's thumbnail, and Decline and Accept. Accept: a second notification says the photo was received, and a click opens it. The photo is in `~/OwlyPost`.
+4. Send another photo and click Decline: nothing is written to `~/OwlyPost`.
+5. Send another photo and leave the notification: it goes away after 30 s, and the request is declined.
+6. Share a web page from Safari and accept it: a notification shows the link, and Open Link opens it in the default browser.
+7. Turn the toggle off: the top bar icon goes away.
+
+To follow what the daemon does meanwhile:
+
+```bash
+journalctl --user -u owlypost-daemon -f
+```
 
 ## Build and start the daemon
 

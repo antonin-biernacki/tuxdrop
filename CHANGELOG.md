@@ -7,6 +7,21 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-28
+
+### Added
+
+- GNOME Shell extension, for GNOME Shell 49, 50 and 51.
+- Quick Settings toggle to become visible, for 10 minutes or until turned off, as picked last in its menu. Its subtitle shows the time left, and an icon shows in the top bar while visible. The menu opens the OwlyPost folder. The toggle sits right after Bluetooth, with the other connections.
+- When visibility can't work, the toggle looks greyed out and its menu says why in plain words, with a link to `docs/troubleshooting.md` or to the cards owly supports. When the card would turn off the Wi-Fi in use, the toggle says so.
+- Notifications: an incoming request with the sender, what it offers, its thumbnail, and Decline and Accept. It goes away when the request is withdrawn or times out. Received files open with a click, shared web links with Open Link, and a failed transfer says why.
+- Daemon: properties `Compatibility`, `CompatibilityReason` and `TurnsWifiOff`, from owlyd's report, refreshed when the network or owlyd change.
+- `docs/troubleshooting.md`, and `docs/development.md` for installing in the home directory and trying the extension in a nested GNOME Shell.
+
+### Changed
+
+- Meson installs the user units in `<datadir>/systemd/user` for a prefix other than `/usr`, where systemd finds them.
+
 ## [0.2.0] - 2026-11-27
 
 ### Added
@@ -39,7 +54,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 - Project skeleton: Cargo workspace, Meson build, GNOME Shell extension stub, CI.
 
-[Unreleased]: https://github.com/antonin-biernacki/owlypost/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/antonin-biernacki/owlypost/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/antonin-biernacki/owlypost/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/antonin-biernacki/owlypost/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/antonin-biernacki/owlypost/compare/v0.0.0...v0.1.0
 [0.0.0]: https://github.com/antonin-biernacki/owlypost/releases/tag/v0.0.0
