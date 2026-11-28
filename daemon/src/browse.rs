@@ -11,7 +11,7 @@
 use std::collections::{HashMap, HashSet};
 use std::io;
 use std::net::SocketAddrV6;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -32,7 +32,7 @@ use crate::visibility::Notify;
 
 /// Apple's receivers listen here, and an AWDL peer with no mDNS is tried
 /// here (owly's docs/SPEC.md, MDNS-1 and DISC-5).
-const AIRDROP_PORT: u16 = 8770;
+pub const AIRDROP_PORT: u16 = 8770;
 
 /// How long a silent AWDL peer may hold up the others.
 const PEER_TIMEOUT: Duration = Duration::from_secs(3);
@@ -47,7 +47,6 @@ pub struct Peer {
     pub model: String,
     pub addr: SocketAddrV6,
     /// Its mDNS TXT flags, which decide how files are compressed.
-    #[cfg_attr(not(test), expect(dead_code, reason = "used by sending, next"))]
     pub flags: u32,
 }
 
@@ -123,7 +122,6 @@ impl Browsing {
     }
 
     /// A receiver found by browsing.
-    #[cfg_attr(not(test), expect(dead_code, reason = "used by sending, next"))]
     pub fn peer(&self, id: &str) -> Option<Peer> {
         self.peers.lock().unwrap().get(id).cloned()
     }
@@ -187,21 +185,12 @@ impl Browsing {
     async fn start(&self) -> Result<(Sender, Hold, ble::Registration), BrowseError> {
         // Without the advertisement no iPhone answers: say so at once.
         let advert = ble::advertise().await.map_err(BrowseError::Bluetooth)?;
-        let sender = self
-            .sender()
+        let sender = new_sender(&self.state_dir)
             .await
             .map_err(|e| BrowseError::Failed(e.to_string()))?;
         let hold = self.radio.hold().await.map_err(BrowseError::Radio)?;
         self.forget_all();
         Ok((sender, hold, advert))
-    }
-
-    async fn sender(&self) -> io::Result<Sender> {
-        tokio::fs::create_dir_all(&self.state_dir).await?;
-        let name = receive::computer_name().await;
-        // The service ID is reused as the sender's id (MDNS-3).
-        let id = receive::load_or_generate_service_id(&self.state_dir).await?;
-        Sender::new(sender::Config::new(name, id))
     }
 
     async fn run(
@@ -374,6 +363,15 @@ impl Browsing {
             let _ = self.notices.send(Notice::Lost { id });
         }
     }
+}
+
+/// owly-airdrop's sender, under the computer's name.
+pub async fn new_sender(state_dir: &Path) -> io::Result<Sender> {
+    tokio::fs::create_dir_all(state_dir).await?;
+    let name = receive::computer_name().await;
+    // The service ID is reused as the sender's id (MDNS-3).
+    let id = receive::load_or_generate_service_id(state_dir).await?;
+    Sender::new(sender::Config::new(name, id))
 }
 
 #[cfg(test)]
