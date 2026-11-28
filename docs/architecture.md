@@ -67,8 +67,11 @@ Name and object path come from `identifiers.env`: name `io.github.antonin_bierna
 | `State` | Property, `s` | `off`, `starting` or `visible` |
 | `VisibleUntil` | Property, `t` | End of visibility in seconds since the Unix epoch. 0 when off, or when visible until `Stop` |
 | `Browsing` | Property, `b` | Whether browsing is starting or running |
+| `Compatibility` | Property, `s` | Whether visibility can work now: `ready`, `no-card`, `not-ready` (for example Wi-Fi on a channel AirDrop can't use) or `unavailable` (owlyd can't be reached) |
+| `CompatibilityReason` | Property, `s` | Why not, in one sentence from owly. Empty when ready |
+| `TurnsWifiOff` | Property, `b` | Whether becoming visible turns off the Wi-Fi connection that is up now |
 
-`State`, `VisibleUntil` and `Browsing` emit `PropertiesChanged`. Request ids and transfer ids are unique for the daemon's lifetime. Peer ids are the receiver's mDNS instance or its AWDL address. Found receivers stay known after browsing ends, until the next browse. Every string in `IncomingRequest`, and the name and model in `PeerFound`, come from the other device and must be escaped before display.
+`State`, `VisibleUntil`, `Browsing`, `Compatibility`, `CompatibilityReason` and `TurnsWifiOff` emit `PropertiesChanged`. Request ids and transfer ids are unique for the daemon's lifetime. Peer ids are the receiver's mDNS instance or its AWDL address. Found receivers stay known after browsing ends, until the next browse. Every string in `IncomingRequest`, and the name and model in `PeerFound`, come from the other device and must be escaped before display.
 
 Errors are under `io.github.antonin_biernacki.OwlyPost.Error`: `Busy` (already starting, or another program holds the radio), `NotNow` (try again later, for example on the wrong Wi-Fi channel), `NoRadio`, `NotAuthorized`, `Unavailable` (owlyd can't be reached), `NoBluetooth` (no adapter, or Bluetooth is off and could not be turned on), `Failed`, `UnknownRequest` (answered, withdrawn or timed out), `UnknownPeer` (not found by browsing), `InvalidFiles` (no file, a relative path, or a file that can't be read), `UnknownTransfer` (not running).
 
@@ -80,9 +83,11 @@ busctl --user call io.github.antonin_biernacki.OwlyPost /io/github/antonin_biern
 
 ### Planned
 
-- Methods: `Browse(duration)`, `Send(files, receiver) -> transfer`, `Cancel(transfer)`.
-- Signals: `PeerFound`, `PeerLost`, `TransferProgress`.
-- Property: `Compatibility` (taken from `Probe()` in `owlyd`).
+- Signal: `TransferProgress`, for transfer progress in notifications (after 1.0).
+
+## Compatibility
+
+The daemon reads owlyd's `Probe()` report: the card, its mode, and what stands in the way, most fundamental first. The first item decides the state, and its sentence is the reason. Becoming visible turns Wi-Fi off when the card runs in exclusive mode (`exclusive` or `active-monitor`) and carries the Wi-Fi connection that is up. The report is refreshed when NetworkManager sees a device come or go or its state change, when owlyd comes or goes, and every minute. While the daemon holds the radio, the last report stands, since the probe would see the radio's own changes to Wi-Fi.
 
 ## Receiving
 

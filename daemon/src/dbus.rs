@@ -6,6 +6,7 @@ use zbus::interface;
 use zbus::object_server::SignalEmitter;
 
 use crate::browse::{self, BrowseError, Browsing};
+use crate::compat::Compatibility;
 use crate::radio::StartError;
 use crate::receive::{Inbox, Notice};
 use crate::send::{self, SendError, Sending};
@@ -17,6 +18,7 @@ pub struct Daemon {
     pub inbox: Arc<Inbox>,
     pub browsing: Arc<Browsing>,
     pub sending: Arc<Sending>,
+    pub compatibility: Arc<Compatibility>,
 }
 
 /// The API's errors. The prefix has to be a literal: a test checks it
@@ -241,6 +243,25 @@ impl Daemon {
     fn browsing(&self) -> bool {
         self.browsing.active()
     }
+
+    /// Whether visibility can work now: `ready`, `no-card`, `not-ready`
+    /// or `unavailable` (owlyd can't be reached).
+    #[zbus(property, name = "Compatibility")]
+    fn compatibility_state(&self) -> &str {
+        self.compatibility.report().state.as_str()
+    }
+
+    /// Why visibility can't work now, in one sentence. Empty when ready.
+    #[zbus(property)]
+    fn compatibility_reason(&self) -> String {
+        self.compatibility.report().reason
+    }
+
+    /// Whether becoming visible turns off the Wi-Fi connection that is up.
+    #[zbus(property)]
+    fn turns_wifi_off(&self) -> bool {
+        self.compatibility.report().turns_wifi_off
+    }
 }
 
 /// Emits `PropertiesChanged` for the properties that follow visibility and
@@ -249,6 +270,9 @@ pub async fn emit_changes(emitter: &SignalEmitter<'_>, daemon: &Daemon) {
     let _ = daemon.state_changed(emitter).await;
     let _ = daemon.visible_until_changed(emitter).await;
     let _ = daemon.browsing_changed(emitter).await;
+    let _ = daemon.compatibility_changed(emitter).await;
+    let _ = daemon.compatibility_reason_changed(emitter).await;
+    let _ = daemon.turns_wifi_off_changed(emitter).await;
 }
 
 /// What the daemon announces with a signal.
