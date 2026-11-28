@@ -2,7 +2,7 @@
 
 OwlyPost brings AirDrop-compatible file sharing to the GNOME desktop. It adds a Quick Settings toggle to become visible, a "Send with OwlyPost" entry in Nautilus and notifications to accept incoming files, on top of [owly](https://github.com/t4t5/owly).
 
-**Status: pre-alpha.** The session daemon receives files from an iPhone and sends files to it, but it has no user interface yet: it is driven with `busctl`. See the [roadmap](docs/roadmap.md).
+**Status: pre-alpha.** Receiving from an iPhone works from the GNOME desktop: a Quick Settings toggle and notifications. Sending works in the session daemon, but has no user interface yet: it is driven with `busctl`. See the [roadmap](docs/roadmap.md).
 
 OwlyPost is not affiliated with, authorized or endorsed by Apple Inc. AirDrop and Apple are trademarks of Apple Inc., registered in the U.S. and other countries. The name is only used to describe compatibility.
 
@@ -28,7 +28,9 @@ sudo meson install -C build
 
 ## Usage
 
-There is no user interface yet. Receiving from the GNOME desktop arrives in version 0.3, sending in version 0.4. Meanwhile, the daemon can be tested by hand with `busctl`: see [docs/testing.md](docs/testing.md). To install from a checkout and try the extension, see [docs/development.md](docs/development.md).
+To receive, turn on the OwlyPost toggle in Quick Settings. The computer is then listed on nearby iPhones, under GNOME's device name, for 10 minutes or until turned off, as picked in the toggle's menu. Each incoming request shows a notification with Decline and Accept, and received files go to `~/OwlyPost`. When visibility can't work, the toggle's menu says why.
+
+Sending from the desktop arrives in version 0.4. Meanwhile, the daemon can send with `busctl`: see [docs/testing.md](docs/testing.md). To install from a checkout and try the extension, see [docs/development.md](docs/development.md). When something goes wrong, see [docs/troubleshooting.md](docs/troubleshooting.md).
 
 ## Architecture
 
