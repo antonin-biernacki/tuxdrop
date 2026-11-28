@@ -5,13 +5,16 @@ use std::sync::Arc;
 use zbus::interface;
 use zbus::object_server::SignalEmitter;
 
-use crate::radio::{StartError, Visibility};
+use crate::browse::{self, BrowseError, Browsing};
+use crate::radio::StartError;
 use crate::receive::{Inbox, Notice};
+use crate::visibility::Visibility;
 
 /// The object served at `owlypost_common::OBJECT_PATH`.
 pub struct Daemon {
     pub visibility: Arc<Visibility>,
     pub inbox: Arc<Inbox>,
+    pub browsing: Arc<Browsing>,
 }
 
 /// The API's errors. The prefix has to be a literal: a test checks it
@@ -32,6 +35,12 @@ pub enum Error {
     NotAuthorized(String),
     /// owlyd can't be reached: owly is probably not installed.
     Unavailable(String),
+    /// No Bluetooth adapter, or Bluetooth is off and could not be turned
+    /// on. Nearby iPhones only answer once a Bluetooth advertisement has
+    /// woken them.
+    NoBluetooth(String),
+    /// Something else failed.
+    Failed(String),
     /// No request with this id is waiting: answered, withdrawn or timed out.
     UnknownRequest(String),
 }
@@ -44,6 +53,17 @@ impl From<StartError> for Error {
             StartError::NoRadio(m) => Error::NoRadio(m),
             StartError::NotAuthorized(m) => Error::NotAuthorized(m),
             StartError::Unavailable(m) => Error::Unavailable(m),
+        }
+    }
+}
+
+impl From<BrowseError> for Error {
+    fn from(e: BrowseError) -> Self {
+        match e {
+            BrowseError::Busy(m) => Error::Busy(m),
+            BrowseError::Radio(e) => e.into(),
+            BrowseError::Bluetooth(e) => Error::NoBluetooth(e.to_string()),
+            BrowseError::Failed(m) => Error::Failed(m),
         }
     }
 }
@@ -62,6 +82,14 @@ impl Daemon {
     /// Stops being visible and gives the radio back.
     async fn stop(&self) {
         self.visibility.stop("asked to stop").await;
+    }
+
+    /// Looks for nearby receivers for `seconds`, 0 meaning to stop. When
+    /// already browsing, only the end changes. Receivers found earlier are
+    /// forgotten, with `PeerLost`, when a new browse starts.
+    async fn browse(&self, seconds: u32) -> Result<(), Error> {
+        self.browsing.browse(seconds).await?;
+        Ok(())
     }
 
     /// Accepts or declines the incoming request `id`.
@@ -120,6 +148,20 @@ impl Daemon {
         reason: &str,
     ) -> zbus::Result<()>;
 
+    /// A receiver answered while browsing: `name` and `model` are its own,
+    /// to escape before display. Sent again if they change.
+    #[zbus(signal)]
+    async fn peer_found(
+        emitter: &SignalEmitter<'_>,
+        id: &str,
+        name: &str,
+        model: &str,
+    ) -> zbus::Result<()>;
+
+    /// The receiver `id` went away, or a new browse started.
+    #[zbus(signal)]
+    async fn peer_lost(emitter: &SignalEmitter<'_>, id: &str) -> zbus::Result<()>;
+
     /// The daemon's version.
     #[zbus(property)]
     fn version(&self) -> &str {
@@ -138,18 +180,44 @@ impl Daemon {
     fn visible_until(&self) -> u64 {
         self.visibility.visible_until()
     }
+
+    /// Whether browsing is starting or running.
+    #[zbus(property)]
+    fn browsing(&self) -> bool {
+        self.browsing.active()
+    }
 }
 
-/// Emits `PropertiesChanged` for the properties that follow visibility.
+/// Emits `PropertiesChanged` for the properties that follow visibility and
+/// browsing.
 pub async fn emit_changes(emitter: &SignalEmitter<'_>, daemon: &Daemon) {
     let _ = daemon.state_changed(emitter).await;
     let _ = daemon.visible_until_changed(emitter).await;
+    let _ = daemon.browsing_changed(emitter).await;
 }
 
-/// Emits the signal for a receiving notice.
-pub async fn emit_notice(emitter: &SignalEmitter<'_>, notice: Notice) -> zbus::Result<()> {
-    match notice {
-        Notice::Incoming(i) => {
+/// What the daemon announces with a signal.
+pub enum Signal {
+    Receive(Notice),
+    Browse(browse::Notice),
+}
+
+impl From<Notice> for Signal {
+    fn from(n: Notice) -> Self {
+        Signal::Receive(n)
+    }
+}
+
+impl From<browse::Notice> for Signal {
+    fn from(n: browse::Notice) -> Self {
+        Signal::Browse(n)
+    }
+}
+
+/// Emits the signal for a notice.
+pub async fn emit(emitter: &SignalEmitter<'_>, signal: Signal) -> zbus::Result<()> {
+    match signal {
+        Signal::Receive(Notice::Incoming(i)) => {
             Daemon::incoming_request(
                 emitter,
                 i.id,
@@ -161,10 +229,20 @@ pub async fn emit_notice(emitter: &SignalEmitter<'_>, notice: Notice) -> zbus::R
             )
             .await
         }
-        Notice::Withdrawn { id } => Daemon::request_withdrawn(emitter, id).await,
-        Notice::Done { id, paths } => Daemon::transfer_done(emitter, id, paths).await,
-        Notice::Urls { id, urls } => Daemon::urls_received(emitter, id, urls).await,
-        Notice::Failed { id, reason } => Daemon::transfer_failed(emitter, id, &reason).await,
+        Signal::Receive(Notice::Withdrawn { id }) => Daemon::request_withdrawn(emitter, id).await,
+        Signal::Receive(Notice::Done { id, paths }) => {
+            Daemon::transfer_done(emitter, id, paths).await
+        }
+        Signal::Receive(Notice::Urls { id, urls }) => {
+            Daemon::urls_received(emitter, id, urls).await
+        }
+        Signal::Receive(Notice::Failed { id, reason }) => {
+            Daemon::transfer_failed(emitter, id, &reason).await
+        }
+        Signal::Browse(browse::Notice::Found { id, name, model }) => {
+            Daemon::peer_found(emitter, &id, &name, &model).await
+        }
+        Signal::Browse(browse::Notice::Lost { id }) => Daemon::peer_lost(emitter, &id).await,
     }
 }
 

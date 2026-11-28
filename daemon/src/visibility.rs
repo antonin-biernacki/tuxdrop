@@ -1,0 +1,237 @@
+//! Visibility: receiving on a share of owlyd's radio for a while.
+//!
+//! The daemon keeps the timer, so that a visibility period can be changed
+//! while it runs.
+
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use tokio::task::AbortHandle;
+
+use crate::radio::{Hold, Radio, StartError};
+use crate::receive::{Receiving, Session};
+
+/// How long the mDNS goodbye has to leave before the radio is given back.
+const GOODBYE_DELAY: Duration = Duration::from_secs(1);
+
+/// Where visibility stands, as the `State` property says it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum State {
+    Off,
+    Starting,
+    Visible,
+}
+
+impl State {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            State::Off => "off",
+            State::Starting => "starting",
+            State::Visible => "visible",
+        }
+    }
+}
+
+/// Called after every change, to emit the properties that changed.
+pub type Notify = Arc<dyn Fn() + Send + Sync>;
+
+pub struct Visibility {
+    inner: Mutex<Inner>,
+    notify: Notify,
+    radio: Arc<Radio>,
+    receiving: Arc<Receiving>,
+}
+
+#[derive(Default)]
+struct Inner {
+    starting: bool,
+    visible: Option<Visible>,
+}
+
+struct Visible {
+    hold: Hold,
+    /// `None`: until turned off.
+    until: Option<SystemTime>,
+    timer: Option<AbortHandle>,
+    /// The receiver on the lease's link. Dropped before the share is given
+    /// back.
+    session: Option<Session>,
+}
+
+impl Visibility {
+    pub fn new(notify: Notify, radio: Arc<Radio>, receiving: Arc<Receiving>) -> Arc<Self> {
+        let this = Arc::new(Visibility {
+            inner: Mutex::new(Inner::default()),
+            notify,
+            radio,
+            receiving,
+        });
+        let mut lost = this.radio.lost();
+        let weak = Arc::downgrade(&this);
+        tokio::spawn(async move {
+            while lost.changed().await.is_ok() {
+                let id = *lost.borrow_and_update();
+                let Some(this) = weak.upgrade() else { return };
+                this.lost(id);
+            }
+        });
+        this
+    }
+
+    pub fn state(&self) -> State {
+        let inner = self.inner.lock().unwrap();
+        if inner.visible.is_some() {
+            State::Visible
+        } else if inner.starting {
+            State::Starting
+        } else {
+            State::Off
+        }
+    }
+
+    /// Seconds since the Unix epoch. 0 when off, or visible until turned
+    /// off.
+    pub fn visible_until(&self) -> u64 {
+        let inner = self.inner.lock().unwrap();
+        inner
+            .visible
+            .as_ref()
+            .and_then(|v| v.until)
+            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+            .map_or(0, |d| d.as_secs())
+    }
+
+    /// Becomes visible for `seconds`, 0 meaning until turned off. When
+    /// already visible, only the end changes.
+    pub async fn set_visible(self: &Arc<Self>, seconds: u32) -> Result<(), StartError> {
+        {
+            let mut inner = self.inner.lock().unwrap();
+            if inner.starting {
+                return Err(StartError::Busy("Visibility is already starting.".into()));
+            }
+            if let Some(visible) = inner.visible.as_mut() {
+                self.set_timer(visible, seconds);
+                drop(inner);
+                tracing::info!("visibility changed: {}", describe(seconds));
+                (self.notify)();
+                return Ok(());
+            }
+            inner.starting = true;
+        }
+        (self.notify)();
+
+        let result = self.start().await;
+        let mut inner = self.inner.lock().unwrap();
+        inner.starting = false;
+        match result {
+            Ok(mut visible) => {
+                tracing::info!(
+                    lease = visible.hold.id,
+                    "visible on {}: {}",
+                    visible.hold.link.interface,
+                    describe(seconds)
+                );
+                self.set_timer(&mut visible, seconds);
+                inner.visible = Some(visible);
+                drop(inner);
+                (self.notify)();
+                Ok(())
+            }
+            Err(e) => {
+                drop(inner);
+                tracing::warn!("visibility didn't start: {e:?}");
+                (self.notify)();
+                Err(e)
+            }
+        }
+    }
+
+    /// Stops being visible and gives the share of the radio back. Nothing
+    /// happens when already off.
+    pub async fn stop(&self, reason: &str) {
+        let visible = self.inner.lock().unwrap().visible.take();
+        let Some(mut visible) = visible else {
+            return;
+        };
+        if let Some(timer) = &visible.timer {
+            timer.abort();
+        }
+        let had_session = visible.session.take().is_some();
+        (self.notify)();
+        tracing::info!(lease = visible.hold.id, "visibility stopped: {reason}");
+        if had_session {
+            // Dropping the session sends the mDNS goodbye. Leave it time to
+            // go out on awdl0 before the link may go away.
+            tokio::time::sleep(GOODBYE_DELAY).await;
+        }
+        visible.hold.release().await;
+    }
+
+    /// The radio ended lease `id` on its own.
+    fn lost(&self, id: u64) {
+        let visible = {
+            let mut inner = self.inner.lock().unwrap();
+            match &inner.visible {
+                Some(v) if v.hold.id == id => inner.visible.take(),
+                _ => None,
+            }
+        };
+        let Some(visible) = visible else {
+            return;
+        };
+        if let Some(timer) = &visible.timer {
+            timer.abort();
+        }
+        tracing::warn!(lease = id, "visibility stopped: the radio went down");
+        drop(visible);
+        (self.notify)();
+    }
+
+    async fn start(&self) -> Result<Visible, StartError> {
+        let hold = self.radio.hold().await?;
+        let session = match self.receiving.start(&hold.link).await {
+            Ok(session) => session,
+            Err(e) => {
+                let message = format!("Cannot receive on {}: {e}", hold.link.interface);
+                hold.release().await;
+                return Err(StartError::NoRadio(message));
+            }
+        };
+        Ok(Visible {
+            hold,
+            until: None,
+            timer: None,
+            session: Some(session),
+        })
+    }
+
+    fn set_timer(self: &Arc<Self>, visible: &mut Visible, seconds: u32) {
+        if let Some(timer) = visible.timer.take() {
+            timer.abort();
+        }
+        if seconds == 0 {
+            visible.until = None;
+            return;
+        }
+        let duration = Duration::from_secs(seconds.into());
+        visible.until = Some(SystemTime::now() + duration);
+        let this = Arc::downgrade(self);
+        let task = tokio::spawn(async move {
+            tokio::time::sleep(duration).await;
+            // `stop` aborts this timer: it runs in a task of its own, or it
+            // would be cancelled before giving the radio back.
+            if let Some(this) = this.upgrade() {
+                tokio::spawn(async move { this.stop("time is up").await });
+            }
+        });
+        visible.timer = Some(task.abort_handle());
+    }
+}
+
+fn describe(seconds: u32) -> String {
+    if seconds == 0 {
+        "until turned off".into()
+    } else {
+        format!("for {seconds} s")
+    }
+}
