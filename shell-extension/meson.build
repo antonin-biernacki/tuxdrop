@@ -4,6 +4,8 @@ extension_conf = configuration_data()
 extension_conf.set('APP_ID', ids['APP_ID'])
 extension_conf.set('EXTENSION_UUID', ids['EXTENSION_UUID'])
 extension_conf.set('VERSION', meson.project_version())
+extension_conf.set('DOWNLOAD_DIR', ids['DOWNLOAD_DIR'])
+extension_conf.set('GETTEXT_DOMAIN', meson.project_name())
 
 foreach name : ['metadata.json', 'config.js']
   configure_file(
@@ -14,4 +16,4 @@ foreach name : ['metadata.json', 'config.js']
   )
 endforeach
 
-install_data('extension.js', install_dir: extension_dir)
+install_data('extension.js', 'daemon.js', 'visibility.js', install_dir: extension_dir)

@@ -32,6 +32,12 @@ journalctl --user -u owlypost-daemon
 
 The log level is set with `OWLYPOST_LOG`, in `tracing` syntax (`debug`, `owlypost_daemon=trace`).
 
+## GNOME Shell extension
+
+The extension adds a toggle to Quick Settings, and an icon to the top bar while the computer is visible. Clicking the toggle turns visibility on for the period picked last in its menu (10 minutes, or until turned off), or turns it off. Its subtitle shows the time left. It reads the daemon's `State` and `VisibleUntil`, and creating its D-Bus proxy starts the daemon through D-Bus activation.
+
+GNOME Shell's API puts the toggles of extensions last. The extension moves its own toggle right after Bluetooth, or after the network toggles without Bluetooth, with the other connections. This reads GNOME Shell's own indicators, which are not part of its API: if they aren't found, the toggle stays last.
+
 ## Why a separate daemon
 
 A GNOME Shell extension runs inside the desktop process. Network code that parses data sent by strangers does not belong there. The daemon also works without the extension, and can be driven with `busctl`.

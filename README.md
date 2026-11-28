@@ -10,7 +10,7 @@ OwlyPost is not affiliated with, authorized or endorsed by Apple Inc. AirDrop an
 
 - A Wi-Fi card supported by owly. See the [list of tested cards](https://github.com/t4t5/owly#supported-hardware) and check yours with `owly doctor`.
 - [owly](https://github.com/t4t5/owly) installed, with its `owlyd` system service.
-- GNOME 49 or 50.
+- GNOME 49, 50 or 51.
 - To build: Rust 1.88 or later, Meson 1.4 or later, Ninja.
 
 ## Installation
@@ -28,7 +28,7 @@ sudo meson install -C build
 
 ## Usage
 
-There is no user interface yet. Receiving from the GNOME desktop arrives in version 0.3, sending in version 0.4. Meanwhile, the daemon can be tested by hand with `busctl`: see [docs/testing.md](docs/testing.md).
+There is no user interface yet. Receiving from the GNOME desktop arrives in version 0.3, sending in version 0.4. Meanwhile, the daemon can be tested by hand with `busctl`: see [docs/testing.md](docs/testing.md). To install from a checkout and try the extension, see [docs/development.md](docs/development.md).
 
 ## Architecture
 
