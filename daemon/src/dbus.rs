@@ -8,6 +8,7 @@ use zbus::object_server::SignalEmitter;
 use crate::browse::{self, BrowseError, Browsing};
 use crate::radio::StartError;
 use crate::receive::{Inbox, Notice};
+use crate::send::{self, SendError, Sending};
 use crate::visibility::Visibility;
 
 /// The object served at `owlypost_common::OBJECT_PATH`.
@@ -15,6 +16,7 @@ pub struct Daemon {
     pub visibility: Arc<Visibility>,
     pub inbox: Arc<Inbox>,
     pub browsing: Arc<Browsing>,
+    pub sending: Arc<Sending>,
 }
 
 /// The API's errors. The prefix has to be a literal: a test checks it
@@ -39,6 +41,12 @@ pub enum Error {
     /// on. Nearby iPhones only answer once a Bluetooth advertisement has
     /// woken them.
     NoBluetooth(String),
+    /// No receiver with this id was found by browsing.
+    UnknownPeer(String),
+    /// No file, a relative path, or a file that can't be read.
+    InvalidFiles(String),
+    /// No transfer with this id is running.
+    UnknownTransfer(String),
     /// Something else failed.
     Failed(String),
     /// No request with this id is waiting: answered, withdrawn or timed out.
@@ -68,6 +76,18 @@ impl From<BrowseError> for Error {
     }
 }
 
+impl From<SendError> for Error {
+    fn from(e: SendError) -> Self {
+        match e {
+            SendError::UnknownPeer(m) => Error::UnknownPeer(m),
+            SendError::InvalidFiles(m) => Error::InvalidFiles(m),
+            SendError::Bluetooth(e) => Error::NoBluetooth(e.to_string()),
+            SendError::Radio(e) => e.into(),
+            SendError::Failed(m) => Error::Failed(m),
+        }
+    }
+}
+
 // The interface name has to be a literal here. A test checks that it still
 // matches `owlypost_common::DBUS_INTERFACE` after a rename.
 #[interface(name = "io.github.antonin_biernacki.OwlyPost.Daemon1")]
@@ -90,6 +110,24 @@ impl Daemon {
     async fn browse(&self, seconds: u32) -> Result<(), Error> {
         self.browsing.browse(seconds).await?;
         Ok(())
+    }
+
+    /// Sends `files`, absolute paths, to `receiver`, an id from
+    /// `PeerFound`. Returns the transfer's id at once; the outcome comes
+    /// with `SendDone`, `SendDeclined` or `SendFailed`.
+    async fn send(&self, files: Vec<String>, receiver: &str) -> Result<u64, Error> {
+        Ok(self.sending.send(files, receiver).await?)
+    }
+
+    /// Cancels transfer `id`, which ends with `SendFailed`.
+    fn cancel(&self, id: u64) -> Result<(), Error> {
+        if self.sending.cancel(id) {
+            Ok(())
+        } else {
+            Err(Error::UnknownTransfer(format!(
+                "No transfer {id} is running."
+            )))
+        }
     }
 
     /// Accepts or declines the incoming request `id`.
@@ -162,6 +200,22 @@ impl Daemon {
     #[zbus(signal)]
     async fn peer_lost(emitter: &SignalEmitter<'_>, id: &str) -> zbus::Result<()>;
 
+    /// The receiver accepted transfer `id`: the upload starts.
+    #[zbus(signal)]
+    async fn send_accepted(emitter: &SignalEmitter<'_>, id: u64) -> zbus::Result<()>;
+
+    /// The receiver declined transfer `id`, or did not answer in time.
+    #[zbus(signal)]
+    async fn send_declined(emitter: &SignalEmitter<'_>, id: u64) -> zbus::Result<()>;
+
+    /// Transfer `id` reached the receiver.
+    #[zbus(signal)]
+    async fn send_done(emitter: &SignalEmitter<'_>, id: u64) -> zbus::Result<()>;
+
+    /// Transfer `id` failed or was cancelled.
+    #[zbus(signal)]
+    async fn send_failed(emitter: &SignalEmitter<'_>, id: u64, reason: &str) -> zbus::Result<()>;
+
     /// The daemon's version.
     #[zbus(property)]
     fn version(&self) -> &str {
@@ -200,6 +254,13 @@ pub async fn emit_changes(emitter: &SignalEmitter<'_>, daemon: &Daemon) {
 pub enum Signal {
     Receive(Notice),
     Browse(browse::Notice),
+    Send(send::Notice),
+}
+
+impl From<send::Notice> for Signal {
+    fn from(n: send::Notice) -> Self {
+        Signal::Send(n)
+    }
 }
 
 impl From<Notice> for Signal {
@@ -243,6 +304,12 @@ pub async fn emit(emitter: &SignalEmitter<'_>, signal: Signal) -> zbus::Result<(
             Daemon::peer_found(emitter, &id, &name, &model).await
         }
         Signal::Browse(browse::Notice::Lost { id }) => Daemon::peer_lost(emitter, &id).await,
+        Signal::Send(send::Notice::Accepted { id }) => Daemon::send_accepted(emitter, id).await,
+        Signal::Send(send::Notice::Declined { id }) => Daemon::send_declined(emitter, id).await,
+        Signal::Send(send::Notice::Done { id }) => Daemon::send_done(emitter, id).await,
+        Signal::Send(send::Notice::Failed { id, reason }) => {
+            Daemon::send_failed(emitter, id, &reason).await
+        }
     }
 }
 

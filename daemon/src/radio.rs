@@ -150,6 +150,21 @@ impl Radio {
         wifi::restore(h.wifi).await;
     }
 
+    /// Gives the lease back whoever still holds a share, when the daemon
+    /// stops: shares dropped just before give theirs back from tasks that
+    /// may not get to run.
+    pub async fn shutdown(&self) {
+        let Some(h) = self.held.lock().await.take() else {
+            return;
+        };
+        let radio = self.proxy.lock().unwrap().clone();
+        if let Some(radio) = radio {
+            let _ = radio.release(h.id).await;
+        }
+        tracing::info!(lease = h.id, "gave the radio back");
+        wifi::restore(h.wifi).await;
+    }
+
     async fn on_lost(&self, id: u64, reason: &str) {
         let h = {
             let mut held = self.held.lock().await;

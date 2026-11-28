@@ -49,6 +49,8 @@ Name and object path come from `identifiers.env`: name `io.github.antonin_bierna
 | `SetVisible(u seconds)` | Method | Takes the radio from owlyd and becomes visible for `seconds`, 0 meaning until `Stop`. When already visible, only the end changes. While visible, the daemon receives |
 | `Stop()` | Method | Stops being visible and gives the radio back, unless browsing still uses it. Does nothing when off. Requests still waiting are declined |
 | `Browse(u seconds)` | Method | Looks for nearby receivers for `seconds`, 0 meaning to stop. When already browsing, only the end changes. Takes the radio for the time of the browse, or shares it when visible |
+| `Send(as files, s receiver) -> t` | Method | Sends files, as absolute paths, to a receiver from `PeerFound`. Returns the transfer id at once. Takes the radio for the time of the transfer, or shares it. Does not require being visible |
+| `Cancel(t id)` | Method | Cancels a running transfer, which ends with `SendFailed` |
 | `Answer(t id, b accept)` | Method | Accepts or declines an incoming request |
 | `IncomingRequest(t id, s sender, s model, a(sst) files, as urls, ay thumbnail)` | Signal | A nearby device wants to send files (name, type as a UTI, size in bytes, 0 if unknown) or links. `thumbnail` is the preview it attached, possibly empty |
 | `RequestWithdrawn(t id)` | Signal | The request ended before an answer: the sender left, or 30 s went by and it was declined |
@@ -57,14 +59,18 @@ Name and object path come from `identifiers.env`: name `io.github.antonin_bierna
 | `TransferFailed(t id, s reason)` | Signal | The accepted transfer failed |
 | `PeerFound(s id, s name, s model)` | Signal | A receiver answered while browsing. `model` may be empty. Sent again if its name or model changes |
 | `PeerLost(s id)` | Signal | The receiver went away, or a new browse started |
+| `SendAccepted(t id)` | Signal | The receiver accepted the transfer: the upload starts |
+| `SendDeclined(t id)` | Signal | The receiver declined, or did not answer in time |
+| `SendDone(t id)` | Signal | The files reached the receiver |
+| `SendFailed(t id, s reason)` | Signal | The transfer failed, or was cancelled |
 | `Version` | Property, `s` | Version of the running daemon |
 | `State` | Property, `s` | `off`, `starting` or `visible` |
 | `VisibleUntil` | Property, `t` | End of visibility in seconds since the Unix epoch. 0 when off, or when visible until `Stop` |
 | `Browsing` | Property, `b` | Whether browsing is starting or running |
 
-`State`, `VisibleUntil` and `Browsing` emit `PropertiesChanged`. Request ids are unique for the daemon's lifetime. Peer ids are the receiver's mDNS instance or its AWDL address. Found receivers stay known after browsing ends, until the next browse. Every string in `IncomingRequest`, and the name and model in `PeerFound`, come from the other device and must be escaped before display.
+`State`, `VisibleUntil` and `Browsing` emit `PropertiesChanged`. Request ids and transfer ids are unique for the daemon's lifetime. Peer ids are the receiver's mDNS instance or its AWDL address. Found receivers stay known after browsing ends, until the next browse. Every string in `IncomingRequest`, and the name and model in `PeerFound`, come from the other device and must be escaped before display.
 
-Errors are under `io.github.antonin_biernacki.OwlyPost.Error`: `Busy` (already starting, or another program holds the radio), `NotNow` (try again later, for example on the wrong Wi-Fi channel), `NoRadio`, `NotAuthorized`, `Unavailable` (owlyd can't be reached), `NoBluetooth` (no adapter, or Bluetooth is off and could not be turned on), `Failed`, `UnknownRequest` (answered, withdrawn or timed out).
+Errors are under `io.github.antonin_biernacki.OwlyPost.Error`: `Busy` (already starting, or another program holds the radio), `NotNow` (try again later, for example on the wrong Wi-Fi channel), `NoRadio`, `NotAuthorized`, `Unavailable` (owlyd can't be reached), `NoBluetooth` (no adapter, or Bluetooth is off and could not be turned on), `Failed`, `UnknownRequest` (answered, withdrawn or timed out), `UnknownPeer` (not found by browsing), `InvalidFiles` (no file, a relative path, or a file that can't be read), `UnknownTransfer` (not running).
 
 ```bash
 busctl --user call io.github.antonin_biernacki.OwlyPost /io/github/antonin_biernacki/OwlyPost io.github.antonin_biernacki.OwlyPost.Daemon1 SetVisible u 600
@@ -86,13 +92,17 @@ While visible, the daemon runs owly-airdrop's receiver on the lease's link (`awd
 
 While browsing, the daemon looks for receivers two ways at once, as `owly browse` does: over mDNS on `awdl0`, and by `/Discover` at each AWDL peer the radio hears, round after round. A receiver is listed only once it answers `/Discover` with its name. One found both ways is listed once. Browsing fails at once with `NoBluetooth` when the Bluetooth LE advertisement can't be sent, since nearby iPhones would not answer without it.
 
+## Sending
+
+A transfer goes to a receiver found by browsing, which may have ended. It takes a share of the radio and sends the Bluetooth LE advertisement for its whole length. It first sends `/Discover` until the receiver answers, for up to 30 s, since an iPhone opens its port some seconds after the advertisement reached it. Then owly-airdrop's sender asks, and uploads the files once accepted. The archive is prepared in the service's private `/tmp`. On `Cancel`, the connection is closed and the daemon waits a second before giving the radio back, so that the close reaches the receiver, which then withdraws the request.
+
 ## Bluetooth LE advertisement
 
 An iPhone only opens its AirDrop port once a Bluetooth LE advertisement has woken it. While browsing or sending, the daemon advertises through BlueZ (`org.bluez.LEAdvertisingManager1`) on the first adapter that supports it: Apple's company ID with an anonymous AirDrop advert and a random tag, every 100 ms. It withdraws the advert afterwards. An adapter that was off is turned on for the advert and off again afterwards. This code is adapted from owly's CLI.
 
 ## Radio lease
 
-The daemon holds at most one lease from owlyd, shared by visibility and browsing: the first one takes it, the last one to finish gives it back. The lease has no time limit of its own; the daemon keeps the timers, so that a visibility period or a browse can change while it runs. owlyd ends the lease when the daemon leaves the bus, including after a crash. When the radio goes down on its own (card unplugged, failure), `State` goes back to `off`.
+The daemon holds at most one lease from owlyd, shared by visibility, browsing and each transfer: the first one takes it, the last one to finish gives it back. The lease has no time limit of its own; the daemon keeps the timers, so that a visibility period or a browse can change while it runs. owlyd ends the lease when the daemon leaves the bus, including after a crash. When the radio goes down on its own (card unplugged, failure), `State` goes back to `off`.
 
 In exclusive mode, owlyd brings Wi-Fi back as root, which fails when the Wi-Fi password is in the user's keyring. The daemon notes the Wi-Fi connections that are up before taking the radio and brings them back up as the user afterwards, with `nmcli`. This code is adapted from owly's CLI.
 

@@ -8,6 +8,7 @@ mod browse;
 mod dbus;
 mod radio;
 mod receive;
+mod send;
 mod visibility;
 mod wifi;
 
@@ -63,7 +64,14 @@ async fn run() -> Result<(), String> {
     let radio = radio::Radio::new();
     let visibility =
         visibility::Visibility::new(notifier(session.clone()), radio.clone(), receiving.clone());
-    let browsing = browse::Browsing::new(radio, found, notifier(session.clone()), state_dir()?);
+    let browsing = browse::Browsing::new(
+        radio.clone(),
+        found,
+        notifier(session.clone()),
+        state_dir()?,
+    );
+    let (sent, sent_rx) = tokio::sync::mpsc::unbounded_channel();
+    let sending = send::Sending::new(radio.clone(), browsing.clone(), sent, state_dir()?);
     connection
         .object_server()
         .at(
@@ -72,6 +80,7 @@ async fn run() -> Result<(), String> {
                 visibility: visibility.clone(),
                 inbox: receiving.inbox.clone(),
                 browsing: browsing.clone(),
+                sending: sending.clone(),
             },
         )
         .await
@@ -87,6 +96,7 @@ async fn run() -> Result<(), String> {
     let _ = session.set(connection.clone());
     forward(connection.clone(), notices_rx);
     forward(connection.clone(), found_rx);
+    forward(connection.clone(), sent_rx);
     tracing::info!(
         "owlypost-daemon {} serving {DBUS_NAME}",
         env!("CARGO_PKG_VERSION")
@@ -98,8 +108,10 @@ async fn run() -> Result<(), String> {
         _ = term.recv() => {}
     }
     tracing::info!("stopping");
+    sending.cancel_all();
     browsing.stop("the daemon is stopping");
     visibility.stop("the daemon is stopping").await;
+    radio.shutdown().await;
     Ok(())
 }
 
