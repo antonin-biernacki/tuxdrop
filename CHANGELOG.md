@@ -7,6 +7,21 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-27
+
+### Added
+
+- Browsing: `Browse(seconds)` finds nearby receivers over mDNS and by `/Discover` at the radio's AWDL peers, and announces them with `PeerFound` and `PeerLost`. Property `Browsing`.
+- Sending: `Send(files, receiver)` sends files to a receiver found by browsing, without being visible. The outcome comes with `SendAccepted`, `SendDeclined`, `SendDone` or `SendFailed`. `Cancel` stops a transfer, and the request goes away on the iPhone.
+- Bluetooth LE advertisement through BlueZ while browsing and sending, which wakes nearby iPhones. Bluetooth is turned on for it if it was off or blocked by GNOME's toggle, and turned off again after the last advert. Error `NoBluetooth` when it can't be sent.
+- Visibility, browsing and transfers share one lease from owlyd, given back when the last one ends. When the daemon stops, it waits for them to give back the radio and Bluetooth.
+
+### Fixed
+
+- When the visibility timer ran out, the radio was not given back.
+- `Stop()` while visibility starts now stops it once started, and gives the radio back.
+- When the service ID can't be read, the receiver no longer keeps port 8771 after `SetVisible` failed.
+
 ## [0.1.0] - 2026-11-26
 
 ### Added
@@ -24,6 +39,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 - Project skeleton: Cargo workspace, Meson build, GNOME Shell extension stub, CI.
 
-[Unreleased]: https://github.com/antonin-biernacki/owlypost/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/antonin-biernacki/owlypost/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/antonin-biernacki/owlypost/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/antonin-biernacki/owlypost/compare/v0.0.0...v0.1.0
 [0.0.0]: https://github.com/antonin-biernacki/owlypost/releases/tag/v0.0.0
