@@ -17,6 +17,33 @@ const DaemonXml = `
       <arg type="u" name="seconds" direction="in"/>
     </method>
     <method name="Stop"/>
+    <method name="Answer">
+      <arg type="t" name="id" direction="in"/>
+      <arg type="b" name="accept" direction="in"/>
+    </method>
+    <signal name="IncomingRequest">
+      <arg type="t" name="id"/>
+      <arg type="s" name="sender"/>
+      <arg type="s" name="model"/>
+      <arg type="a(sst)" name="files"/>
+      <arg type="as" name="urls"/>
+      <arg type="ay" name="thumbnail"/>
+    </signal>
+    <signal name="RequestWithdrawn">
+      <arg type="t" name="id"/>
+    </signal>
+    <signal name="TransferDone">
+      <arg type="t" name="id"/>
+      <arg type="as" name="paths"/>
+    </signal>
+    <signal name="UrlsReceived">
+      <arg type="t" name="id"/>
+      <arg type="as" name="urls"/>
+    </signal>
+    <signal name="TransferFailed">
+      <arg type="t" name="id"/>
+      <arg type="s" name="reason"/>
+    </signal>
     <property name="State" type="s" access="read"/>
     <property name="VisibleUntil" type="t" access="read"/>
     <property name="Compatibility" type="s" access="read"/>
