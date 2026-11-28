@@ -7,6 +7,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {connect} from './daemon.js';
+import {Notifier} from './notifications.js';
 import {VisibilityIndicator} from './visibility.js';
 
 /**
@@ -50,6 +51,7 @@ export default class OwlyPostExtension extends Extension {
         }
         if (cancellable.is_cancelled())
             return;
+        this._notifier = new Notifier(daemon);
         this._indicator = new VisibilityIndicator(daemon, this.metadata.url);
         const quickSettings = Main.panel.statusArea.quickSettings;
         quickSettings.addExternalIndicator(this._indicator);
@@ -61,5 +63,7 @@ export default class OwlyPostExtension extends Extension {
         this._cancellable = null;
         this._indicator?.destroy();
         this._indicator = null;
+        this._notifier?.destroy();
+        this._notifier = null;
     }
 }

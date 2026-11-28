@@ -40,6 +40,8 @@ GNOME Shell's API puts the toggles of extensions last. The extension moves its o
 
 When visibility can't be turned on, the toggle looks greyed out but still opens its menu, which says why in plain words and links to [troubleshooting.md](troubleshooting.md) or to the cards owly supports. When the card would turn off the Wi-Fi in use, the subtitle says so before, and the menu while visible.
 
+An incoming request shows a notification with the sender's name, what it offers ("3 photos", "a link", or a file's name), the thumbnail the sender attached, and Decline and Accept. It goes away when the sender withdraws the request or it times out. Received files get a notification that opens the file, or the folder for several. Shared links are shown, and only web links (`http`, `https`) can be opened, never without a click. Notifications show plain text, without markup, and sender strings lose their control characters and are shortened.
+
 ## Why a separate daemon
 
 A GNOME Shell extension runs inside the desktop process. Network code that parses data sent by strangers does not belong there. The daemon also works without the extension, and can be driven with `busctl`.
