@@ -1,6 +1,6 @@
 # OwlyPost
 
-OwlyPost brings AirDrop-compatible file sharing to the GNOME desktop. It adds a Quick Settings toggle to become visible, a "Send with AirDrop" entry in Nautilus and notifications to accept incoming files, on top of [owly](https://github.com/t4t5/owly).
+OwlyPost brings AirDrop-compatible file sharing to the GNOME desktop. It adds a Quick Settings toggle to become visible, a "Send with OwlyPost" entry in Nautilus and notifications to accept incoming files, on top of [owly](https://github.com/t4t5/owly).
 
 **Status: pre-alpha.** The session daemon receives files from an iPhone and sends files to it, but it has no user interface yet: it is driven with `busctl`. See the [roadmap](docs/roadmap.md).
 

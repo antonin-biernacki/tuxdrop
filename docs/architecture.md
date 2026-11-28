@@ -11,7 +11,7 @@ It does not implement AWDL or the AirDrop protocol itself.
 | Session daemon (`daemon/`) | Rust, on the `owly-airdrop` library | systemd user service | Receiving, sending, discovery, pending requests, writing files |
 | GNOME Shell extension (`shell-extension/`) | GJS | Inside GNOME Shell | Quick Settings toggle, notifications, preferences |
 | Receiver picker (`window/`, version 0.4) | Rust, GTK4 and libadwaita | User application | Lists nearby devices, sends, shows progress |
-| Nautilus extension (`nautilus/`, version 0.4) | Python, `nautilus-python` | Inside Nautilus | "Send with AirDrop" entry, opens the receiver picker |
+| Nautilus extension (`nautilus/`, version 0.4) | Python, `nautilus-python` | Inside Nautilus | "Send with OwlyPost" entry, opens the receiver picker |
 
 ```text
 GNOME Shell extension --+
