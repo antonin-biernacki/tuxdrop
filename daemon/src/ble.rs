@@ -164,6 +164,8 @@ struct Power {
     users: usize,
     /// The adapter the daemon turned on, to turn off with the last advert.
     turned_on: Option<OwnedObjectPath>,
+    /// The daemon also lifted GNOME's Bluetooth block, to put back.
+    unblocked: bool,
 }
 
 fn power() -> &'static tokio::sync::Mutex<Power> {
@@ -191,10 +193,17 @@ async fn power_on(conn: &zbus::Connection, adapter: &OwnedObjectPath) -> Result<
             .deserialize()
             .map_err(|e| Error::NoAdapter(e.to_string()))?;
         if !bool::try_from(powered).unwrap_or(false) {
-            set_powered(conn, adapter, true)
-                .await
-                .map_err(|e| Error::Off(e.to_string()))?;
+            // Turning Bluetooth off in GNOME also blocks it with rfkill,
+            // and BlueZ can't power a blocked adapter.
+            let unblocked = set_gnome_block(false).await;
+            if let Err(e) = power_up(conn, adapter).await {
+                if unblocked {
+                    set_gnome_block(true).await;
+                }
+                return Err(Error::Off(e.to_string()));
+            }
             power.turned_on = Some(adapter.clone());
+            power.unblocked = unblocked;
             tracing::info!("turned Bluetooth on for the advertisement");
         }
     }
@@ -217,6 +226,61 @@ async fn power_off(conn: &zbus::Connection) {
         tracing::warn!("cannot turn Bluetooth back off: {e}");
     } else {
         tracing::info!("turned Bluetooth back off");
+    }
+    if std::mem::take(&mut power.unblocked) {
+        set_gnome_block(true).await;
+    }
+}
+
+/// Powers the adapter, trying again for a while: once unblocked, it takes
+/// a moment before BlueZ can power it.
+async fn power_up(conn: &zbus::Connection, adapter: &OwnedObjectPath) -> zbus::Result<()> {
+    let mut tries = 10;
+    loop {
+        match set_powered(conn, adapter, true).await {
+            Ok(()) => return Ok(()),
+            Err(_) if tries > 1 => {
+                tries -= 1;
+                tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+            }
+            Err(e) => return Err(e),
+        }
+    }
+}
+
+const RFKILL: &str = "org.gnome.SettingsDaemon.Rfkill";
+const RFKILL_PATH: &str = "/org/gnome/SettingsDaemon/Rfkill";
+
+/// Blocks or unblocks Bluetooth the way GNOME's Bluetooth toggle does,
+/// through gsd-rfkill's `BluetoothAirplaneMode`. True if it changed it.
+/// Without GNOME, nothing happens.
+async fn set_gnome_block(block: bool) -> bool {
+    let result = async {
+        let conn = zbus::Connection::session().await?;
+        let proxy = zbus::Proxy::new(&conn, RFKILL, RFKILL_PATH, RFKILL).await?;
+        let blocked: bool = proxy.get_property("BluetoothAirplaneMode").await?;
+        if blocked == block {
+            return Ok(false);
+        }
+        proxy
+            .set_property("BluetoothAirplaneMode", block)
+            .await
+            .map_err(zbus::Error::from)?;
+        Ok::<_, zbus::Error>(true)
+    }
+    .await;
+    match result {
+        Ok(changed) => {
+            if changed {
+                let what = if block { "blocked" } else { "unblocked" };
+                tracing::info!("{what} Bluetooth through GNOME");
+            }
+            changed
+        }
+        Err(e) => {
+            tracing::debug!("GNOME's Bluetooth block: {e}");
+            false
+        }
     }
 }
 
