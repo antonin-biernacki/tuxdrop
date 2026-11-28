@@ -5,6 +5,7 @@
 
 mod ble;
 mod browse;
+mod compat;
 mod dbus;
 mod radio;
 mod receive;
@@ -72,6 +73,7 @@ async fn run() -> Result<(), String> {
     );
     let (sent, sent_rx) = tokio::sync::mpsc::unbounded_channel();
     let sending = send::Sending::new(radio.clone(), browsing.clone(), sent, state_dir()?);
+    let compatibility = compat::Compatibility::start(notifier(session.clone()), radio.clone());
     connection
         .object_server()
         .at(
@@ -81,6 +83,7 @@ async fn run() -> Result<(), String> {
                 inbox: receiving.inbox.clone(),
                 browsing: browsing.clone(),
                 sending: sending.clone(),
+                compatibility,
             },
         )
         .await

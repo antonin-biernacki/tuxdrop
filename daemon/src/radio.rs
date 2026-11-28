@@ -45,6 +45,8 @@ pub struct Radio {
     /// start again when it restarts.
     lost: watch::Sender<u64>,
     generations: AtomicU64,
+    /// Whether the daemon holds a lease.
+    busy: watch::Sender<bool>,
 }
 
 struct Held {
@@ -72,6 +74,7 @@ impl Radio {
             proxy: Mutex::new(None),
             lost: watch::Sender::new(0),
             generations: AtomicU64::new(1),
+            busy: watch::Sender::new(false),
         })
     }
 
@@ -113,6 +116,7 @@ impl Radio {
             users: 1,
             wifi,
         });
+        self.busy.send_replace(true);
         Ok(Hold {
             radio: self.clone(),
             id,
@@ -120,6 +124,12 @@ impl Radio {
             link,
             done: false,
         })
+    }
+
+    /// Follows whether the daemon holds a lease. Turns false once Wi-Fi is
+    /// back.
+    pub fn busy(&self) -> watch::Receiver<bool> {
+        self.busy.subscribe()
     }
 
     /// The AWDL peers the radio hears now. Empty if it can't say.
@@ -158,6 +168,7 @@ impl Radio {
         }
         tracing::info!(lease = id, "gave the radio back");
         wifi::restore(h.wifi).await;
+        self.busy.send_replace(false);
     }
 
     /// Gives the lease back whoever still holds a share, when the daemon
@@ -173,6 +184,7 @@ impl Radio {
         }
         tracing::info!(lease = h.id, "gave the radio back");
         wifi::restore(h.wifi).await;
+        self.busy.send_replace(false);
     }
 
     async fn on_lost(&self, id: u64, reason: &str) {
@@ -185,6 +197,7 @@ impl Radio {
         tracing::warn!(lease = id, "the radio went down: {reason}");
         self.lost.send_replace(h.generation);
         wifi::restore(h.wifi).await;
+        self.busy.send_replace(false);
     }
 
     /// The proxy to owlyd, connecting on first use and following the
