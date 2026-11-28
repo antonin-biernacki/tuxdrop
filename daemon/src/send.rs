@@ -4,7 +4,7 @@
 //! advertisement for its whole length, so sending does not require being
 //! visible or browsing. Both are given back when the transfer ends.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::net::SocketAddrV6;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -14,6 +14,7 @@ use std::time::Duration;
 use owly_airdrop::driver::sender::{Event, Payload, Sender};
 use owly_airdrop::proto::sender::Outcome;
 use tokio::sync::{mpsc, oneshot};
+use tokio::task::JoinHandle;
 
 use crate::ble;
 use crate::browse::{self, Browsing, Peer};
@@ -66,8 +67,14 @@ pub struct Sending {
     notices: mpsc::UnboundedSender<Notice>,
     state_dir: PathBuf,
     next: AtomicU64,
-    /// Transfers still running, by id, and how to cancel them.
-    running: Mutex<HashMap<u64, oneshot::Sender<()>>>,
+    /// Transfers still running, by id. Each removes itself when it ends.
+    running: Mutex<HashMap<u64, Running>>,
+}
+
+struct Running {
+    /// Taken by the first `cancel`.
+    cancel: Option<oneshot::Sender<()>>,
+    task: Option<JoinHandle<()>>,
 }
 
 /// What a transfer needs once it runs.
@@ -131,14 +138,29 @@ impl Sending {
             paths,
         };
         let (cancel, cancelled) = oneshot::channel();
-        self.running.lock().unwrap().insert(id, cancel);
-        tokio::spawn(self.clone().run(transfer, hold, advert, cancelled));
+        // Locked while spawning, so that a transfer that ends at once finds
+        // itself in the table to remove.
+        let mut running = self.running.lock().unwrap();
+        let task = tokio::spawn(self.clone().run(transfer, hold, advert, cancelled));
+        running.insert(
+            id,
+            Running {
+                cancel: Some(cancel),
+                task: Some(task),
+            },
+        );
         Ok(id)
     }
 
     /// Cancels transfer `id`. False if it is not running.
     pub fn cancel(&self, id: u64) -> bool {
-        let Some(cancel) = self.running.lock().unwrap().remove(&id) else {
+        let cancel = self
+            .running
+            .lock()
+            .unwrap()
+            .get_mut(&id)
+            .and_then(|r| r.cancel.take());
+        let Some(cancel) = cancel else {
             return false;
         };
         // The transfer ends with a `Failed` notice.
@@ -146,12 +168,27 @@ impl Sending {
         true
     }
 
-    /// Cancels every transfer, for example when the daemon stops.
-    pub fn cancel_all(&self) {
-        let ids: Vec<u64> = self.running.lock().unwrap().keys().copied().collect();
-        for id in ids {
-            self.cancel(id);
-        }
+    /// Cancels every transfer and waits, for a while, until they have given
+    /// back the radio and the advertisement, when the daemon stops.
+    pub async fn shutdown(&self) {
+        let tasks: Vec<JoinHandle<()>> = {
+            let mut running = self.running.lock().unwrap();
+            running
+                .values_mut()
+                .filter_map(|r| {
+                    if let Some(cancel) = r.cancel.take() {
+                        let _ = cancel.send(());
+                    }
+                    r.task.take()
+                })
+                .collect()
+        };
+        let all = async {
+            for task in tasks {
+                let _ = task.await;
+            }
+        };
+        let _ = tokio::time::timeout(browse::SHUTDOWN_WAIT, all).await;
     }
 
     async fn run(
@@ -249,22 +286,39 @@ async fn knock(sender: &Sender, addr: SocketAddrV6) -> Result<(), String> {
     }
 }
 
-/// At least one file, every path absolute and readable.
+/// At least one file, every path absolute, readable, a regular file or a
+/// folder, with a UTF-8 name that no other one has: what owly-airdrop
+/// checks once the receiver has accepted, checked before asking.
 async fn check_files(files: Vec<String>) -> Result<Vec<PathBuf>, SendError> {
+    let invalid = |m: String| SendError::InvalidFiles(m);
     if files.is_empty() {
-        return Err(SendError::InvalidFiles("No file to send.".into()));
+        return Err(invalid("No file to send.".into()));
     }
     let mut paths = Vec::with_capacity(files.len());
+    let mut names = HashSet::new();
     for file in files {
         let path = PathBuf::from(&file);
         if !path.is_absolute() {
-            return Err(SendError::InvalidFiles(format!(
-                "{file:?} is not an absolute path."
-            )));
+            return Err(invalid(format!("{file:?} is not an absolute path.")));
         }
-        if let Err(e) = tokio::fs::metadata(&path).await {
-            return Err(SendError::InvalidFiles(format!("{file:?}: {e}")));
+        let name = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .ok_or_else(|| invalid(format!("{file:?} has no UTF-8 file name.")))?;
+        if !names.insert(name.to_owned()) {
+            return Err(invalid(format!("Two files are called {name:?}.")));
         }
+        let meta = tokio::fs::metadata(&path)
+            .await
+            .map_err(|e| invalid(format!("{file:?}: {e}")))?;
+        let readable = if meta.is_file() {
+            tokio::fs::File::open(&path).await.map(drop)
+        } else if meta.is_dir() {
+            tokio::fs::read_dir(&path).await.map(drop)
+        } else {
+            return Err(invalid(format!("{file:?} is neither a file nor a folder.")));
+        };
+        readable.map_err(|e| invalid(format!("{file:?}: {e}")))?;
         paths.push(path);
     }
     Ok(paths)
@@ -285,6 +339,19 @@ mod tests {
         let paths = check_files(vec![file.to_string_lossy().into()])
             .await
             .unwrap();
-        assert_eq!(paths, vec![file]);
+        assert_eq!(paths, vec![file.clone()]);
+        let twice = file.to_string_lossy().into_owned();
+        assert!(check_files(vec![twice.clone(), twice]).await.is_err());
+        assert!(check_files(vec!["/dev/null".into()]).await.is_err());
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o000)).unwrap();
+        // Root reads it anyway.
+        if std::fs::File::open(&file).is_err() {
+            assert!(
+                check_files(vec![file.to_string_lossy().into()])
+                    .await
+                    .is_err()
+            );
+        }
     }
 }

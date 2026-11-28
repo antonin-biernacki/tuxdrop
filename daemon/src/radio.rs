@@ -5,6 +5,8 @@
 //! with no limit of its own: each user keeps its own timer. If the daemon
 //! dies, owlyd ends the lease when the daemon's bus connection goes away.
 
+use std::future::Future;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use futures_util::StreamExt;
@@ -27,6 +29,8 @@ pub enum StartError {
     NotAuthorized(String),
     /// owlyd can't be reached.
     Unavailable(String),
+    /// Stopped while starting: not an error for the caller.
+    Cancelled,
 }
 
 pub struct Radio {
@@ -36,12 +40,16 @@ pub struct Radio {
     /// The system bus connection leases belong to, kept for the daemon's
     /// lifetime.
     proxy: Mutex<Option<RadioProxy<'static>>>,
-    /// The id of the last lease the radio ended on its own.
+    /// The generation of the last lease the radio ended on its own.
+    /// Generations are the daemon's own count of leases: owlyd's ids may
+    /// start again when it restarts.
     lost: watch::Sender<u64>,
+    generations: AtomicU64,
 }
 
 struct Held {
     id: u64,
+    generation: u64,
     link: LinkInfo,
     users: usize,
     /// Wi-Fi connections that were up before the lease.
@@ -52,6 +60,7 @@ struct Held {
 pub struct Hold {
     radio: Arc<Radio>,
     pub id: u64,
+    generation: u64,
     pub link: LinkInfo,
     done: bool,
 }
@@ -62,6 +71,7 @@ impl Radio {
             held: tokio::sync::Mutex::new(None),
             proxy: Mutex::new(None),
             lost: watch::Sender::new(0),
+            generations: AtomicU64::new(1),
         })
     }
 
@@ -74,6 +84,7 @@ impl Radio {
             return Ok(Hold {
                 radio: self.clone(),
                 id: h.id,
+                generation: h.generation,
                 link: h.link.clone(),
                 done: false,
             });
@@ -94,8 +105,10 @@ impl Radio {
             link.interface,
             link.address
         );
+        let generation = self.generations.fetch_add(1, Ordering::Relaxed);
         *held = Some(Held {
             id,
+            generation,
             link: link.clone(),
             users: 1,
             wifi,
@@ -103,15 +116,10 @@ impl Radio {
         Ok(Hold {
             radio: self.clone(),
             id,
+            generation,
             link,
             done: false,
         })
-    }
-
-    /// Follows the leases the radio ends on its own: the card went away,
-    /// or another failure. The value is the lease's id.
-    pub fn lost(&self) -> watch::Receiver<u64> {
-        self.lost.subscribe()
     }
 
     /// The AWDL peers the radio hears now. Empty if it can't say.
@@ -126,10 +134,11 @@ impl Radio {
             .collect()
     }
 
-    /// Gives back one share of lease `id`, and the lease with the last one.
-    async fn put_back(&self, id: u64) {
+    /// Gives back one share of lease `generation`, and the lease with the
+    /// last one.
+    async fn put_back(&self, generation: u64) {
         let mut held = self.held.lock().await;
-        let Some(h) = held.as_mut().filter(|h| h.id == id) else {
+        let Some(h) = held.as_mut().filter(|h| h.generation == generation) else {
             // That lease is already over.
             return;
         };
@@ -138,6 +147,7 @@ impl Radio {
             return;
         }
         let Some(h) = held.take() else { return };
+        let id = h.id;
         let radio = self.proxy.lock().unwrap().clone();
         if let Some(radio) = radio
             && let Err(e) = radio.release(id).await
@@ -166,18 +176,14 @@ impl Radio {
     }
 
     async fn on_lost(&self, id: u64, reason: &str) {
-        let h = {
-            let mut held = self.held.lock().await;
-            match &*held {
-                Some(h) if h.id == id => held.take(),
-                _ => None,
-            }
-        };
-        let Some(h) = h else {
+        // Locked until Wi-Fi is back, so that a new lease notes it as it
+        // was before.
+        let mut held = self.held.lock().await;
+        let Some(h) = held.take_if(|h| h.id == id) else {
             return;
         };
         tracing::warn!(lease = id, "the radio went down: {reason}");
-        self.lost.send_replace(id);
+        self.lost.send_replace(h.generation);
         wifi::restore(h.wifi).await;
     }
 
@@ -207,10 +213,34 @@ impl Radio {
 }
 
 impl Hold {
-    /// Gives the share back and waits until it is done.
+    /// Gives the share back and waits until it is done. Cancelling the wait
+    /// does not cancel giving it back.
     pub async fn release(mut self) {
         self.done = true;
-        self.radio.put_back(self.id).await;
+        let (radio, generation) = (self.radio.clone(), self.generation);
+        let _ = tokio::spawn(async move { radio.put_back(generation).await }).await;
+    }
+
+    /// Whether the radio ended this lease on its own.
+    pub fn is_gone(&self) -> bool {
+        *self.radio.lost.borrow() >= self.generation
+    }
+
+    /// Ends when the radio ends this lease on its own, including before
+    /// this is called.
+    pub fn gone(&self) -> impl Future<Output = ()> + Send + 'static {
+        let mut lost = self.radio.lost.subscribe();
+        let generation = self.generation;
+        async move {
+            loop {
+                if *lost.borrow_and_update() >= generation {
+                    return;
+                }
+                if lost.changed().await.is_err() {
+                    std::future::pending::<()>().await;
+                }
+            }
+        }
     }
 }
 
@@ -220,8 +250,8 @@ impl Drop for Hold {
             return;
         }
         if let Ok(runtime) = tokio::runtime::Handle::try_current() {
-            let (radio, id) = (self.radio.clone(), self.id);
-            runtime.spawn(async move { radio.put_back(id).await });
+            let (radio, generation) = (self.radio.clone(), self.generation);
+            runtime.spawn(async move { radio.put_back(generation).await });
         }
     }
 }

@@ -9,6 +9,7 @@
 
 use std::collections::HashMap;
 use std::fmt;
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use owly_airdrop::proto::ble::{APPLE_COMPANY_ID, Advert, INTERVAL_MS};
@@ -43,7 +44,8 @@ impl fmt::Display for Error {
 
 /// Advertises an anonymous advert, with a random tag, on the first adapter
 /// BlueZ offers LE advertising on, until the registration is dropped. An
-/// adapter that was off is turned on, and off again afterwards.
+/// adapter that was off is turned on, and off again once the daemon's last
+/// advert is withdrawn.
 pub async fn advertise() -> Result<Registration, Error> {
     let conn = zbus::Connection::system()
         .await
@@ -64,12 +66,13 @@ pub async fn advertise() -> Result<Registration, Error> {
         conn,
         adapter,
         path,
-        powered_on: false,
+        powered: false,
     };
-    if let Err(e) = link.power_on().await {
+    if let Err(e) = power_on(&link.conn, &link.adapter).await {
         link.unregister().await;
         return Err(e);
     }
+    link.powered = true;
     if let Err(e) = link.register().await {
         link.unregister().await;
         return Err(Error::Failed(e.to_string()));
@@ -153,24 +156,30 @@ impl Advertisement {
     }
 }
 
-/// A registered advert's object, and where it is registered.
-struct Link {
-    conn: zbus::Connection,
-    adapter: OwnedObjectPath,
-    path: OwnedObjectPath,
-    /// The adapter was off and this turned it on, so it is turned off again
-    /// with the advert.
-    powered_on: bool,
+/// Who needs Bluetooth on, across the daemon's adverts: a browse and a
+/// transfer may advertise at once, and only the last one to end may turn
+/// the adapter off again.
+#[derive(Default)]
+struct Power {
+    users: usize,
+    /// The adapter the daemon turned on, to turn off with the last advert.
+    turned_on: Option<OwnedObjectPath>,
 }
 
-impl Link {
-    /// BlueZ only advertises on a powered adapter.
-    async fn power_on(&mut self) -> Result<(), Error> {
-        let reply = self
-            .conn
+fn power() -> &'static tokio::sync::Mutex<Power> {
+    static POWER: OnceLock<tokio::sync::Mutex<Power>> = OnceLock::new();
+    POWER.get_or_init(Default::default)
+}
+
+/// Counts one more advert, turning the adapter on if it is off: BlueZ only
+/// advertises on a powered adapter.
+async fn power_on(conn: &zbus::Connection, adapter: &OwnedObjectPath) -> Result<(), Error> {
+    let mut power = power().lock().await;
+    if power.users == 0 {
+        let reply = conn
             .call_method(
                 Some(BLUEZ),
-                self.adapter.as_str(),
+                adapter.as_str(),
                 Some(PROPERTIES),
                 "Get",
                 &(ADAPTER, "Powered"),
@@ -181,30 +190,62 @@ impl Link {
             .body()
             .deserialize()
             .map_err(|e| Error::NoAdapter(e.to_string()))?;
-        if bool::try_from(powered).unwrap_or(false) {
-            return Ok(());
+        if !bool::try_from(powered).unwrap_or(false) {
+            set_powered(conn, adapter, true)
+                .await
+                .map_err(|e| Error::Off(e.to_string()))?;
+            power.turned_on = Some(adapter.clone());
+            tracing::info!("turned Bluetooth on for the advertisement");
         }
-        self.set_powered(true)
-            .await
-            .map_err(|e| Error::Off(e.to_string()))?;
-        self.powered_on = true;
-        tracing::info!("turned Bluetooth on for the advertisement");
-        Ok(())
     }
+    power.users += 1;
+    Ok(())
+}
 
-    async fn set_powered(&self, on: bool) -> zbus::Result<()> {
-        self.conn
-            .call_method(
-                Some(BLUEZ),
-                self.adapter.as_str(),
-                Some(PROPERTIES),
-                "Set",
-                &(ADAPTER, "Powered", Value::from(on)),
-            )
-            .await
-            .map(|_| ())
+/// Counts one advert less, turning the adapter off again with the last one
+/// if the daemon turned it on.
+async fn power_off(conn: &zbus::Connection) {
+    let mut power = power().lock().await;
+    power.users = power.users.saturating_sub(1);
+    if power.users > 0 {
+        return;
     }
+    let Some(adapter) = power.turned_on.take() else {
+        return;
+    };
+    if let Err(e) = set_powered(conn, &adapter, false).await {
+        tracing::warn!("cannot turn Bluetooth back off: {e}");
+    } else {
+        tracing::info!("turned Bluetooth back off");
+    }
+}
 
+async fn set_powered(
+    conn: &zbus::Connection,
+    adapter: &OwnedObjectPath,
+    on: bool,
+) -> zbus::Result<()> {
+    conn.call_method(
+        Some(BLUEZ),
+        adapter.as_str(),
+        Some(PROPERTIES),
+        "Set",
+        &(ADAPTER, "Powered", Value::from(on)),
+    )
+    .await
+    .map(|_| ())
+}
+
+/// A registered advert's object, and where it is registered.
+struct Link {
+    conn: zbus::Connection,
+    adapter: OwnedObjectPath,
+    path: OwnedObjectPath,
+    /// Counted in `Power`.
+    powered: bool,
+}
+
+impl Link {
     async fn register(&self) -> zbus::Result<()> {
         let options = HashMap::<&str, Value>::new();
         self.conn
@@ -235,12 +276,8 @@ impl Link {
             .object_server()
             .remove::<Advertisement, _>(&self.path)
             .await;
-        if self.powered_on {
-            if let Err(e) = self.set_powered(false).await {
-                tracing::warn!("cannot turn Bluetooth back off: {e}");
-            } else {
-                tracing::info!("turned Bluetooth back off");
-            }
+        if self.powered {
+            power_off(&self.conn).await;
         }
         tracing::debug!("stopped advertising over Bluetooth");
     }
@@ -251,10 +288,10 @@ pub struct Registration(Option<Link>);
 
 impl Registration {
     /// Withdraws the advert and waits until it is done, for example before
-    /// the daemon exits.
+    /// the daemon exits. Cancelling the wait does not cancel withdrawing.
     pub async fn withdraw(mut self) {
         if let Some(link) = self.0.take() {
-            link.unregister().await;
+            let _ = tokio::spawn(link.unregister()).await;
         }
     }
 }
