@@ -98,7 +98,7 @@ A transfer goes to a receiver found by browsing, which may have ended. It takes 
 
 ## Bluetooth LE advertisement
 
-An iPhone only opens its AirDrop port once a Bluetooth LE advertisement has woken it. While browsing or sending, the daemon advertises through BlueZ (`org.bluez.LEAdvertisingManager1`) on the first adapter that supports it: Apple's company ID with an anonymous AirDrop advert and a random tag, every 100 ms. It withdraws the advert afterwards. An adapter that was off is turned on for the advert and off again afterwards. This code is adapted from owly's CLI.
+An iPhone only opens its AirDrop port once a Bluetooth LE advertisement has woken it. While browsing or sending, the daemon advertises through BlueZ (`org.bluez.LEAdvertisingManager1`) on the first adapter that supports it: Apple's company ID with an anonymous AirDrop advert and a random tag, every 100 ms. It withdraws the advert afterwards. An adapter that was off is turned on for the advert, and off again once the daemon's last advert is withdrawn. Turning Bluetooth off in GNOME also blocks it with rfkill: the daemon then lifts the block through GNOME's own setting (`BluetoothAirplaneMode` of gsd-rfkill), as the Bluetooth toggle does, and puts it back afterwards. This code is adapted from owly's CLI.
 
 ## Radio lease
 

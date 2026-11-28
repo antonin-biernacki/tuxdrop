@@ -21,8 +21,8 @@ use owly_airdrop::driver::sender::Sender;
 use owly_airdrop::proto::mdns::{BrowseEvent, RECEIVER_FLAGS, SUPPORTS_DVZIP};
 use owly_airdrop::proto::sender::{self, Receiver};
 use owly_awdl::MacAddr;
-use tokio::sync::{mpsc, watch};
-use tokio::task::AbortHandle;
+use tokio::sync::{mpsc, oneshot, watch};
+use tokio::task::JoinHandle;
 use tokio::time::Instant;
 
 use crate::ble;
@@ -36,6 +36,10 @@ pub const AIRDROP_PORT: u16 = 8770;
 
 /// How long a silent AWDL peer may hold up the others.
 const PEER_TIMEOUT: Duration = Duration::from_secs(3);
+
+/// How long the daemon waits, when it stops, for a browse to give back the
+/// radio and the advertisement.
+pub const SHUTDOWN_WAIT: Duration = Duration::from_secs(3);
 
 /// The pause between two rounds over the AWDL peers.
 const ROUND_PAUSE: Duration = Duration::from_millis(500);
@@ -88,13 +92,16 @@ pub struct Browsing {
 #[derive(Default)]
 struct Inner {
     starting: bool,
+    /// `stop` was called while starting.
+    stop_starting: bool,
     run: Option<Run>,
 }
 
 struct Run {
     number: u64,
     end: watch::Sender<Instant>,
-    task: AbortHandle,
+    stop: oneshot::Sender<()>,
+    task: JoinHandle<()>,
 }
 
 impl Browsing {
@@ -130,7 +137,7 @@ impl Browsing {
     /// only the end changes.
     pub async fn browse(self: &Arc<Self>, seconds: u32) -> Result<(), BrowseError> {
         if seconds == 0 {
-            self.stop("asked to stop");
+            let _ = self.stop("asked to stop");
             return Ok(());
         }
         let end = Instant::now() + Duration::from_secs(seconds.into());
@@ -145,24 +152,59 @@ impl Browsing {
                 return Ok(());
             }
             inner.starting = true;
+            inner.stop_starting = false;
         }
         (self.notify)();
 
         let result = self.start().await;
-        let mut inner = self.inner.lock().unwrap();
-        inner.starting = false;
-        let result = result.map(|(sender, hold, advert)| {
-            tracing::info!(lease = hold.id, "browsing for {seconds} s");
-            let number = self.runs.fetch_add(1, Ordering::Relaxed);
-            let (end_tx, end_rx) = watch::channel(end);
-            let task = tokio::spawn(self.clone().run(number, sender, hold, advert, end_rx));
-            inner.run = Some(Run {
-                number,
-                end: end_tx,
-                task: task.abort_handle(),
-            });
-        });
-        drop(inner);
+        let started = {
+            let mut inner = self.inner.lock().unwrap();
+            inner.starting = false;
+            match result {
+                Err(e) => Err(e),
+                Ok(started) if inner.stop_starting => Ok(Some((started, None))),
+                Ok(started) if started.1.is_gone() => Ok(Some((
+                    started,
+                    Some(BrowseError::Radio(StartError::NoRadio(
+                        "The radio went down.".into(),
+                    ))),
+                ))),
+                Ok((sender, hold, advert)) => {
+                    tracing::info!(lease = hold.id, "browsing for {seconds} s");
+                    let number = self.runs.fetch_add(1, Ordering::Relaxed);
+                    let (end_tx, end_rx) = watch::channel(end);
+                    let (stop_tx, stop_rx) = oneshot::channel();
+                    let task = tokio::spawn(
+                        self.clone()
+                            .run(number, sender, hold, advert, end_rx, stop_rx),
+                    );
+                    inner.run = Some(Run {
+                        number,
+                        end: end_tx,
+                        stop: stop_tx,
+                        task,
+                    });
+                    Ok(None)
+                }
+            }
+        };
+        let result = match started {
+            Ok(None) => Ok(()),
+            // Stopped, or the radio went down, while starting: give back
+            // what was taken.
+            Ok(Some(((_, hold, advert), error))) => {
+                advert.withdraw().await;
+                hold.release().await;
+                match error {
+                    None => {
+                        tracing::info!("browsing stopped while starting");
+                        Ok(())
+                    }
+                    Some(e) => Err(e),
+                }
+            }
+            Err(e) => Err(e),
+        };
         if let Err(e) = &result {
             tracing::warn!("browsing didn't start: {e:?}");
         }
@@ -170,15 +212,29 @@ impl Browsing {
         result
     }
 
-    /// Stops browsing. Nothing happens when not browsing.
-    pub fn stop(&self, reason: &str) {
-        let run = self.inner.lock().unwrap().run.take();
-        if let Some(run) = run {
-            // Aborting drops the advertisement and the share of the radio,
-            // which gives them back.
-            run.task.abort();
-            tracing::info!("browsing stopped: {reason}");
-            (self.notify)();
+    /// Stops browsing. Nothing happens when not browsing. Returns the task
+    /// that gives back the radio and the advertisement.
+    pub fn stop(&self, reason: &str) -> Option<JoinHandle<()>> {
+        let run = {
+            let mut inner = self.inner.lock().unwrap();
+            if inner.starting {
+                // `browse` gives back what it took once it is done.
+                inner.stop_starting = true;
+            }
+            inner.run.take()
+        };
+        let run = run?;
+        let _ = run.stop.send(());
+        tracing::info!("browsing stopped: {reason}");
+        (self.notify)();
+        Some(run.task)
+    }
+
+    /// Stops browsing and waits, for a while, until the radio and the
+    /// advertisement are given back.
+    pub async fn shutdown(&self) {
+        if let Some(task) = self.stop("the daemon is stopping") {
+            let _ = tokio::time::timeout(SHUTDOWN_WAIT, task).await;
         }
     }
 
@@ -200,8 +256,8 @@ impl Browsing {
         hold: Hold,
         advert: ble::Registration,
         mut end: watch::Receiver<Instant>,
+        stop: oneshot::Receiver<()>,
     ) {
-        let mut lost = self.radio.lost();
         let index = hold.link.index;
         let finding =
             async { tokio::join!(self.by_mdns(&sender, index), self.by_peers(&sender, index)) };
@@ -222,30 +278,28 @@ impl Browsing {
                 }
             }
         };
-        let radio_down = async {
-            while lost.changed().await.is_ok() {
-                if *lost.borrow_and_update() == hold.id {
-                    return;
-                }
-            }
-            std::future::pending().await
-        };
         let reason = tokio::select! {
-            _ = finding => "nothing left to browse with",
-            () = time_up => "time is up",
-            () = radio_down => "the radio went down",
+            _ = finding => Some("nothing left to browse with"),
+            () = time_up => Some("time is up"),
+            () = hold.gone() => Some("the radio went down"),
+            // `stop` already said it.
+            _ = stop => None,
         };
-        advert.withdraw().await;
-        hold.release().await;
-        let ended = {
-            let mut inner = self.inner.lock().unwrap();
-            let mine = inner.run.as_ref().is_some_and(|r| r.number == number);
-            mine && inner.run.take().is_some()
-        };
-        if ended {
+        // Done browsing from now on: a new browse may start while the
+        // radio and the advertisement are given back.
+        let ended = self
+            .inner
+            .lock()
+            .unwrap()
+            .run
+            .take_if(|r| r.number == number)
+            .is_some();
+        if ended && let Some(reason) = reason {
             tracing::info!("browsing stopped: {reason}");
             (self.notify)();
         }
+        advert.withdraw().await;
+        hold.release().await;
     }
 
     /// Receivers announced over mDNS on the link.
@@ -300,20 +354,24 @@ impl Browsing {
                 else {
                     continue;
                 };
-                answered.insert(mac);
                 // UP-1b: no TXT to say, and Apple receivers take DVZip.
-                self.found(
+                // One already listed over mDNS is tried again next round,
+                // in case its announcement expires.
+                if self.found(
                     mac.to_string(),
                     receiver,
                     addr,
                     RECEIVER_FLAGS | SUPPORTS_DVZIP,
-                );
+                ) {
+                    answered.insert(mac);
+                }
             }
             tokio::time::sleep(ROUND_PAUSE).await;
         }
     }
 
-    fn found(&self, id: String, receiver: Receiver, addr: SocketAddrV6, flags: u32) {
+    /// Lists a receiver. False if it is already listed under another id.
+    fn found(&self, id: String, receiver: Receiver, addr: SocketAddrV6, flags: u32) -> bool {
         let peer = Peer {
             name: receiver.computer_name,
             model: receiver.model_name.unwrap_or_default(),
@@ -326,7 +384,7 @@ impl Browsing {
             .iter()
             .any(|(other, p)| *other != id && p.addr.ip() == addr.ip())
         {
-            return;
+            return false;
         }
         let new = peers
             .get(&id)
@@ -342,6 +400,7 @@ impl Browsing {
             tracing::info!(id, "found a receiver");
             let _ = self.notices.send(notice);
         }
+        true
     }
 
     fn forget(&self, id: &str) {
@@ -412,11 +471,14 @@ mod tests {
     #[test]
     fn the_same_address_found_the_other_way_is_not_listed_twice() {
         let (b, mut rx) = browsing();
-        b.found("instance".into(), receiver("Mac"), addr(1), 0);
-        b.found("02:00:00:00:00:01".into(), receiver("Mac"), addr(1), 0);
+        assert!(b.found("instance".into(), receiver("Mac"), addr(1), 0));
+        assert!(!b.found("02:00:00:00:00:01".into(), receiver("Mac"), addr(1), 0));
         assert!(rx.try_recv().is_ok());
         assert!(rx.try_recv().is_err());
         assert!(b.peer("02:00:00:00:00:01").is_none());
+        // Once the mDNS entry expires, the AWDL address lists it again.
+        b.forget("instance");
+        assert!(b.found("02:00:00:00:00:01".into(), receiver("Mac"), addr(1), 0));
     }
 
     #[test]

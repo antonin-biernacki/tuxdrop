@@ -61,6 +61,7 @@ impl From<StartError> for Error {
             StartError::NoRadio(m) => Error::NoRadio(m),
             StartError::NotAuthorized(m) => Error::NotAuthorized(m),
             StartError::Unavailable(m) => Error::Unavailable(m),
+            StartError::Cancelled => Error::Failed("Stopped while starting.".into()),
         }
     }
 }

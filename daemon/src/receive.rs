@@ -134,6 +134,9 @@ impl Receiving {
         tokio::fs::create_dir_all(&self.destination).await?;
         tokio::fs::create_dir_all(&self.state_dir).await?;
         let identity = Identity::load_or_generate(&self.state_dir)?;
+        // Before the receiver runs, so that a failure here leaves nothing
+        // behind.
+        let service_id = load_or_generate_service_id(&self.state_dir).await?;
 
         let name = computer_name().await;
         let mut config = Config::new(name.clone());
@@ -143,7 +146,6 @@ impl Receiving {
         let (receiver, events) = Receiver::bind(socket, &identity, options).await?;
         let serve = tokio::spawn(receiver.run()).abort_handle();
 
-        let service_id = load_or_generate_service_id(&self.state_dir).await?;
         let burst = link.announce.as_ref().map(|a| mdns::Burst {
             count: a.count,
             interval: a.interval,

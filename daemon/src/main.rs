@@ -108,10 +108,11 @@ async fn run() -> Result<(), String> {
         _ = term.recv() => {}
     }
     tracing::info!("stopping");
-    sending.cancel_all();
-    browsing.stop("the daemon is stopping");
+    tokio::join!(sending.shutdown(), browsing.shutdown());
     visibility.stop("the daemon is stopping").await;
     radio.shutdown().await;
+    // Leave the last signals, such as `SendFailed`, time to go out.
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
     Ok(())
 }
 

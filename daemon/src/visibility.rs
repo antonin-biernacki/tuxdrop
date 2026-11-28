@@ -45,6 +45,8 @@ pub struct Visibility {
 #[derive(Default)]
 struct Inner {
     starting: bool,
+    /// `stop` was called while starting.
+    stop_starting: bool,
     visible: Option<Visible>,
 }
 
@@ -53,6 +55,8 @@ struct Visible {
     /// `None`: until turned off.
     until: Option<SystemTime>,
     timer: Option<AbortHandle>,
+    /// Ends visibility if the radio ends the lease on its own.
+    watch: AbortHandle,
     /// The receiver on the lease's link. Dropped before the share is given
     /// back.
     session: Option<Session>,
@@ -60,22 +64,12 @@ struct Visible {
 
 impl Visibility {
     pub fn new(notify: Notify, radio: Arc<Radio>, receiving: Arc<Receiving>) -> Arc<Self> {
-        let this = Arc::new(Visibility {
+        Arc::new(Visibility {
             inner: Mutex::new(Inner::default()),
             notify,
             radio,
             receiving,
-        });
-        let mut lost = this.radio.lost();
-        let weak = Arc::downgrade(&this);
-        tokio::spawn(async move {
-            while lost.changed().await.is_ok() {
-                let id = *lost.borrow_and_update();
-                let Some(this) = weak.upgrade() else { return };
-                this.lost(id);
-            }
-        });
-        this
+        })
     }
 
     pub fn state(&self) -> State {
@@ -117,45 +111,78 @@ impl Visibility {
                 return Ok(());
             }
             inner.starting = true;
+            inner.stop_starting = false;
         }
         (self.notify)();
 
         let result = self.start().await;
-        let mut inner = self.inner.lock().unwrap();
-        inner.starting = false;
-        match result {
-            Ok(mut visible) => {
-                tracing::info!(
-                    lease = visible.hold.id,
-                    "visible on {}: {}",
-                    visible.hold.link.interface,
-                    describe(seconds)
-                );
-                self.set_timer(&mut visible, seconds);
-                inner.visible = Some(visible);
-                drop(inner);
-                (self.notify)();
+        // Checked under the lock that `lost` takes, so that a lease that
+        // ends from now on is seen there.
+        let failed = {
+            let mut inner = self.inner.lock().unwrap();
+            inner.starting = false;
+            match result {
+                Err(e) => Err(e),
+                Ok(visible) if visible.hold.is_gone() => Ok(Some((
+                    visible,
+                    StartError::NoRadio("The radio went down.".into()),
+                ))),
+                Ok(visible) if inner.stop_starting => Ok(Some((visible, StartError::Cancelled))),
+                Ok(mut visible) => {
+                    tracing::info!(
+                        lease = visible.hold.id,
+                        "visible on {}: {}",
+                        visible.hold.link.interface,
+                        describe(seconds)
+                    );
+                    self.set_timer(&mut visible, seconds);
+                    inner.visible = Some(visible);
+                    Ok(None)
+                }
+            }
+        };
+        let outcome = match failed {
+            Ok(None) => Ok(()),
+            Ok(Some((visible, e))) => {
+                visible.watch.abort();
+                drop(visible.session);
+                visible.hold.release().await;
+                Err(e)
+            }
+            Err(e) => Err(e),
+        };
+        (self.notify)();
+        match outcome {
+            Err(StartError::Cancelled) => {
+                tracing::info!("visibility stopped while starting");
                 Ok(())
             }
             Err(e) => {
-                drop(inner);
                 tracing::warn!("visibility didn't start: {e:?}");
-                (self.notify)();
                 Err(e)
             }
+            Ok(()) => Ok(()),
         }
     }
 
     /// Stops being visible and gives the share of the radio back. Nothing
     /// happens when already off.
     pub async fn stop(&self, reason: &str) {
-        let visible = self.inner.lock().unwrap().visible.take();
+        let visible = {
+            let mut inner = self.inner.lock().unwrap();
+            if inner.starting {
+                // `set_visible` gives back what it took once it is done.
+                inner.stop_starting = true;
+            }
+            inner.visible.take()
+        };
         let Some(mut visible) = visible else {
             return;
         };
         if let Some(timer) = &visible.timer {
             timer.abort();
         }
+        visible.watch.abort();
         let had_session = visible.session.take().is_some();
         (self.notify)();
         tracing::info!(lease = visible.hold.id, "visibility stopped: {reason}");
@@ -169,13 +196,12 @@ impl Visibility {
 
     /// The radio ended lease `id` on its own.
     fn lost(&self, id: u64) {
-        let visible = {
-            let mut inner = self.inner.lock().unwrap();
-            match &inner.visible {
-                Some(v) if v.hold.id == id => inner.visible.take(),
-                _ => None,
-            }
-        };
+        let visible = self
+            .inner
+            .lock()
+            .unwrap()
+            .visible
+            .take_if(|v| v.hold.id == id);
         let Some(visible) = visible else {
             return;
         };
@@ -187,7 +213,7 @@ impl Visibility {
         (self.notify)();
     }
 
-    async fn start(&self) -> Result<Visible, StartError> {
+    async fn start(self: &Arc<Self>) -> Result<Visible, StartError> {
         let hold = self.radio.hold().await?;
         let session = match self.receiving.start(&hold.link).await {
             Ok(session) => session,
@@ -197,10 +223,20 @@ impl Visibility {
                 return Err(StartError::NoRadio(message));
             }
         };
+        let (gone, id) = (hold.gone(), hold.id);
+        let this = Arc::downgrade(self);
+        let watch = tokio::spawn(async move {
+            gone.await;
+            if let Some(this) = this.upgrade() {
+                this.lost(id);
+            }
+        })
+        .abort_handle();
         Ok(Visible {
             hold,
             until: None,
             timer: None,
+            watch,
             session: Some(session),
         })
     }
