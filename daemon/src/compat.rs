@@ -25,26 +25,41 @@ const REFRESH: Duration = Duration::from_secs(60);
 const SETTLE: Duration = Duration::from_secs(1);
 
 /// Where visibility stands before it is tried, as the `Compatibility`
-/// property says it.
+/// property says it. The extension words each one for the person at the
+/// computer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum State {
     Ready,
-    /// No Wi-Fi card owly can drive.
-    NoCard,
-    /// The card is there, but something a person can change stands in the
-    /// way: Wi-Fi on a channel AirDrop can't use, a missing tool.
-    NotReady,
     /// owlyd can't be reached: owly is probably not installed.
     Unavailable,
+    /// No Wi-Fi card at all.
+    NoCard,
+    /// The card owly is set to use, a USB adapter, is unplugged.
+    CardUnplugged,
+    /// owly doesn't support this card, or not by default.
+    CardUnsupported,
+    /// The card shares the Wi-Fi network's channel, and Wi-Fi isn't
+    /// connected.
+    WifiDisconnected,
+    /// The card shares the Wi-Fi network's channel, which isn't one of
+    /// AirDrop's.
+    WrongNetwork,
+    /// Something to set up as root: the country, a missing tool, owly's
+    /// settings.
+    NeedsSetup,
 }
 
 impl State {
     pub fn as_str(self) -> &'static str {
         match self {
             State::Ready => "ready",
-            State::NoCard => "no-card",
-            State::NotReady => "not-ready",
             State::Unavailable => "unavailable",
+            State::NoCard => "no-card",
+            State::CardUnplugged => "card-unplugged",
+            State::CardUnsupported => "card-unsupported",
+            State::WifiDisconnected => "wifi-disconnected",
+            State::WrongNetwork => "wrong-network",
+            State::NeedsSetup => "needs-setup",
         }
     }
 }
@@ -72,6 +87,9 @@ impl Report {
 #[derive(Debug, Deserialize)]
 struct Probe {
     station: Option<String>,
+    /// False when no card owly could drive was found.
+    #[serde(default)]
+    hardware: bool,
     /// `shared`, `exclusive` or `active-monitor`.
     mode: Option<String>,
     #[serde(default)]
@@ -235,28 +253,63 @@ async fn probe() -> Report {
             };
         }
     };
-    let active = wifi::active().await;
-    report(&probe, &active)
+    let host = Host {
+        active: wifi::active().await,
+        unplugged: configured_station()
+            .filter(|s| !std::path::Path::new("/sys/class/net").join(s).exists()),
+    };
+    report(&probe, &host)
 }
 
-fn report(probe: &Probe, active: &[wifi::Connection]) -> Report {
+/// owly's settings: where to look for the card it is set to use.
+const RADIO_SETTINGS: &str = "/etc/owly/radio.toml";
+
+/// The card `/etc/owly/radio.toml` sets owly to use, if any: its
+/// `station = "name"` line.
+fn configured_station() -> Option<String> {
+    let text = std::fs::read_to_string(RADIO_SETTINGS).ok()?;
+    station_setting(&text)
+}
+
+fn station_setting(text: &str) -> Option<String> {
+    text.lines().find_map(|line| {
+        let line = line.split('#').next()?.trim();
+        let (key, value) = line.split_once('=')?;
+        (key.trim() == "station").then(|| value.trim().trim_matches('"').to_owned())
+    })
+}
+
+/// What the probe doesn't say about this computer.
+struct Host {
+    /// The Wi-Fi connections that are up.
+    active: Vec<wifi::Connection>,
+    /// The card owly is set to use, when it is missing.
+    unplugged: Option<String>,
+}
+
+fn report(probe: &Probe, host: &Host) -> Report {
+    let shared = probe.mode.as_deref() == Some("shared");
+    let connected = |station: &Option<String>| {
+        station
+            .as_ref()
+            .is_some_and(|s| host.active.iter().any(|c| &c.device == s))
+    };
     // owly lists the most fundamental problem first.
-    let state = match probe.missing.first() {
+    let state = match probe.missing.first().map(|m| m.id.as_str()) {
         None => State::Ready,
-        Some(m) if m.id == "hardware" => State::NoCard,
-        Some(_) => State::NotReady,
+        Some("hardware") if !probe.hardware && host.unplugged.is_some() => State::CardUnplugged,
+        Some("hardware") if !probe.hardware => State::NoCard,
+        Some("hardware") => State::CardUnsupported,
+        Some("radio") if shared && !connected(&probe.station) => State::WifiDisconnected,
+        Some("radio") if shared => State::WrongNetwork,
+        Some(_) => State::NeedsSetup,
     };
     let reason = probe
         .missing
         .first()
         .map(|m| m.say.clone())
         .unwrap_or_default();
-    let exclusive = matches!(probe.mode.as_deref(), Some("exclusive" | "active-monitor"));
-    let turns_wifi_off = exclusive
-        && probe
-            .station
-            .as_ref()
-            .is_some_and(|s| active.iter().any(|c| &c.device == s));
+    let turns_wifi_off = !shared && probe.mode.is_some() && connected(&probe.station);
     Report {
         state,
         reason,
@@ -272,11 +325,18 @@ mod tests {
         serde_json::from_str(json).unwrap()
     }
 
-    fn connected(device: &str) -> Vec<wifi::Connection> {
-        vec![wifi::Connection {
-            uuid: "u".into(),
-            device: device.into(),
-        }]
+    fn host(connected: &str) -> Host {
+        Host {
+            active: vec![wifi::Connection {
+                uuid: "u".into(),
+                device: connected.into(),
+            }],
+            unplugged: None,
+        }
+    }
+
+    fn state(json: &str, host: &Host) -> State {
+        report(&parse(json), host).state
     }
 
     /// The report owlyd gave for the MT7612U on 2026-11-27, cut down.
@@ -284,7 +344,7 @@ mod tests {
 
     #[test]
     fn a_ready_card_beside_the_wifi_in_use_keeps_it() {
-        let r = report(&parse(READY), &connected("wlp2s0"));
+        let r = report(&parse(READY), &host("wlp2s0"));
         assert_eq!(r.state, State::Ready);
         assert_eq!(r.reason, "");
         assert!(!r.turns_wifi_off);
@@ -292,29 +352,53 @@ mod tests {
 
     #[test]
     fn exclusive_mode_on_the_wifi_in_use_turns_it_off() {
-        let r = report(&parse(READY), &connected("wlp4s0f4u1"));
-        assert!(r.turns_wifi_off);
+        assert!(report(&parse(READY), &host("wlp4s0f4u1")).turns_wifi_off);
     }
 
     #[test]
     fn shared_mode_never_turns_wifi_off() {
         let json = READY.replace("active-monitor", "shared");
-        assert!(!report(&parse(&json), &connected("wlp4s0f4u1")).turns_wifi_off);
+        assert!(!report(&parse(&json), &host("wlp4s0f4u1")).turns_wifi_off);
     }
 
     #[test]
-    fn the_first_missing_item_decides() {
-        let no_card = r#"{"hardware":false,"missing":[{"id":"hardware","say":"No Wi-Fi card."}],"issues":[]}"#;
-        let r = report(&parse(no_card), &[]);
+    fn a_missing_card_is_unplugged_when_owly_is_set_to_use_it() {
+        let json = r#"{"hardware":false,"missing":[{"id":"hardware","say":"The Wi-Fi interface Owly is set to use, wlp4s0f4u1, doesn't exist."}]}"#;
+        let mut h = host("wlp2s0");
+        assert_eq!(state(json, &h), State::NoCard);
+        h.unplugged = Some("wlp4s0f4u1".into());
+        let r = report(&parse(json), &h);
+        assert_eq!(r.state, State::CardUnplugged);
+        assert!(r.reason.contains("wlp4s0f4u1"));
+    }
+
+    #[test]
+    fn an_untested_card_is_unsupported() {
+        let json = r#"{"station":"wlp2s0","driver":"x","hardware":true,"status":"untested","missing":[{"id":"hardware","say":"Owly hasn't been tested on this computer's Wi-Fi."}]}"#;
+        assert_eq!(state(json, &host("wlp2s0")), State::CardUnsupported);
+    }
+
+    #[test]
+    fn shared_mode_needs_wifi_on_an_airdrop_channel() {
+        let json = r#"{"station":"wlp2s0","mode":"shared","hardware":true,"missing":[{"id":"radio","say":"x"}]}"#;
+        assert_eq!(state(json, &host("wlp2s0")), State::WrongNetwork);
+        assert_eq!(state(json, &host("other")), State::WifiDisconnected);
+    }
+
+    #[test]
+    fn the_rest_needs_setting_up() {
+        let channel = r#"{"station":"wlp4s0f4u1","mode":"exclusive","hardware":true,"missing":[{"id":"radio","say":"No channel."}]}"#;
+        assert_eq!(state(channel, &host("wlp2s0")), State::NeedsSetup);
+        let backend = r#"{"station":"wlp2s0","mode":"exclusive","hardware":true,"missing":[{"id":"backend","say":"Install hostapd."}]}"#;
+        assert_eq!(state(backend, &host("wlp2s0")), State::NeedsSetup);
+    }
+
+    #[test]
+    fn the_station_setting_is_read_from_owlys_settings() {
         assert_eq!(
-            (r.state, r.reason.as_str()),
-            (State::NoCard, "No Wi-Fi card.")
+            station_setting("# comment\nstation = \"wlp4s0f4u1\" # the key\n").as_deref(),
+            Some("wlp4s0f4u1")
         );
-        let channel = r#"{"station":"wlp2s0","mode":"shared","hardware":true,"missing":[{"id":"radio","say":"Wrong channel."},{"id":"backend","say":"x"}]}"#;
-        let r = report(&parse(channel), &[]);
-        assert_eq!(
-            (r.state, r.reason.as_str()),
-            (State::NotReady, "Wrong channel.")
-        );
+        assert_eq!(station_setting("country = \"CA\"\n"), None);
     }
 }

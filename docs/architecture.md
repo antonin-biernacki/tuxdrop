@@ -38,6 +38,8 @@ The extension adds a toggle to Quick Settings, and an icon to the top bar while 
 
 GNOME Shell's API puts the toggles of extensions last. The extension moves its own toggle right after Bluetooth, or after the network toggles without Bluetooth, with the other connections. This reads GNOME Shell's own indicators, which are not part of its API: if they aren't found, the toggle stays last.
 
+When visibility can't be turned on, the toggle looks greyed out but still opens its menu, which says why in plain words and links to [troubleshooting.md](troubleshooting.md) or to the cards owly supports. When the card would turn off the Wi-Fi in use, the subtitle says so before, and the menu while visible.
+
 ## Why a separate daemon
 
 A GNOME Shell extension runs inside the desktop process. Network code that parses data sent by strangers does not belong there. The daemon also works without the extension, and can be driven with `busctl`.
@@ -73,8 +75,8 @@ Name and object path come from `identifiers.env`: name `io.github.antonin_bierna
 | `State` | Property, `s` | `off`, `starting` or `visible` |
 | `VisibleUntil` | Property, `t` | End of visibility in seconds since the Unix epoch. 0 when off, or when visible until `Stop` |
 | `Browsing` | Property, `b` | Whether browsing is starting or running |
-| `Compatibility` | Property, `s` | Whether visibility can work now: `ready`, `no-card`, `not-ready` (for example Wi-Fi on a channel AirDrop can't use) or `unavailable` (owlyd can't be reached) |
-| `CompatibilityReason` | Property, `s` | Why not, in one sentence from owly. Empty when ready |
+| `Compatibility` | Property, `s` | Whether visibility can work now: `ready`, `unavailable` (owlyd can't be reached), `no-card`, `card-unplugged` (the card owly is set to use is missing), `card-unsupported`, `wifi-disconnected` and `wrong-network` (a card in shared mode, with Wi-Fi off or on a channel AirDrop can't use), or `needs-setup` (a setting or tool that only an administrator can add) |
+| `CompatibilityReason` | Property, `s` | Why not, in owly's own words, for logs and `owly doctor`. Empty when ready. The extension words each state itself |
 | `TurnsWifiOff` | Property, `b` | Whether becoming visible turns off the Wi-Fi connection that is up now |
 
 `State`, `VisibleUntil`, `Browsing`, `Compatibility`, `CompatibilityReason` and `TurnsWifiOff` emit `PropertiesChanged`. Request ids and transfer ids are unique for the daemon's lifetime. Peer ids are the receiver's mDNS instance or its AWDL address. Found receivers stay known after browsing ends, until the next browse. Every string in `IncomingRequest`, and the name and model in `PeerFound`, come from the other device and must be escaped before display.
@@ -93,7 +95,7 @@ busctl --user call io.github.antonin_biernacki.OwlyPost /io/github/antonin_biern
 
 ## Compatibility
 
-The daemon reads owlyd's `Probe()` report: the card, its mode, and what stands in the way, most fundamental first. The first item decides the state, and its sentence is the reason. Becoming visible turns Wi-Fi off when the card runs in exclusive mode (`exclusive` or `active-monitor`) and carries the Wi-Fi connection that is up. The report is refreshed when NetworkManager sees a device come or go or its state change, when owlyd comes or goes, and every minute. While the daemon holds the radio, the last report stands, since the probe would see the radio's own changes to Wi-Fi.
+The daemon reads owlyd's `Probe()` report: the card, its mode, and what stands in the way, most fundamental first. The first item decides the state, with the card's mode, whether its Wi-Fi is connected, and whether the card `/etc/owly/radio.toml` names is plugged in. Its sentence is the reason. Becoming visible turns Wi-Fi off when the card runs in exclusive mode (`exclusive` or `active-monitor`) and carries the Wi-Fi connection that is up. The report is refreshed when NetworkManager sees a device come or go or its state change, when owlyd comes or goes, and every minute. While the daemon holds the radio, the last report stands, since the probe would see the radio's own changes to Wi-Fi.
 
 ## Receiving
 

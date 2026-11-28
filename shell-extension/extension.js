@@ -50,7 +50,7 @@ export default class OwlyPostExtension extends Extension {
         }
         if (cancellable.is_cancelled())
             return;
-        this._indicator = new VisibilityIndicator(daemon);
+        this._indicator = new VisibilityIndicator(daemon, this.metadata.url);
         const quickSettings = Main.panel.statusArea.quickSettings;
         quickSettings.addExternalIndicator(this._indicator);
         placeAfterConnections(quickSettings, this._indicator.quickSettingsItems);
