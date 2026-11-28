@@ -3,14 +3,12 @@
 //! Owns the daemon's name on the session bus and serves its API until it is
 //! stopped. On the way out, it gives the radio back.
 
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "used by browsing and sending, next")
-)]
 mod ble;
+mod browse;
 mod dbus;
 mod radio;
 mod receive;
+mod visibility;
 mod wifi;
 
 use std::path::PathBuf;
@@ -54,14 +52,18 @@ async fn run() -> Result<(), String> {
         .map_err(|e| format!("cannot connect to the session bus: {e}"))?;
     // owly-airdrop leaves the choice of crypto provider to the application.
     let _ = rustls::crypto::ring::default_provider().install_default();
-    let (notices, mut notices_rx) = tokio::sync::mpsc::unbounded_channel();
+    let (notices, notices_rx) = tokio::sync::mpsc::unbounded_channel();
     let receiving = Arc::new(receive::Receiving::new(
         notices,
         download_dir()?,
         state_dir()?,
     ));
+    let (found, found_rx) = tokio::sync::mpsc::unbounded_channel();
     let session = Arc::new(OnceLock::new());
-    let visibility = radio::Visibility::new(notifier(session.clone()), receiving.clone());
+    let radio = radio::Radio::new();
+    let visibility =
+        visibility::Visibility::new(notifier(session.clone()), radio.clone(), receiving.clone());
+    let browsing = browse::Browsing::new(radio, found, notifier(session.clone()), state_dir()?);
     connection
         .object_server()
         .at(
@@ -69,6 +71,7 @@ async fn run() -> Result<(), String> {
             dbus::Daemon {
                 visibility: visibility.clone(),
                 inbox: receiving.inbox.clone(),
+                browsing: browsing.clone(),
             },
         )
         .await
@@ -82,18 +85,8 @@ async fn run() -> Result<(), String> {
         return Err(format!("{DBUS_NAME} is already owned: another daemon runs"));
     }
     let _ = session.set(connection.clone());
-    let signals = connection.clone();
-    tokio::spawn(async move {
-        let server = signals.object_server();
-        let Ok(iface) = server.interface::<_, dbus::Daemon>(OBJECT_PATH).await else {
-            return;
-        };
-        while let Some(notice) = notices_rx.recv().await {
-            if let Err(e) = dbus::emit_notice(iface.signal_emitter(), notice).await {
-                tracing::warn!("cannot emit a signal: {e}");
-            }
-        }
-    });
+    forward(connection.clone(), notices_rx);
+    forward(connection.clone(), found_rx);
     tracing::info!(
         "owlypost-daemon {} serving {DBUS_NAME}",
         env!("CARGO_PKG_VERSION")
@@ -105,6 +98,7 @@ async fn run() -> Result<(), String> {
         _ = term.recv() => {}
     }
     tracing::info!("stopping");
+    browsing.stop("the daemon is stopping");
     visibility.stop("the daemon is stopping").await;
     Ok(())
 }
@@ -124,8 +118,26 @@ fn state_dir() -> Result<PathBuf, String> {
         .ok_or_else(|| "neither XDG_STATE_HOME nor HOME is set".into())
 }
 
+/// Emits a signal for each notice.
+fn forward<T: Into<dbus::Signal> + Send + 'static>(
+    connection: zbus::Connection,
+    mut notices: tokio::sync::mpsc::UnboundedReceiver<T>,
+) {
+    tokio::spawn(async move {
+        let server = connection.object_server();
+        let Ok(iface) = server.interface::<_, dbus::Daemon>(OBJECT_PATH).await else {
+            return;
+        };
+        while let Some(notice) = notices.recv().await {
+            if let Err(e) = dbus::emit(iface.signal_emitter(), notice.into()).await {
+                tracing::warn!("cannot emit a signal: {e}");
+            }
+        }
+    });
+}
+
 /// Emits the changed properties on the session bus, once it is set up.
-fn notifier(session: Arc<OnceLock<zbus::Connection>>) -> radio::Notify {
+fn notifier(session: Arc<OnceLock<zbus::Connection>>) -> visibility::Notify {
     Arc::new(move || {
         let Some(connection) = session.get().cloned() else {
             return;

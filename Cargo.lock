@@ -659,6 +659,7 @@ dependencies = [
  "futures-util",
  "getrandom 0.3.4",
  "owly-airdrop",
+ "owly-awdl",
  "owlyd",
  "owlypost-common",
  "rustls",

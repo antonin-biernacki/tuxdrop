@@ -281,7 +281,7 @@ fn describe(id: u64, request: &Request) -> Incoming {
 
 /// The name nearby devices show: GNOME's device name (`PrettyHostname`),
 /// else the host name.
-async fn computer_name() -> String {
+pub(crate) async fn computer_name() -> String {
     if let Some(name) = pretty_hostname().await {
         return name;
     }
@@ -313,7 +313,7 @@ const SERVICE_ID_FILE: &str = "service-id";
 /// The mDNS service ID, kept from one start to the next. A sender that
 /// still remembers an earlier announcement then updates that entry instead
 /// of listing the computer twice.
-async fn load_or_generate_service_id(state_dir: &Path) -> io::Result<String> {
+pub(crate) async fn load_or_generate_service_id(state_dir: &Path) -> io::Result<String> {
     let path = state_dir.join(SERVICE_ID_FILE);
     match tokio::fs::read_to_string(&path).await {
         Ok(text) if is_service_id(text.trim()) => return Ok(text.trim().to_owned()),
