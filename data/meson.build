@@ -1,6 +1,7 @@
 data_conf = configuration_data()
 data_conf.set('APP_ID', ids['APP_ID'])
 data_conf.set('DOWNLOAD_DIR', ids['DOWNLOAD_DIR'])
+data_conf.set('WINDOW', get_option('prefix') / get_option('libexecdir') / 'owlypost-window')
 data_conf.set('DAEMON', get_option('prefix') / get_option('libexecdir') / 'owlypost-daemon')
 
 # Packages put user units in /usr/lib/systemd/user. systemd doesn't look in
@@ -26,3 +27,17 @@ configure_file(
   configuration: data_conf,
   install_dir: get_option('datadir') / 'dbus-1' / 'services',
 )
+
+# The receiver picker. Its name has to be its application id for GNOME to
+# match its window. Hidden from the app grid: it is opened with files.
+desktop_file = configure_file(
+  input: 'window.desktop.in',
+  output: window_id + '.desktop',
+  configuration: data_conf,
+  install_dir: get_option('datadir') / 'applications',
+)
+
+desktop_file_validate = find_program('desktop-file-validate', required: false)
+if desktop_file_validate.found()
+  test('desktop-file', desktop_file_validate, args: [desktop_file])
+endif

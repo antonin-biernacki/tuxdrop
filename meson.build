@@ -17,6 +17,9 @@ foreach line : fs.read('identifiers.env').split('\n')
   endif
 endforeach
 
+# Derived as in common/build.rs.
+window_id = ids['APP_ID'] + '.Send'
+
 cargo = find_program('cargo')
 cargo_manifest = meson.project_source_root() / 'Cargo.toml'
 cargo_target_dir = meson.project_build_root() / 'cargo-target'
@@ -58,6 +61,25 @@ custom_target(
   build_by_default: true,
   install: true,
   install_dir: get_option('bindir'),
+)
+
+custom_target(
+  'owlypost-window',
+  output: 'owlypost-window',
+  command: [
+    files('build-aux/cargo-build.sh'),
+    cargo,
+    cargo_manifest,
+    cargo_target_dir,
+    cargo_profile,
+    'owlypost-window',
+    '@OUTPUT@',
+  ],
+  console: true,
+  build_always_stale: true,
+  build_by_default: true,
+  install: true,
+  install_dir: get_option('libexecdir'),
 )
 
 subdir('data')

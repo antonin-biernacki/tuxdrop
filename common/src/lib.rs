@@ -21,6 +21,12 @@ mod tests {
     }
 
     #[test]
+    fn window_id_is_under_app_id_but_not_the_daemon_name() {
+        assert_eq!(WINDOW_ID, format!("{APP_ID}.Send"));
+        assert_ne!(WINDOW_ID, DBUS_NAME);
+    }
+
+    #[test]
     fn interface_is_versioned_under_app_id() {
         assert_eq!(DBUS_INTERFACE, format!("{APP_ID}.Daemon1"));
     }

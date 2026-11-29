@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Send with OwlyPost
+Comment=Send files to nearby Apple devices
+Exec=@WINDOW@ %U
+Icon=mail-send-receive-symbolic
+Terminal=false
+NoDisplay=true
+StartupNotify=true
+Categories=GTK;Network;FileTransfer;
