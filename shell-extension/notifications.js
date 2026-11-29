@@ -96,6 +96,25 @@ export class Notifier {
             ['TransferFailed', (id, reason) => this._failed(id, reason)],
         ].map(([name, handler]) => daemon.connectSignal(name,
             (proxy, nameOwner, args) => handler(...args)));
+        // The daemon checks the receive folder each time it starts, and
+        // the proxy reads its properties again then.
+        this._folderProblem = '';
+        this._properties = daemon.connect('g-properties-changed',
+            () => this._checkFolder());
+        this._checkFolder();
+    }
+
+    _checkFolder() {
+        const problem = this._daemon.ReceiveFolderProblem ?? '';
+        if (problem === this._folderProblem)
+            return;
+        this._folderProblem = problem;
+        if (problem) {
+            this._notify({
+                title: _('Files go to the TuxDrop folder'),
+                body: clean(problem, TEXT_LENGTH),
+            });
+        }
     }
 
     get source() {
@@ -176,7 +195,8 @@ export class Notifier {
         const actions = files.length === 1
             ? [[_('Open Folder'), () => this._open(folder)]]
             : [];
-        this._notify({title, body: _('%s in the TuxDrop folder').format(summary)},
+        // TRANSLATORS: "2 photos in the Pictures folder"
+        this._notify({title, body: _('%s in the %s folder').format(summary, folder.get_basename())},
             actions, () => this._open(open));
     }
 
@@ -222,6 +242,7 @@ export class Notifier {
         for (const id of this._signals)
             this._daemon.disconnectSignal(id);
         this._signals = [];
+        this._daemon.disconnect(this._properties);
         this._requests.clear();
         this._source?.destroy();
         this._source = null;

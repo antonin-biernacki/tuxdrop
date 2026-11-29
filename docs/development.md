@@ -28,6 +28,7 @@ This installs:
 | Receiver picker | `~/.local/libexec/tuxdrop-window`, and `~/.local/share/applications/io.github.antonin_biernacki.TuxDrop.Send.desktop` |
 | systemd user services | `~/.local/share/systemd/user/`: `tuxdrop-daemon.service`, and `tuxdrop-dbus-proxy.service` and `tuxdrop-prepare.service`, started with it |
 | D-Bus activation file | `~/.local/share/dbus-1/services/` |
+| GSettings schema | `~/.local/share/glib-2.0/schemas/`, compiled by `meson install` |
 | GNOME Shell extension | `~/.local/share/gnome-shell/extensions/tuxdrop@antonin-biernacki.github.io/` |
 
 The first D-Bus call to the daemon's name starts it. Its logs are in `journalctl --user -u tuxdrop-daemon`. After a change, run `meson install -C build` again, then `systemctl --user restart tuxdrop-daemon` for the daemon.

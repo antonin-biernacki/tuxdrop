@@ -1,6 +1,5 @@
 data_conf = configuration_data()
 data_conf.set('APP_ID', ids['APP_ID'])
-data_conf.set('DOWNLOAD_DIR', ids['DOWNLOAD_DIR'])
 data_conf.set('WINDOW', get_option('prefix') / get_option('libexecdir') / 'tuxdrop-window')
 # Needed at run time only: the daemon reaches the buses through it.
 dbus_proxy = find_program('xdg-dbus-proxy', required: false)
@@ -32,6 +31,23 @@ foreach unit : ['tuxdrop-dbus-proxy', 'tuxdrop-prepare']
     install_dir: systemd_user_unit_dir,
   )
 endforeach
+
+schema = configure_file(
+  input: 'gschema.xml.in',
+  output: ids['APP_ID'] + '.gschema.xml',
+  configuration: {
+    'APP_ID': ids['APP_ID'],
+    'SCHEMA_PATH': '/' + ids['APP_ID'].replace('.', '/') + '/',
+    'DOWNLOAD_DIR': ids['DOWNLOAD_DIR'],
+    'GETTEXT_DOMAIN': meson.project_name(),
+  },
+  install_dir: get_option('datadir') / 'glib-2.0' / 'schemas',
+)
+
+glib_compile_schemas = find_program('glib-compile-schemas', required: false)
+if glib_compile_schemas.found()
+  test('gschema', glib_compile_schemas, args: ['--strict', '--dry-run', meson.current_build_dir()])
+endif
 
 configure_file(
   input: 'dbus.service.in',

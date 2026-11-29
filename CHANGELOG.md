@@ -7,6 +7,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added
+
+- Settings in GSettings (`io.github.antonin_biernacki.TuxDrop`): the name nearby devices show, the receive folder, and whether to warn before turning off Wi-Fi or turning on Bluetooth. The daemon checks every value it reads, and uses the default instead of a bad one.
+- The receive folder can be any folder in the home folder that isn't hidden. The daemon can write only to that folder, and restarts to use a new one once idle. A folder that can't be used is replaced by `~/TuxDrop`, with a notification that says why.
+
 ### Changed
 
 - Renamed from OwlyPost to TuxDrop: commands, D-Bus name `io.github.antonin_biernacki.TuxDrop`, extension `tuxdrop@antonin-biernacki.github.io`, download folder `~/TuxDrop`. Received files stay in `~/OwlyPost`, which is no longer used.

@@ -2,9 +2,12 @@
 Description=TuxDrop daemon preparation
 Documentation=https://github.com/antonin-biernacki/tuxdrop
 
-# Creates what the daemon's sandbox needs and can't create itself, since
-# the daemon can only write to these. Runs before each start of the
-# daemon.
+# Checks the receive folder set, creates it if needed, and points
+# %t/tuxdrop/folder at it, outside the daemon's sandbox: the daemon's unit
+# makes that folder, and only that one, writable. Runs before each start of
+# the daemon.
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/mkdir -p %h/@DOWNLOAD_DIR@
+ExecStart=@DAEMON@ --prepare
+RuntimeDirectory=tuxdrop
+RuntimeDirectoryPreserve=yes

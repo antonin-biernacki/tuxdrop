@@ -13,6 +13,9 @@ ExecStart=@DAEMON@
 Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=%t/tuxdrop-bus/session
 Environment=DBUS_SYSTEM_BUS_ADDRESS=unix:path=%t/tuxdrop-bus/system
 Restart=on-failure
+# Asks to be started again when the receive folder changed.
+RestartForceExitStatus=75
+SuccessExitStatus=75
 
 # Sandboxing that a user service can apply on its own.
 NoNewPrivileges=yes
@@ -27,14 +30,16 @@ PrivateTmp=yes
 # No direct way to the buses, nor to the other sockets of the session
 # (systemd's, Wayland's, PipeWire's): only the filter's.
 TemporaryFileSystem=%t:ro
-BindReadOnlyPaths=%t/tuxdrop-bus
+BindReadOnlyPaths=%t/tuxdrop-bus %t/tuxdrop
+# dconf's shared memory, for the settings' changes.
+BindPaths=-%t/dconf
 InaccessiblePaths=-/run/dbus
 
-# Files: read-only everywhere, except the download folder and the state
+# Files: read-only everywhere, except the receive folder and the state
 # directory ($XDG_STATE_HOME/tuxdrop), which holds the TLS identity.
-# The download folder must exist for ReadWritePaths, so
-# tuxdrop-prepare.service creates it first, outside the sandbox.
+# tuxdrop-prepare.service checks and creates the receive folder first, and
+# links it: systemd follows the link.
 ProtectSystem=strict
 ProtectHome=read-only
 StateDirectory=tuxdrop
-ReadWritePaths=%h/@DOWNLOAD_DIR@
+ReadWritePaths=%t/tuxdrop/folder

@@ -138,7 +138,7 @@ impl Receiving {
         // behind.
         let service_id = load_or_generate_service_id(&self.state_dir).await?;
 
-        let name = computer_name().await;
+        let name = crate::settings::display_name().await;
         let mut config = Config::new(name.clone());
         config.ask_timeout = ASK_TIMEOUT;
         let options = Options::new(config, self.destination.clone());
@@ -281,8 +281,8 @@ fn describe(id: u64, request: &Request) -> Incoming {
     }
 }
 
-/// The name nearby devices show: GNOME's device name (`PrettyHostname`),
-/// else the host name.
+/// GNOME's device name (`PrettyHostname`), else the host name: the name
+/// nearby devices show unless another one is set.
 pub(crate) async fn computer_name() -> String {
     if let Some(name) = pretty_hostname().await {
         return name;
