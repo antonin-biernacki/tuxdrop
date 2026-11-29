@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Read by the daemon, which checks every value, and written by the
+     settings window. -->
+<schemalist gettext-domain="@GETTEXT_DOMAIN@">
+  <schema id="@APP_ID@" path="@SCHEMA_PATH@">
+    <key name="display-name" type="s">
+      <default>''</default>
+      <summary>Display name</summary>
+      <description>The name nearby devices show. Empty: the device name set in GNOME, else the host name. At most 63 bytes, without control characters.</description>
+    </key>
+    <key name="receive-folder" type="s">
+      <default>''</default>
+      <summary>Receive folder</summary>
+      <description>Absolute path of the folder received files go to. Empty: ~/@DOWNLOAD_DIR@. It must be in the home folder and not hidden. The daemon restarts to use a new folder once it is idle.</description>
+    </key>
+    <key name="warn-wifi-off" type="b">
+      <default>true</default>
+      <summary>Warn before turning off Wi-Fi</summary>
+      <description>Ask before becoming visible when this turns off the Wi-Fi connection that is up.</description>
+    </key>
+    <key name="warn-bluetooth-on" type="b">
+      <default>true</default>
+      <summary>Warn before turning on Bluetooth</summary>
+      <description>Ask before turning on Bluetooth when paired headphones could connect meanwhile.</description>
+    </key>
+  </schema>
+</schemalist>

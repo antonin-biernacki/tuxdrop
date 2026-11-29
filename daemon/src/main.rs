@@ -7,9 +7,11 @@ mod ble;
 mod browse;
 mod compat;
 mod dbus;
+mod folder;
 mod radio;
 mod receive;
 mod send;
+mod settings;
 mod visibility;
 mod wifi;
 
@@ -25,16 +27,30 @@ use zbus::fdo::{RequestNameFlags, RequestNameReply};
 /// Environment variable for the log filter, in `tracing` syntax.
 const LOG_ENV: &str = "TUXDROP_LOG";
 
-#[tokio::main]
-async fn main() -> ExitCode {
+/// The exit status that asks systemd to start the daemon again
+/// (`RestartForceExitStatus=` in its unit), after the receive folder
+/// changed.
+const RESTART: u8 = 75;
+
+/// How long the receive folder must stay the same before the restart.
+const SETTLE: std::time::Duration = std::time::Duration::from_secs(2);
+
+fn main() -> ExitCode {
     init_logging();
-    match run().await {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(e) => {
-            tracing::error!("{e}");
-            ExitCode::FAILURE
-        }
-    }
+    let result = match std::env::args().nth(1).as_deref() {
+        // Run by tuxdrop-prepare.service, outside the sandbox.
+        Some("--prepare") => folder::prepare().map(|()| ExitCode::SUCCESS),
+        Some(other) => Err(format!("unknown argument {other:?}")),
+        None => tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build()
+            .map_err(|e| e.to_string())
+            .and_then(|runtime| runtime.block_on(run())),
+    };
+    result.unwrap_or_else(|e| {
+        tracing::error!("{e}");
+        ExitCode::FAILURE
+    })
 }
 
 fn init_logging() {
@@ -48,16 +64,21 @@ fn init_logging() {
     }
 }
 
-async fn run() -> Result<(), String> {
+async fn run() -> Result<ExitCode, String> {
     let connection = zbus::Connection::session()
         .await
         .map_err(|e| format!("cannot connect to the session bus: {e}"))?;
     // owly-airdrop leaves the choice of crypto provider to the application.
     let _ = rustls::crypto::ring::default_provider().install_default();
+    let settings = settings::Settings::start();
+    let folder = folder::load()?;
+    if let Some(problem) = &folder.problem {
+        tracing::warn!("{problem} Receiving into {}.", folder.path.display());
+    }
     let (notices, notices_rx) = tokio::sync::mpsc::unbounded_channel();
     let receiving = Arc::new(receive::Receiving::new(
         notices,
-        download_dir()?,
+        folder.path.clone(),
         state_dir()?,
     ));
     let (found, found_rx) = tokio::sync::mpsc::unbounded_channel();
@@ -85,6 +106,7 @@ async fn run() -> Result<(), String> {
                 browsing: browsing.clone(),
                 sending: sending.clone(),
                 compatibility,
+                folder: folder.clone(),
             },
         )
         .await
@@ -107,23 +129,48 @@ async fn run() -> Result<(), String> {
     );
 
     let mut term = signal(SignalKind::terminate()).map_err(|e| e.to_string())?;
-    tokio::select! {
-        _ = tokio::signal::ctrl_c() => {}
-        _ = term.recv() => {}
-    }
+    let status = tokio::select! {
+        _ = tokio::signal::ctrl_c() => ExitCode::SUCCESS,
+        _ = term.recv() => ExitCode::SUCCESS,
+        () = folder_changed(&settings, &folder, &radio) => {
+            tracing::info!("the receive folder changed: restarting");
+            ExitCode::from(RESTART)
+        }
+    };
     tracing::info!("stopping");
     tokio::join!(sending.shutdown(), browsing.shutdown());
     visibility.stop("the daemon is stopping").await;
     radio.shutdown().await;
     // Leave the last signals, such as `SendFailed`, time to go out.
     tokio::time::sleep(std::time::Duration::from_millis(200)).await;
-    Ok(())
+    Ok(status)
 }
 
-/// Where received files go: `~/TuxDrop` (`DOWNLOAD_DIR` in `identifiers.env`).
-fn download_dir() -> Result<PathBuf, String> {
-    let home = std::env::var_os("HOME").ok_or("HOME is not set")?;
-    Ok(PathBuf::from(home).join(tuxdrop_common::DOWNLOAD_DIR))
+/// Returns once the receive folder set is no longer the one in use, and the
+/// daemon is idle: not visible, not browsing, not sending.
+async fn folder_changed(
+    settings: &settings::Settings,
+    folder: &folder::Folder,
+    radio: &radio::Radio,
+) {
+    let mut set = settings.folder();
+    loop {
+        if set.wait_for(|s| *s != folder.setting).await.is_err() {
+            return std::future::pending().await;
+        }
+        // Waits for the folder to settle, so that a few changes in a row
+        // restart once: systemd stops restarting a unit that does it too
+        // often.
+        set.mark_unchanged();
+        tokio::time::sleep(SETTLE).await;
+        if !set.has_changed().unwrap_or(false) && *set.borrow() != folder.setting {
+            break;
+        }
+    }
+    let mut busy = radio.busy();
+    if busy.wait_for(|b| !*b).await.is_err() {
+        std::future::pending::<()>().await;
+    }
 }
 
 /// Where the daemon keeps its TLS identity: `$XDG_STATE_HOME/tuxdrop`.

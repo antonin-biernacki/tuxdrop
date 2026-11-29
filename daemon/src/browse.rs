@@ -494,10 +494,10 @@ impl Browsing {
     }
 }
 
-/// owly-airdrop's sender, under the computer's name.
+/// owly-airdrop's sender, under the name set, else the computer's.
 pub async fn new_sender(state_dir: &Path) -> io::Result<Sender> {
     tokio::fs::create_dir_all(state_dir).await?;
-    let name = receive::computer_name().await;
+    let name = crate::settings::display_name().await;
     // The service ID is reused as the sender's id (MDNS-3).
     let id = receive::load_or_generate_service_id(state_dir).await?;
     Sender::new(sender::Config::new(name, id))

@@ -17,6 +17,7 @@ ExecStart=@DBUS_PROXY@ \
     --call=org.gnome.SettingsDaemon.Rfkill=org.freedesktop.DBus.Properties.Get@/org/gnome/SettingsDaemon/Rfkill \
     --call=org.gnome.SettingsDaemon.Rfkill=org.freedesktop.DBus.Properties.GetAll@/org/gnome/SettingsDaemon/Rfkill \
     --call=org.gnome.SettingsDaemon.Rfkill=org.freedesktop.DBus.Properties.Set@/org/gnome/SettingsDaemon/Rfkill \
+    --broadcast=ca.desrt.dconf=ca.desrt.dconf.Writer.*@/ca/desrt/dconf/Writer/* \
   unix:path=/run/dbus/system_bus_socket %t/tuxdrop-bus/system --filter \
     --talk=io.github.t4t5.Owly \
     --call=org.bluez=org.freedesktop.DBus.ObjectManager.GetManagedObjects@/ \

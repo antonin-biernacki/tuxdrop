@@ -105,6 +105,8 @@ Name and object path come from `identifiers.env`: name `io.github.antonin_bierna
 | `Compatibility` | Property, `s` | Whether visibility can work now: `ready`, `unavailable` (owlyd can't be reached), `no-card`, `card-unplugged` (the card owly is set to use is missing), `card-unsupported`, `wifi-disconnected` and `wrong-network` (a card in shared mode, with Wi-Fi off or on a channel AirDrop can't use), or `needs-setup` (a setting or tool that only an administrator can add) |
 | `CompatibilityReason` | Property, `s` | Why not, in owly's own words, for logs and `owly doctor`. Empty when ready. The extension words each state itself |
 | `TurnsWifiOff` | Property, `b` | Whether becoming visible turns off the Wi-Fi connection that is up now |
+| `ReceiveFolder` | Property, `s` | The folder received files go to. Fixed while the daemon runs |
+| `ReceiveFolderProblem` | Property, `s` | Why the folder set is not used, in one sentence, for example `/home/me/.ssh is in a hidden folder.` Received files then go to `~/TuxDrop`. Empty when it is used |
 
 `State`, `VisibleUntil`, `Browsing`, `Compatibility`, `CompatibilityReason` and `TurnsWifiOff` emit `PropertiesChanged`. Request ids and transfer ids are unique for the daemon's lifetime. Peer ids are the receiver's mDNS instance or its AWDL address. Found receivers stay known after browsing ends, until the next browse. Every string in `IncomingRequest`, and the name and model in `PeerFound`, come from the other device and must be escaped before display.
 
@@ -126,7 +128,7 @@ The daemon reads owlyd's `Probe()` report: the card, its mode, and what stands i
 
 ## Receiving
 
-While visible, the daemon runs owly-airdrop's receiver on the lease's link (`awdl0`), on TCP port 8771, and announces it over mDNS at the pace owlyd gives. The name shown on the iPhone is GNOME's device name (`PrettyHostname`), else the host name. Received files go to `~/TuxDrop`; an existing file is never overwritten (`name (2).ext`). Photos and videos arrive in the most compatible formats (JPEG, H.264): the daemon announces legacy media capabilities. The TLS identity and the mDNS service ID are kept in `$XDG_STATE_HOME/tuxdrop`. Keeping the service ID means that an iPhone which still remembers an earlier announcement updates that entry instead of listing the computer twice. When visibility stops, the daemon waits a second before giving the radio back, so that the mDNS goodbye can go out.
+While visible, the daemon runs owly-airdrop's receiver on the lease's link (`awdl0`), on TCP port 8771, and announces it over mDNS at the pace owlyd gives. The name shown on the iPhone is the one set in the settings, else GNOME's device name (`PrettyHostname`), else the host name. Received files go to the receive folder (see Settings); an existing file is never overwritten (`name (2).ext`). Photos and videos arrive in the most compatible formats (JPEG, H.264): the daemon announces legacy media capabilities. The TLS identity and the mDNS service ID are kept in `$XDG_STATE_HOME/tuxdrop`. Keeping the service ID means that an iPhone which still remembers an earlier announcement updates that entry instead of listing the computer twice. When visibility stops, the daemon waits a second before giving the radio back, so that the mDNS goodbye can go out.
 
 ## Browsing
 
@@ -154,23 +156,41 @@ In exclusive mode, owlyd brings Wi-Fi back as root, which fails when the Wi-Fi p
 - Visibility is limited in time by default, and an icon in the top bar shows it while it is on.
 - No telemetry. Logs stay local and never contain file contents.
 
+## Settings
+
+The settings are in GSettings, schema `io.github.antonin_biernacki.TuxDrop` (`data/gschema.xml.in`):
+
+| Key | Default | Used by |
+|---|---|---|
+| `display-name` | Empty: GNOME's device name, else the host name | Daemon: the name nearby devices show |
+| `receive-folder` | Empty: `~/TuxDrop` | Daemon: where received files go |
+| `warn-wifi-off` | `true` | Extension: ask before becoming visible turns off Wi-Fi |
+| `warn-bluetooth-on` | `true` | Extension, window, command: ask before turning on Bluetooth when paired headphones could connect |
+
+Any program in the session can write GSettings, so the daemon checks every value it reads, and uses the default instead of a bad one, with a line in its log:
+
+- Display name: spaces trimmed at both ends; no control character (line breaks, tabs, escape sequences); at most 63 bytes in UTF-8, the length of an mDNS label. It is only ever sent to other devices. A new name is used from the next visibility period, browse or transfer.
+- Receive folder: an absolute path, in the home folder but not the home folder itself, and not in a hidden folder (`~/.config`, `~/.ssh`): the daemon could otherwise write there. Links are resolved before checking. The folder is created if it doesn't exist, and must be writable. When it can't be used, files go to `~/TuxDrop`, `ReceiveFolderProblem` says why, and the extension shows it in a notification.
+
+The receive folder is checked before the daemon starts, outside its sandbox (see Sandbox). When the setting changes, the daemon waits for it to stay the same for 2 seconds and for itself to be idle (not visible, not browsing, not sending), then exits with status 75, which systemd restarts (`RestartForceExitStatus=75`).
+
 ## Sandbox
 
 The daemon parses data from nearby devices, so a bug there must not give access to the rest of the session. systemd sandboxes it:
 
-- The file system is read-only, except the download folder and the state directory (`$XDG_STATE_HOME/tuxdrop`). `/tmp` is private.
+- The file system is read-only, except the receive folder, the state directory (`$XDG_STATE_HOME/tuxdrop`) and dconf's shared memory in `$XDG_RUNTIME_DIR/dconf`, which tells GSettings' readers that a value changed. `/tmp` is private.
 - Only Unix, IPv6 and netlink sockets are allowed.
-- `$XDG_RUNTIME_DIR` is empty but for the filter's sockets: no access to systemd, Wayland, PipeWire or the keyring. The system bus socket is hidden too.
+- `$XDG_RUNTIME_DIR` is empty but for the filter's sockets, the folder link (read-only) and dconf's shared memory: no access to systemd, Wayland, PipeWire or the keyring. The system bus socket is hidden too.
 - The daemon reaches both buses through `xdg-dbus-proxy`, as Flatpak applications do. It runs in its own unit, `tuxdrop-dbus-proxy.service`, started and stopped with the daemon, and lets through only:
 
 | Bus | Allowed |
 |---|---|
-| Session | Owning the daemon's name, and the calls clients make to it; reading and setting the properties of GNOME's Bluetooth block (`org.gnome.SettingsDaemon.Rfkill`) |
+| Session | Owning the daemon's name, and the calls clients make to it; reading and setting the properties of GNOME's Bluetooth block (`org.gnome.SettingsDaemon.Rfkill`); dconf's change signals, without its writes: the daemon can't change its own settings |
 | System | owlyd; BlueZ: listing adapters, reading and setting adapter properties, registering an advertisement; hostnamed: reading the device name; NetworkManager: reading devices and connections, receiving its signals, and bringing a connection back up |
 
 Without the filter, any program on the session bus can ask systemd to start a command outside the sandbox.
 
-systemd can't run a step outside the sandbox before the daemon starts with these settings, so `tuxdrop-prepare.service` creates the download folder first.
+Before each start of the daemon, `tuxdrop-prepare.service` runs `tuxdrop-daemon --prepare` outside the sandbox. It checks the receive folder set, creates it, and points the link `$XDG_RUNTIME_DIR/tuxdrop/folder` at it. The daemon's unit makes the target of that link writable (`ReadWritePaths=`), and the daemon can read the link but not move it. A separate unit, because systemd can't run an `ExecStartPre=+` step outside the sandbox with `TemporaryFileSystem=`.
 
 ## Identifiers
 

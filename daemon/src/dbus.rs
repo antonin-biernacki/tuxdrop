@@ -7,6 +7,7 @@ use zbus::object_server::SignalEmitter;
 
 use crate::browse::{self, BrowseError, Browsing};
 use crate::compat::Compatibility;
+use crate::folder::Folder;
 use crate::radio::StartError;
 use crate::receive::{Inbox, Notice};
 use crate::send::{self, SendError, Sending};
@@ -19,6 +20,9 @@ pub struct Daemon {
     pub browsing: Arc<Browsing>,
     pub sending: Arc<Sending>,
     pub compatibility: Arc<Compatibility>,
+    /// Fixed for the daemon's lifetime: it restarts when the folder
+    /// changes.
+    pub folder: Folder,
 }
 
 /// The API's errors. The prefix has to be a literal: a test checks it
@@ -274,6 +278,20 @@ impl Daemon {
     #[zbus(property)]
     fn turns_wifi_off(&self) -> bool {
         self.compatibility.report().turns_wifi_off
+    }
+
+    /// The folder received files go to.
+    #[zbus(property)]
+    fn receive_folder(&self) -> String {
+        self.folder.path.to_string_lossy().into_owned()
+    }
+
+    /// Why the folder set in the settings is not used, and received files
+    /// go to `~/TuxDrop` instead, in one sentence, for example
+    /// "/home/me/.ssh is in a hidden folder." Empty when it is used.
+    #[zbus(property)]
+    fn receive_folder_problem(&self) -> String {
+        self.folder.problem.clone().unwrap_or_default()
     }
 }
 

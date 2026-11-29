@@ -49,6 +49,8 @@ const DaemonXml = `
     <property name="Compatibility" type="s" access="read"/>
     <property name="CompatibilityReason" type="s" access="read"/>
     <property name="TurnsWifiOff" type="b" access="read"/>
+    <property name="ReceiveFolder" type="s" access="read"/>
+    <property name="ReceiveFolderProblem" type="s" access="read"/>
   </interface>
 </node>`;
 

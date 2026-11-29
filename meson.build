@@ -86,6 +86,9 @@ subdir('data')
 subdir('shell-extension')
 subdir('nautilus')
 
+gnome = import('gnome')
+gnome.post_install(glib_compile_schemas: true)
+
 test(
   'cargo-test',
   cargo,
