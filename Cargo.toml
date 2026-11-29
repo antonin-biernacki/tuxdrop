@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["common", "daemon"]
+members = ["cli", "common", "daemon"]
 
 [workspace.package]
 version = "0.3.0"

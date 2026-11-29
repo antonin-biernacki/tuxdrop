@@ -41,6 +41,25 @@ custom_target(
   install_dir: get_option('libexecdir'),
 )
 
+custom_target(
+  'owlypost',
+  output: 'owlypost',
+  command: [
+    files('build-aux/cargo-build.sh'),
+    cargo,
+    cargo_manifest,
+    cargo_target_dir,
+    cargo_profile,
+    'owlypost',
+    '@OUTPUT@',
+  ],
+  console: true,
+  build_always_stale: true,
+  build_by_default: true,
+  install: true,
+  install_dir: get_option('bindir'),
+)
+
 subdir('data')
 subdir('shell-extension')
 
