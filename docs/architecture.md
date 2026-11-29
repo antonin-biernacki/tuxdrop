@@ -36,7 +36,7 @@ The log level is set with `OWLYPOST_LOG`, in `tracing` syntax (`debug`, `owlypos
 
 ## The owlypost command
 
-`owlypost send FILE...` goes through the session daemon, unlike `owly send`, which takes the radio itself. It reads `Compatibility` first and stops with the same sentence as the Quick Settings menu if the radio can't be used. It then calls `Browse` and lists the receivers from `PeerFound` and `PeerLost`, renewing the browse while the user chooses. Once one is chosen, it calls `Send`, stops browsing, and follows `SendAccepted`, `SendDeclined`, `SendDone` and `SendFailed` for its transfer id. Ctrl-C calls `Cancel`. Names from other devices are printed without their control characters.
+`owlypost send FILE...` goes through the session daemon, unlike `owly send`, which takes the radio itself. It reads `Compatibility` first and stops with the same sentence as the Quick Settings menu if the radio can't be used. It then calls `Browse`, then `Peers` for the receivers an earlier browse already found, and lists the receivers from `PeerFound` and `PeerLost`, renewing the browse while the user chooses. Once one is chosen, it calls `Send`, stops browsing, and follows `SendAccepted`, `SendDeclined`, `SendDone` and `SendFailed` for its transfer id. Ctrl-C calls `Cancel`. Names from other devices are printed without their control characters.
 
 `--to NAME` waits up to 30 s for a receiver with exactly this name, case included, instead of listing them, for scripts. The exit status tells sent (0), failed (1), wrong arguments (2), declined (3), not found (4) and cancelled (130) apart.
 
@@ -48,7 +48,7 @@ The D-Bus client and the sentences about compatibility are in `common/`, for the
 
 `owlypost-window FILE...` opens a GTK4 and libadwaita window to send files and folders. Its application id is `io.github.antonin_biernacki.OwlyPost.Send`, under the daemon's name but not the same, and its `.desktop` file is hidden from the app grid. A second launch brings the open window to the front. Opened without files, it asks for them with the file chooser. Only local files can be sent.
 
-It reads `Compatibility` first and shows the same sentence as the Quick Settings menu, with a Help button, when the radio can't be used. It then calls `Browse`, renewed while the window is open, and lists the receivers from `PeerFound` and `PeerLost`, with an icon for phones, tablets and computers. Names are shown as plain text, without their control characters. After 10 s without any receiver, it reminds what the device needs. Clicking a receiver calls `Send` and stops browsing. Closing the window stops browsing too.
+It reads `Compatibility` first and shows the same sentence as the Quick Settings menu, with a Help button, when the radio can't be used. It then calls `Browse`, renewed while the window is open, then `Peers`, and lists the receivers from `PeerFound` and `PeerLost`, with an icon for phones, tablets and computers. Names are shown as plain text, without their control characters. After 10 s without any receiver, it reminds what the device needs. Clicking a receiver calls `Send`, then the window follows `SendAccepted`, `SendDeclined`, `SendDone` and `SendFailed` for its transfer id: waiting for the receiver, sending, then the outcome. Cancel calls `Cancel`. After the outcome, the user can pick a receiver again; after a failure to reach the daemon or the radio, Try Again starts over. Browsing goes on during the transfer, so that the list is ready for the next one and the radio is taken once; closing the window stops it, after asking, during a transfer, whether to cancel it.
 
 zbus runs on a tokio runtime in a thread of its own; the window talks with it through channels.
 
@@ -78,7 +78,8 @@ Name and object path come from `identifiers.env`: name `io.github.antonin_bierna
 |---|---|---|
 | `SetVisible(u seconds)` | Method | Takes the radio from owlyd and becomes visible for `seconds`, 0 meaning until `Stop`. When already visible, only the end changes. While visible, the daemon receives |
 | `Stop()` | Method | Stops being visible and gives the radio back, unless browsing still uses it. Does nothing when off. Requests still waiting are declined |
-| `Browse(u seconds)` | Method | Looks for nearby receivers for `seconds`, 0 meaning to stop. When already browsing, only the end changes. Takes the radio for the time of the browse, or shares it when visible |
+| `Browse(u seconds)` | Method | Looks for nearby receivers for `seconds`, 0 meaning to stop. When already browsing, the end only moves later, since another program may be browsing too; 0 stops browsing for all of them. Takes the radio for the time of the browse, or shares it when visible |
+| `Peers() -> a(sss)` | Method | The receivers found by the running or the last browse: id, name, model, as `PeerFound` gives them. A browse that is already running sends no `PeerFound` again for the receivers it knows, so a client calls `Peers` after `Browse` |
 | `Send(as files, s receiver) -> t` | Method | Sends files, as absolute paths, to a receiver from `PeerFound`. Returns the transfer id at once. Takes the radio for the time of the transfer, or shares it. Does not require being visible |
 | `Cancel(t id)` | Method | Cancels a running transfer, which ends with `SendFailed` |
 | `Answer(t id, b accept)` | Method | Accepts or declines an incoming request |

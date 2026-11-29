@@ -133,8 +133,22 @@ impl Browsing {
         self.peers.lock().unwrap().get(id).cloned()
     }
 
+    /// The receivers found by the running or the last browse: id, name and
+    /// model, sorted by id.
+    pub fn peers(&self) -> Vec<(String, String, String)> {
+        let mut peers: Vec<_> = self
+            .peers
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|(id, p)| (id.clone(), p.name.clone(), p.model.clone()))
+            .collect();
+        peers.sort();
+        peers
+    }
+
     /// Browses for `seconds`, 0 meaning to stop. When already browsing,
-    /// only the end changes.
+    /// the end only moves later: another program may be browsing too.
     pub async fn browse(self: &Arc<Self>, seconds: u32) -> Result<(), BrowseError> {
         if seconds == 0 {
             let _ = self.stop("asked to stop");
@@ -147,8 +161,9 @@ impl Browsing {
                 return Err(BrowseError::Busy("Browsing is already starting.".into()));
             }
             if let Some(run) = &inner.run {
-                run.end.send_replace(end);
-                tracing::info!("browsing changed: for {seconds} s");
+                if later(&run.end, end) {
+                    tracing::info!("browsing changed: for {seconds} s");
+                }
                 return Ok(());
             }
             inner.starting = true;
@@ -433,6 +448,18 @@ pub async fn new_sender(state_dir: &Path) -> io::Result<Sender> {
     Sender::new(sender::Config::new(name, id))
 }
 
+/// Moves the end of a running browse to `end` if it is later. Whether it
+/// moved.
+fn later(current: &watch::Sender<Instant>, end: Instant) -> bool {
+    current.send_if_modified(|current| {
+        let moved = end > *current;
+        if moved {
+            *current = end;
+        }
+        moved
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -479,6 +506,29 @@ mod tests {
         // Once the mDNS entry expires, the AWDL address lists it again.
         b.forget("instance");
         assert!(b.found("02:00:00:00:00:01".into(), receiver("Mac"), addr(1), 0));
+    }
+
+    #[test]
+    fn a_running_browse_only_lasts_longer() {
+        let now = Instant::now();
+        let (end, _rx) = watch::channel(now + Duration::from_secs(60));
+        assert!(!later(&end, now + Duration::from_secs(10)));
+        assert_eq!(*end.borrow(), now + Duration::from_secs(60));
+        assert!(later(&end, now + Duration::from_secs(90)));
+        assert_eq!(*end.borrow(), now + Duration::from_secs(90));
+    }
+
+    #[test]
+    fn known_receivers_are_listed() {
+        let (b, _rx) = browsing();
+        assert!(b.peers().is_empty());
+        b.found("b".into(), receiver("iPad"), addr(2), 0);
+        b.found("a".into(), receiver("iPhone"), addr(1), 0);
+        let peers = b.peers();
+        assert_eq!(peers.len(), 2);
+        assert_eq!(peers[0], ("a".into(), "iPhone".into(), "iPhone13,2".into()));
+        b.forget_all();
+        assert!(b.peers().is_empty());
     }
 
     #[test]
