@@ -7,6 +7,11 @@
 //!
 //! Found receivers stay known after browsing ends, so that they can be sent
 //! to, until the next browse starts.
+//!
+//! Several programs may browse at once, such as the receiver picker and the
+//! command line. Each asks for its own end, by its D-Bus name, and browsing
+//! lasts until the latest one. A program that stops only takes back its
+//! own end.
 
 use std::collections::{HashMap, HashSet};
 use std::io;
@@ -21,7 +26,7 @@ use owly_airdrop::driver::sender::Sender;
 use owly_airdrop::proto::mdns::{BrowseEvent, RECEIVER_FLAGS, SUPPORTS_DVZIP};
 use owly_airdrop::proto::sender::{self, Receiver};
 use owly_awdl::MacAddr;
-use tokio::sync::{mpsc, oneshot, watch};
+use tokio::sync::{Notify as Wake, mpsc, oneshot, watch};
 use tokio::task::JoinHandle;
 use tokio::time::Instant;
 
@@ -71,7 +76,6 @@ pub enum Notice {
 /// Why browsing could not start.
 #[derive(Debug)]
 pub enum BrowseError {
-    Busy(String),
     Radio(StartError),
     Bluetooth(ble::Error),
     Failed(String),
@@ -87,10 +91,14 @@ pub struct Browsing {
     /// address.
     peers: Mutex<HashMap<String, Peer>>,
     runs: AtomicU64,
+    /// Wakes the callers that wait for a browse to start.
+    started: Wake,
 }
 
 #[derive(Default)]
 struct Inner {
+    /// The end each program asked for.
+    clients: Clients,
     starting: bool,
     /// `stop` was called while starting.
     stop_starting: bool,
@@ -119,6 +127,7 @@ impl Browsing {
             inner: Mutex::default(),
             peers: Mutex::default(),
             runs: AtomicU64::new(0),
+            started: Wake::new(),
         })
     }
 
@@ -147,27 +156,50 @@ impl Browsing {
         peers
     }
 
-    /// Browses for `seconds`, 0 meaning to stop. When already browsing,
-    /// the end only moves later: another program may be browsing too.
-    pub async fn browse(self: &Arc<Self>, seconds: u32) -> Result<(), BrowseError> {
+    /// Browses for `seconds` on behalf of `client`, a D-Bus name, 0 meaning
+    /// that `client` is done. When already browsing, `client`'s end counts
+    /// along with the others': browsing lasts until the latest one. While
+    /// another browse is starting, waits for it and joins it.
+    pub async fn browse(self: &Arc<Self>, client: &str, seconds: u32) -> Result<(), BrowseError> {
         if seconds == 0 {
-            let _ = self.stop("asked to stop");
+            self.leave(client);
             return Ok(());
         }
         let end = Instant::now() + Duration::from_secs(seconds.into());
-        {
-            let mut inner = self.inner.lock().unwrap();
-            if inner.starting {
-                return Err(BrowseError::Busy("Browsing is already starting.".into()));
-            }
-            if let Some(run) = &inner.run {
-                if later(&run.end, end) {
-                    tracing::info!("browsing changed: for {seconds} s");
+        loop {
+            let started = self.started.notified();
+            tokio::pin!(started);
+            let joined = {
+                let mut inner = self.inner.lock().unwrap();
+                if inner.starting {
+                    inner.clients.set(client, end);
+                    // Before the lock goes, so that the wake isn't missed.
+                    started.as_mut().enable();
+                    None
+                } else if inner.run.is_some() {
+                    let latest = inner.clients.set(client, end);
+                    let run = inner.run.as_ref().expect("checked above");
+                    Some(move_end(&run.end, latest))
+                } else {
+                    // Ends from an earlier browse are over.
+                    inner.clients = Clients::default();
+                    inner.clients.set(client, end);
+                    inner.starting = true;
+                    inner.stop_starting = false;
+                    break;
                 }
-                return Ok(());
+            };
+            match joined {
+                Some(moved) => {
+                    if moved {
+                        tracing::info!("browsing changed: for {seconds} s");
+                    }
+                    return Ok(());
+                }
+                // Then joins the browse that started, or starts one if it
+                // failed.
+                None => started.await,
             }
-            inner.starting = true;
-            inner.stop_starting = false;
         }
         (self.notify)();
 
@@ -175,6 +207,8 @@ impl Browsing {
         let started = {
             let mut inner = self.inner.lock().unwrap();
             inner.starting = false;
+            // Those who joined while starting may want a later end.
+            let end = inner.clients.latest().unwrap_or(end);
             match result {
                 Err(e) => Err(e),
                 Ok(started) if inner.stop_starting => Ok(Some((started, None))),
@@ -185,7 +219,11 @@ impl Browsing {
                     ))),
                 ))),
                 Ok((sender, hold, advert)) => {
-                    tracing::info!(lease = hold.id, "browsing for {seconds} s");
+                    tracing::info!(
+                        lease = hold.id,
+                        "browsing for {} s",
+                        end.saturating_duration_since(Instant::now()).as_secs()
+                    );
                     let number = self.runs.fetch_add(1, Ordering::Relaxed);
                     let (end_tx, end_rx) = watch::channel(end);
                     let (stop_tx, stop_rx) = oneshot::channel();
@@ -220,11 +258,34 @@ impl Browsing {
             }
             Err(e) => Err(e),
         };
+        self.started.notify_waiters();
         if let Err(e) = &result {
             tracing::warn!("browsing didn't start: {e:?}");
         }
         (self.notify)();
         result
+    }
+
+    /// `client` is done browsing: browsing goes on until the others' end,
+    /// or stops if none is left. Nothing happens for a program that isn't
+    /// browsing.
+    fn leave(&self, client: &str) {
+        let stop = {
+            let mut inner = self.inner.lock().unwrap();
+            match inner.clients.remove(client) {
+                Removed::NotThere => false,
+                Removed::Others(latest) => {
+                    if let Some(run) = &inner.run {
+                        move_end(&run.end, latest);
+                    }
+                    false
+                }
+                Removed::Last => true,
+            }
+        };
+        if stop {
+            let _ = self.stop("asked to stop");
+        }
     }
 
     /// Stops browsing. Nothing happens when not browsing. Returns the task
@@ -236,6 +297,7 @@ impl Browsing {
                 // `browse` gives back what it took once it is done.
                 inner.stop_starting = true;
             }
+            inner.clients = Clients::default();
             inner.run.take()
         };
         let run = run?;
@@ -276,39 +338,32 @@ impl Browsing {
         let index = hold.link.index;
         let finding =
             async { tokio::join!(self.by_mdns(&sender, index), self.by_peers(&sender, index)) };
-        let time_up = async {
-            loop {
-                let deadline = *end.borrow_and_update();
-                tokio::select! {
-                    () = tokio::time::sleep_until(deadline) => {
-                        if *end.borrow() <= Instant::now() {
-                            return;
-                        }
-                    }
-                    changed = end.changed() => {
-                        if changed.is_err() {
-                            return;
-                        }
-                    }
-                }
+        tokio::pin!(finding);
+        let gone = hold.gone();
+        tokio::pin!(gone);
+        let mut stop = stop;
+        let (ended, reason) = loop {
+            let reason = tokio::select! {
+                _ = &mut finding => Some("nothing left to browse with"),
+                () = time_up(&mut end) => Some("time is up"),
+                () = &mut gone => Some("the radio went down"),
+                // `stop` already said it.
+                _ = &mut stop => None,
+            };
+            let mut inner = self.inner.lock().unwrap();
+            // A program may have asked for more time just as it was up.
+            let extended = inner
+                .run
+                .as_ref()
+                .is_some_and(|r| r.number == number && *r.end.borrow() > Instant::now());
+            if reason == Some("time is up") && extended {
+                continue;
             }
+            // Done browsing from now on: a new browse may start while the
+            // radio and the advertisement are given back.
+            let ended = inner.run.take_if(|r| r.number == number).is_some();
+            break (ended, reason);
         };
-        let reason = tokio::select! {
-            _ = finding => Some("nothing left to browse with"),
-            () = time_up => Some("time is up"),
-            () = hold.gone() => Some("the radio went down"),
-            // `stop` already said it.
-            _ = stop => None,
-        };
-        // Done browsing from now on: a new browse may start while the
-        // radio and the advertisement are given back.
-        let ended = self
-            .inner
-            .lock()
-            .unwrap()
-            .run
-            .take_if(|r| r.number == number)
-            .is_some();
         if ended && let Some(reason) = reason {
             tracing::info!("browsing stopped: {reason}");
             (self.notify)();
@@ -448,16 +503,70 @@ pub async fn new_sender(state_dir: &Path) -> io::Result<Sender> {
     Sender::new(sender::Config::new(name, id))
 }
 
-/// Moves the end of a running browse to `end` if it is later. Whether it
-/// moved.
-fn later(current: &watch::Sender<Instant>, end: Instant) -> bool {
+/// Moves the end of a running browse to `end`, earlier or later. Whether
+/// it moved.
+fn move_end(current: &watch::Sender<Instant>, end: Instant) -> bool {
     current.send_if_modified(|current| {
-        let moved = end > *current;
-        if moved {
-            *current = end;
-        }
+        let moved = end != *current;
+        *current = end;
         moved
     })
+}
+
+/// Ends when the time of the browse is up, following changes of its end.
+async fn time_up(end: &mut watch::Receiver<Instant>) {
+    loop {
+        let deadline = *end.borrow_and_update();
+        tokio::select! {
+            () = tokio::time::sleep_until(deadline) => {
+                if *end.borrow() <= Instant::now() {
+                    return;
+                }
+            }
+            changed = end.changed() => {
+                if changed.is_err() {
+                    return;
+                }
+            }
+        }
+    }
+}
+
+/// The end each program browsing asked for, by its D-Bus name.
+#[derive(Debug, Default)]
+struct Clients(HashMap<String, Instant>);
+
+/// What `Clients::remove` did.
+#[derive(Debug, PartialEq)]
+enum Removed {
+    /// The program wasn't browsing.
+    NotThere,
+    /// Others browse on, until this end.
+    Others(Instant),
+    /// It was the last one.
+    Last,
+}
+
+impl Clients {
+    /// Sets `client`'s end. Returns the latest end of all.
+    fn set(&mut self, client: &str, end: Instant) -> Instant {
+        self.0.insert(client.to_owned(), end);
+        self.latest().expect("just inserted")
+    }
+
+    fn remove(&mut self, client: &str) -> Removed {
+        if self.0.remove(client).is_none() {
+            return Removed::NotThere;
+        }
+        match self.latest() {
+            Some(latest) => Removed::Others(latest),
+            None => Removed::Last,
+        }
+    }
+
+    fn latest(&self) -> Option<Instant> {
+        self.0.values().max().copied()
+    }
 }
 
 #[cfg(test)]
@@ -509,13 +618,46 @@ mod tests {
     }
 
     #[test]
-    fn a_running_browse_only_lasts_longer() {
+    fn browsing_lasts_until_the_latest_client() {
+        let now = Instant::now();
+        let mut clients = Clients::default();
+        assert_eq!(
+            clients.set(":1.1", now + Duration::from_secs(60)),
+            now + Duration::from_secs(60)
+        );
+        // A shorter end doesn't cut the other's.
+        assert_eq!(
+            clients.set(":1.2", now + Duration::from_secs(10)),
+            now + Duration::from_secs(60)
+        );
+        assert_eq!(
+            clients.set(":1.2", now + Duration::from_secs(90)),
+            now + Duration::from_secs(90)
+        );
+    }
+
+    #[test]
+    fn a_client_that_stops_only_takes_back_its_own_end() {
+        let now = Instant::now();
+        let mut clients = Clients::default();
+        clients.set(":1.1", now + Duration::from_secs(60));
+        clients.set(":1.2", now + Duration::from_secs(10));
+        assert_eq!(clients.remove(":1.9"), Removed::NotThere);
+        assert_eq!(
+            clients.remove(":1.1"),
+            Removed::Others(now + Duration::from_secs(10))
+        );
+        assert_eq!(clients.remove(":1.2"), Removed::Last);
+        assert_eq!(clients.remove(":1.2"), Removed::NotThere);
+    }
+
+    #[test]
+    fn the_end_moves_both_ways() {
         let now = Instant::now();
         let (end, _rx) = watch::channel(now + Duration::from_secs(60));
-        assert!(!later(&end, now + Duration::from_secs(10)));
-        assert_eq!(*end.borrow(), now + Duration::from_secs(60));
-        assert!(later(&end, now + Duration::from_secs(90)));
-        assert_eq!(*end.borrow(), now + Duration::from_secs(90));
+        assert!(move_end(&end, now + Duration::from_secs(10)));
+        assert_eq!(*end.borrow(), now + Duration::from_secs(10));
+        assert!(!move_end(&end, now + Duration::from_secs(10)));
     }
 
     #[test]

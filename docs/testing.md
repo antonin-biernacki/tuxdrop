@@ -136,7 +136,7 @@ Sending does not require being visible. Keep `busctl --user monitor $N` running,
 busctl --user call $N $P $I Browse u 30
 ```
 
-A `PeerFound` signal arrives for the iPhone, usually within a few seconds, with its id first: an mDNS instance such as `8bb34818797e`, or an AWDL address such as `46:58:98:81:7e:c5`. The model may be empty. The iPhone stays known after browsing ends, until the next `Browse`. `Browse u 0` stops browsing early.
+A `PeerFound` signal arrives for the iPhone, usually within a few seconds, with its id first: an mDNS instance such as `8bb34818797e`, or an AWDL address such as `46:58:98:81:7e:c5`. The model may be empty. The iPhone stays known after browsing ends, until the next `Browse`. `Browse u 0` only takes back the end asked by the same connection, and each `busctl` call opens a new one: from `busctl`, the browse runs until its end.
 
 ## Send
 

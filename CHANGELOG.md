@@ -18,7 +18,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Changed
 
-- A `Browse` call no longer shortens a browse already running: another program may be using it.
+- Browsing is shared by the programs that ask for it: each has its own end, and browsing lasts until the latest one. `Browse(0)` from one of them no longer stops it for the others, and a `Browse` made while another one starts joins it instead of failing with `Busy`.
 
 ## [0.3.0] - 2026-11-28
 
