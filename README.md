@@ -47,8 +47,6 @@ The code that parses incoming data runs in the session daemon, outside GNOME She
 
 - [owly](https://github.com/t4t5/owly), which does all the AWDL and AirDrop work that OwlyPost builds on.
 - [OWL](https://github.com/seemoo-lab/owl) and [OpenDrop](https://github.com/seemoo-lab/opendrop), by the Secure Mobile Networking Lab at TU Darmstadt, the first open implementations of AWDL and AirDrop.
-- [omdrop-plugin](https://github.com/netmojo-systems/omdrop-plugin), the same idea for Omarchy.
-- [Fdrop](https://github.com/Konstiu/Fdrop), an earlier GTK4 interface.
 - [awdl-linux-poc](https://github.com/antonin-biernacki/awdl-linux-poc), the proof of concept this project started from.
 
 ## License
