@@ -150,7 +150,8 @@ async fn run() -> Result<ExitCode, String> {
 }
 
 /// Returns once the receive folder set is no longer the one in use, and the
-/// daemon is idle: not visible, not browsing, not sending.
+/// daemon is idle: not visible, not browsing, not sending. The radio is
+/// then closed, so that it stays idle until the daemon exits.
 async fn folder_changed(
     settings: &settings::Settings,
     folder: &folder::Folder,
@@ -171,8 +172,16 @@ async fn folder_changed(
         }
     }
     let mut busy = radio.busy();
-    if busy.wait_for(|b| !*b).await.is_err() {
-        std::future::pending::<()>().await;
+    loop {
+        if busy.wait_for(|b| !*b).await.is_err() {
+            std::future::pending::<()>().await;
+        }
+        if radio.close_if_idle().await {
+            return;
+        }
+        // Taken again meanwhile: wait for it to be given back.
+        busy.mark_unchanged();
+        let _ = busy.changed().await;
     }
 }
 

@@ -109,6 +109,7 @@ Name and object path come from `identifiers.env`: name `io.github.antonin_bierna
 | `TurnsWifiOff` | Property, `b` | Whether becoming visible turns off the Wi-Fi connection that is up now |
 | `Card` | Property, `a{sv}` | The card owly uses, from owlyd's report: `interface`, `driver`, `device` (USB or PCI id), `status` (`tested`...), `mode` (`shared`, `exclusive` or `active-monitor`), `channel` (`u`) and `channels` (`au`, the AirDrop channels it can transmit on). Keys owlyd doesn't report are left out |
 | `ReceiveFolder` | Property, `s` | The folder received files go to. Fixed while the daemon runs |
+| `ReceiveFolderSetting` | Property, `s` | The `receive-folder` setting the folder in use comes from. Fixed while the daemon runs: when the setting differs, the new folder waits for the daemon to be idle |
 | `ReceiveFolderProblem` | Property, `s` | Why the folder set is not used, in one sentence, for example `/home/me/.ssh is in a hidden folder.` Received files then go to `~/TuxDrop`. Empty when it is used |
 
 `State`, `VisibleUntil`, `Browsing`, `Compatibility`, `CompatibilityReason`, `TurnsWifiOff` and `Card` emit `PropertiesChanged`. Request ids and transfer ids are unique for the daemon's lifetime. Peer ids are the receiver's mDNS instance or its AWDL address. Found receivers stay known after browsing ends, until the next browse. Every string in `IncomingRequest`, and the name and model in `PeerFound`, come from the other device and must be escaped before display.
@@ -175,7 +176,7 @@ Any program in the session can write GSettings, so the daemon checks every value
 - Display name: spaces trimmed at both ends; no control character (line breaks, tabs, escape sequences); at most 63 bytes in UTF-8, the length of an mDNS label. It is only ever sent to other devices. A new name is used from the next visibility period, browse or transfer.
 - Receive folder: an absolute path, in the home folder but not the home folder itself, and not in a hidden folder (`~/.config`, `~/.ssh`): the daemon could otherwise write there. Links are resolved before checking. The folder is created if it doesn't exist, and must be writable. When it can't be used, files go to `~/TuxDrop`, `ReceiveFolderProblem` says why, and the extension shows it in a notification.
 
-The receive folder is checked before the daemon starts, outside its sandbox (see Sandbox). When the setting changes, the daemon waits for it to stay the same for 2 seconds and for itself to be idle (not visible, not browsing, not sending), then exits with status 75, which systemd restarts (`RestartForceExitStatus=75`).
+The receive folder is checked before the daemon starts, outside its sandbox (see Sandbox). When the setting changes, the daemon waits for it to stay the same for 2 seconds and for itself to be idle (not visible, not browsing, not sending), then exits with status 75, which systemd restarts (`RestartForceExitStatus=75`). From then on it takes the radio no more: visibility, browsing or sending asked meanwhile fail with `NotNow`, saying to try again in a few seconds. Meanwhile, the settings window says under the folder that it is used once TuxDrop is no longer visible, searching or sending.
 
 ## Sandbox
 

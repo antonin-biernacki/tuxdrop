@@ -332,6 +332,13 @@ impl Daemon {
         self.folder.path.to_string_lossy().into_owned()
     }
 
+    /// The `receive-folder` setting the folder in use comes from. When the
+    /// setting differs, the new folder waits for the daemon to be idle.
+    #[zbus(property)]
+    fn receive_folder_setting(&self) -> String {
+        self.folder.setting.clone()
+    }
+
     /// Why the folder set in the settings is not used, and received files
     /// go to `~/TuxDrop` instead, in one sentence, for example
     /// "/home/me/.ssh is in a hidden folder." Empty when it is used.
