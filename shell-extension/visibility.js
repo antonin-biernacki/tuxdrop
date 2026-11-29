@@ -10,6 +10,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {QuickMenuToggle, SystemIndicator} from 'resource:///org/gnome/shell/ui/quickSettings.js';
 import {gettext as _, ngettext} from 'resource:///org/gnome/shell/extensions/extension.js';
 
+import {COMPATIBLE_ADAPTERS, blockers} from './compat.js';
 import {DOWNLOAD_DIR} from './config.js';
 import {errorMessage} from './daemon.js';
 
@@ -18,54 +19,7 @@ const ICON = 'mail-send-receive-symbolic';
 /** How long "Visible for 10 minutes" lasts, in seconds. */
 const TEN_MINUTES = 600;
 
-/** The Wi-Fi cards and adapters owly is known to work with. */
-const COMPATIBLE_ADAPTERS = 'https://github.com/t4t5/owly#supported-hardware';
-
-/**
- * What the menu says when visibility can't be turned on, by the daemon's
- * `Compatibility`, and where it points to. `help` is a section of
- * docs/troubleshooting.md.
- */
-const BLOCKERS = {
-    'not-running': {
-        subtitle: () => _('Not working'),
-        reason: () => _("The TuxDrop service isn't running. Try reinstalling TuxDrop."),
-        help: 'the-service-isnt-running',
-    },
-    'unavailable': {
-        subtitle: () => _('Not installed'),
-        reason: () => _('A component TuxDrop needs is missing. Try reinstalling TuxDrop.'),
-        help: 'a-component-is-missing',
-    },
-    'no-card': {
-        subtitle: () => _('No Wi-Fi'),
-        reason: () => _('No Wi-Fi card found. TuxDrop needs a compatible one.'),
-        adapters: true,
-    },
-    'card-unplugged': {
-        subtitle: () => _('Adapter unplugged'),
-        reason: () => _("The Wi-Fi card set up for TuxDrop isn't plugged in."),
-    },
-    'card-unsupported': {
-        subtitle: () => _('Wi-Fi not supported'),
-        reason: () => _("This Wi-Fi card doesn't work with TuxDrop yet."),
-        adapters: true,
-    },
-    'wifi-disconnected': {
-        subtitle: () => _('Connect to Wi-Fi'),
-        reason: () => _('Connect to a Wi-Fi network to use TuxDrop.'),
-    },
-    'wrong-network': {
-        subtitle: () => _('Not on this network'),
-        reason: () => _("TuxDrop can't work on this Wi-Fi network. Try another network, or use a compatible USB Wi-Fi adapter."),
-        help: 'not-on-this-network',
-    },
-    'needs-setup': {
-        subtitle: () => _('Needs setup'),
-        reason: () => _('TuxDrop needs a little setup on this computer.'),
-        help: 'needs-setup',
-    },
-};
+const BLOCKERS = blockers(_);
 
 /** The visibility periods the menu offers, 0 meaning until turned off. */
 const PERIODS = [
@@ -75,7 +29,7 @@ const PERIODS = [
 
 const VisibilityToggle = GObject.registerClass(
 class VisibilityToggle extends QuickMenuToggle {
-    _init(daemon, url) {
+    _init(daemon, url, openPreferences) {
         super._init({
             title: _('TuxDrop'),
             iconName: ICON,
@@ -110,6 +64,11 @@ class VisibilityToggle extends QuickMenuToggle {
         });
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
         this.menu.addAction(_('Open the TuxDrop Folder'), () => this._openFolder());
+        this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        this.menu.addAction(_('TuxDrop Settings'), () => {
+            Main.panel.closeQuickSettings();
+            openPreferences();
+        });
 
         this.connect('clicked', () => this._toggle());
         this._daemon.connectObject(
@@ -264,12 +223,12 @@ class VisibilityToggle extends QuickMenuToggle {
 
 export const VisibilityIndicator = GObject.registerClass(
 class VisibilityIndicator extends SystemIndicator {
-    _init(daemon, url) {
+    _init(daemon, url, openPreferences) {
         super._init();
         this._daemon = daemon;
         this._icon = this._addIndicator();
         this._icon.iconName = ICON;
-        this.quickSettingsItems.push(new VisibilityToggle(daemon, url));
+        this.quickSettingsItems.push(new VisibilityToggle(daemon, url, openPreferences));
 
         this._daemon.connectObject(
             'g-properties-changed', () => this._sync(),

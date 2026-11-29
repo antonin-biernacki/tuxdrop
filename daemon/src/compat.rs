@@ -71,6 +71,28 @@ pub struct Report {
     pub reason: String,
     /// Becoming visible turns off the Wi-Fi connection that is up now.
     pub turns_wifi_off: bool,
+    /// The card owly uses, as far as owlyd says.
+    pub card: Card,
+}
+
+/// The Wi-Fi card owly uses, for the settings window. Each field is empty
+/// when owlyd doesn't say.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Card {
+    /// The network interface, for example `wlp4s0f4u1`.
+    pub interface: String,
+    /// The kernel driver, for example `mt76x2u`.
+    pub driver: String,
+    /// The USB or PCI id, for example `0e8d:7612`.
+    pub device: String,
+    /// owly's word for it: `tested`, `untested`...
+    pub status: String,
+    /// `shared`, `exclusive` or `active-monitor`.
+    pub mode: String,
+    /// The channel owly uses, 0 when unknown.
+    pub channel: u32,
+    /// The AirDrop channels the card can transmit on.
+    pub channels: Vec<u32>,
 }
 
 impl Report {
@@ -79,6 +101,7 @@ impl Report {
             state: State::Unavailable,
             reason: String::new(),
             turns_wifi_off: false,
+            card: Card::default(),
         }
     }
 }
@@ -87,6 +110,11 @@ impl Report {
 #[derive(Debug, Deserialize)]
 struct Probe {
     station: Option<String>,
+    driver: Option<String>,
+    device: Option<String>,
+    status: Option<String>,
+    channel: Option<u32>,
+    card: Option<ProbeCard>,
     /// False when no card owly could drive was found.
     #[serde(default)]
     hardware: bool,
@@ -94,6 +122,19 @@ struct Probe {
     mode: Option<String>,
     #[serde(default)]
     missing: Vec<Missing>,
+}
+
+#[derive(Debug, Deserialize)]
+struct ProbeCard {
+    #[serde(default)]
+    channels: Vec<ProbeChannel>,
+}
+
+#[derive(Debug, Deserialize)]
+struct ProbeChannel {
+    channel: u32,
+    #[serde(default)]
+    transmit: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -243,6 +284,7 @@ async fn probe() -> Report {
                 state: State::Unavailable,
                 reason,
                 turns_wifi_off: false,
+                card: Card::default(),
             };
         }
     };
@@ -253,6 +295,7 @@ async fn probe() -> Report {
                 state: State::Unavailable,
                 reason: format!("owlyd's report can't be read: {e}"),
                 turns_wifi_off: false,
+                card: Card::default(),
             };
         }
     };
@@ -313,10 +356,27 @@ fn report(probe: &Probe, host: &Host) -> Report {
         .map(|m| m.say.clone())
         .unwrap_or_default();
     let turns_wifi_off = !shared && probe.mode.is_some() && connected(&probe.station);
+    let text = |s: &Option<String>| s.clone().unwrap_or_default();
+    let card = Card {
+        interface: text(&probe.station),
+        driver: text(&probe.driver),
+        device: text(&probe.device),
+        status: text(&probe.status),
+        mode: text(&probe.mode),
+        channel: probe.channel.unwrap_or(0),
+        channels: probe
+            .card
+            .iter()
+            .flat_map(|c| &c.channels)
+            .filter(|c| c.transmit)
+            .map(|c| c.channel)
+            .collect(),
+    };
     Report {
         state,
         reason,
         turns_wifi_off,
+        card,
     }
 }
 
@@ -343,7 +403,21 @@ mod tests {
     }
 
     /// The report owlyd gave for the MT7612U on 2026-11-27, cut down.
-    const READY: &str = r#"{"station":"wlp4s0f4u1","driver":"mt76x2u","status":"tested","mode":"active-monitor","channel":149,"hardware":true,"missing":[],"issues":[]}"#;
+    const READY: &str = r#"{"station":"wlp4s0f4u1","driver":"mt76x2u","device":"0e8d:7612","status":"tested","mode":"active-monitor","channel":149,"card":{"phy":"phy18","channels":[{"channel":6,"freq":2437,"transmit":true},{"channel":44,"freq":5220,"transmit":false},{"channel":149,"freq":5745,"transmit":true}]},"hardware":true,"missing":[],"issues":[]}"#;
+
+    #[test]
+    fn the_card_is_described_from_the_probe() {
+        let card = report(&parse(READY), &host("wlp2s0")).card;
+        assert_eq!(card.interface, "wlp4s0f4u1");
+        assert_eq!(card.driver, "mt76x2u");
+        assert_eq!(card.device, "0e8d:7612");
+        assert_eq!(card.status, "tested");
+        assert_eq!(card.mode, "active-monitor");
+        assert_eq!(card.channel, 149);
+        assert_eq!(card.channels, [6, 149]);
+        let none = report(&parse(r#"{"hardware":false}"#), &host("wlp2s0")).card;
+        assert_eq!(none, Card::default());
+    }
 
     #[test]
     fn a_ready_card_beside_the_wifi_in_use_keeps_it() {

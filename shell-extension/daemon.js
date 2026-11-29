@@ -1,4 +1,5 @@
-// The session daemon's D-Bus API, as the extension uses it.
+// The session daemon's D-Bus API, as the extension and its preferences use
+// it.
 //
 // The daemon is started by D-Bus activation when the proxy is created.
 
@@ -49,6 +50,7 @@ const DaemonXml = `
     <property name="Compatibility" type="s" access="read"/>
     <property name="CompatibilityReason" type="s" access="read"/>
     <property name="TurnsWifiOff" type="b" access="read"/>
+    <property name="Card" type="a{sv}" access="read"/>
     <property name="ReceiveFolder" type="s" access="read"/>
     <property name="ReceiveFolderProblem" type="s" access="read"/>
   </interface>

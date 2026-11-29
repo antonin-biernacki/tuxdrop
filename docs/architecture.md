@@ -9,7 +9,7 @@ It does not implement AWDL or the AirDrop protocol itself.
 |---|---|---|---|
 | `owlyd` (from owly, unmodified) | Rust | System service, root with `CAP_NET_ADMIN` and `CAP_NET_RAW` | Takes the Wi-Fi card, runs AWDL, creates `awdl0`, gives the card back |
 | Session daemon (`daemon/`) | Rust, on the `owly-airdrop` library | systemd user service | Receiving, sending, discovery, pending requests, writing files |
-| GNOME Shell extension (`shell-extension/`) | GJS | Inside GNOME Shell | Quick Settings toggle, notifications, preferences |
+| GNOME Shell extension (`shell-extension/`) | GJS | Inside GNOME Shell, and the Extensions app for its preferences | Quick Settings toggle, notifications, settings window |
 | `tuxdrop` command (`cli/`) | Rust | Command run by the user | `tuxdrop send`: lists nearby devices in the terminal, sends, shows the outcome |
 | Receiver picker (`window/`) | Rust, GTK4 and libadwaita | User application | Lists nearby devices, sends, shows progress |
 | Nautilus extension (`nautilus/`) | Python, `nautilus-python` | Inside Nautilus | "Send with TuxDrop" entry, opens the receiver picker |
@@ -62,7 +62,9 @@ The extension adds a toggle to Quick Settings, and an icon to the top bar while 
 
 GNOME Shell's API puts the toggles of extensions last. The extension moves its own toggle right after Bluetooth, or after the network toggles without Bluetooth, with the other connections. This reads GNOME Shell's own indicators, which are not part of its API: if they aren't found, the toggle stays last.
 
-When visibility can't be turned on, the toggle looks greyed out but still opens its menu, which says why in plain words and links to [troubleshooting.md](troubleshooting.md) or to the cards owly supports. When the card would turn off the Wi-Fi in use, the subtitle says so before, and the menu while visible.
+When visibility can't be turned on, the toggle looks greyed out but still opens its menu, which says why in plain words and links to [troubleshooting.md](troubleshooting.md) or to the cards owly supports. When the card would turn off the Wi-Fi in use, the subtitle says so before, and the menu while visible. These sentences are in `shell-extension/compat.js`, shared with the settings window.
+
+"TuxDrop Settings", at the bottom of the menu, opens the extension's preferences (`prefs.js`), also opened from the Extensions app. They run in the Extensions app's own process, not in GNOME Shell. Three pages: General (name and receive folder), Notifications (the two warnings) and Wi-Fi Card (the daemon's `Card` and `Compatibility`, read only). The window writes GSettings and checks the name as it is typed, and refuses a folder outside the home folder or in a hidden one at once; the daemon checks both again. The device name shown when none is set comes from `hostnamed`.
 
 An incoming request shows a notification with the sender's name, what it offers ("3 photos", "a link", or a file's name), the thumbnail the sender attached, and Decline and Accept. It goes away when the sender withdraws the request or it times out. Received files get a notification that opens the file, or the folder for several. Shared links are shown, and only web links (`http`, `https`) can be opened, never without a click. Notifications show plain text, without markup, and sender strings lose their control characters and are shortened.
 
@@ -105,10 +107,11 @@ Name and object path come from `identifiers.env`: name `io.github.antonin_bierna
 | `Compatibility` | Property, `s` | Whether visibility can work now: `ready`, `unavailable` (owlyd can't be reached), `no-card`, `card-unplugged` (the card owly is set to use is missing), `card-unsupported`, `wifi-disconnected` and `wrong-network` (a card in shared mode, with Wi-Fi off or on a channel AirDrop can't use), or `needs-setup` (a setting or tool that only an administrator can add) |
 | `CompatibilityReason` | Property, `s` | Why not, in owly's own words, for logs and `owly doctor`. Empty when ready. The extension words each state itself |
 | `TurnsWifiOff` | Property, `b` | Whether becoming visible turns off the Wi-Fi connection that is up now |
+| `Card` | Property, `a{sv}` | The card owly uses, from owlyd's report: `interface`, `driver`, `device` (USB or PCI id), `status` (`tested`...), `mode` (`shared`, `exclusive` or `active-monitor`), `channel` (`u`) and `channels` (`au`, the AirDrop channels it can transmit on). Keys owlyd doesn't report are left out |
 | `ReceiveFolder` | Property, `s` | The folder received files go to. Fixed while the daemon runs |
 | `ReceiveFolderProblem` | Property, `s` | Why the folder set is not used, in one sentence, for example `/home/me/.ssh is in a hidden folder.` Received files then go to `~/TuxDrop`. Empty when it is used |
 
-`State`, `VisibleUntil`, `Browsing`, `Compatibility`, `CompatibilityReason` and `TurnsWifiOff` emit `PropertiesChanged`. Request ids and transfer ids are unique for the daemon's lifetime. Peer ids are the receiver's mDNS instance or its AWDL address. Found receivers stay known after browsing ends, until the next browse. Every string in `IncomingRequest`, and the name and model in `PeerFound`, come from the other device and must be escaped before display.
+`State`, `VisibleUntil`, `Browsing`, `Compatibility`, `CompatibilityReason`, `TurnsWifiOff` and `Card` emit `PropertiesChanged`. Request ids and transfer ids are unique for the daemon's lifetime. Peer ids are the receiver's mDNS instance or its AWDL address. Found receivers stay known after browsing ends, until the next browse. Every string in `IncomingRequest`, and the name and model in `PeerFound`, come from the other device and must be escaped before display.
 
 Errors are under `io.github.antonin_biernacki.TuxDrop.Error`: `Busy` (already starting, or another program holds the radio), `NotNow` (try again later, for example on the wrong Wi-Fi channel), `NoRadio`, `NotAuthorized`, `Unavailable` (owlyd can't be reached), `NoBluetooth` (no adapter, or Bluetooth is off and could not be turned on), `Failed`, `UnknownRequest` (answered, withdrawn or timed out), `UnknownPeer` (not found by browsing), `InvalidFiles` (no file, a relative path, or a file that can't be read), `UnknownTransfer` (not running).
 

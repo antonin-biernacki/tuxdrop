@@ -1,9 +1,11 @@
 //! The session D-Bus API of the daemon.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use zbus::interface;
 use zbus::object_server::SignalEmitter;
+use zbus::zvariant::{OwnedValue, Value};
 
 use crate::browse::{self, BrowseError, Browsing};
 use crate::compat::Compatibility;
@@ -280,6 +282,40 @@ impl Daemon {
         self.compatibility.report().turns_wifi_off
     }
 
+    /// The Wi-Fi card owly uses, from owlyd's report: `interface`,
+    /// `driver`, `device` (USB or PCI id), `status` (`tested`...) and
+    /// `mode` (`shared`, `exclusive`, `active-monitor`) as strings,
+    /// `channel` (`u`) and `channels` (`au`, the AirDrop channels it can
+    /// transmit on). Keys owlyd doesn't report are left out.
+    #[zbus(property)]
+    fn card(&self) -> HashMap<String, OwnedValue> {
+        let card = self.compatibility.report().card;
+        let mut map = HashMap::new();
+        let mut put = |key: &str, value: Value<'_>| {
+            if let Ok(value) = OwnedValue::try_from(value) {
+                map.insert(key.to_owned(), value);
+            }
+        };
+        for (key, text) in [
+            ("interface", card.interface),
+            ("driver", card.driver),
+            ("device", card.device),
+            ("status", card.status),
+            ("mode", card.mode),
+        ] {
+            if !text.is_empty() {
+                put(key, Value::from(text));
+            }
+        }
+        if card.channel != 0 {
+            put("channel", Value::from(card.channel));
+        }
+        if !card.channels.is_empty() {
+            put("channels", Value::from(card.channels));
+        }
+        map
+    }
+
     /// The folder received files go to.
     #[zbus(property)]
     fn receive_folder(&self) -> String {
@@ -304,6 +340,7 @@ pub async fn emit_changes(emitter: &SignalEmitter<'_>, daemon: &Daemon) {
     let _ = daemon.compatibility_changed(emitter).await;
     let _ = daemon.compatibility_reason_changed(emitter).await;
     let _ = daemon.turns_wifi_off_changed(emitter).await;
+    let _ = daemon.card_changed(emitter).await;
 }
 
 /// What the daemon announces with a signal.

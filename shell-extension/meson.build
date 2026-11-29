@@ -16,4 +16,7 @@ foreach name : ['metadata.json', 'config.js']
   )
 endforeach
 
-install_data('extension.js', 'daemon.js', 'notifications.js', 'visibility.js', install_dir: extension_dir)
+install_data(
+  'compat.js', 'daemon.js', 'extension.js', 'notifications.js', 'prefs.js', 'visibility.js',
+  install_dir: extension_dir,
+)

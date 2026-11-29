@@ -15,6 +15,7 @@ export default [
                 imports: 'readonly',
                 log: 'readonly',
                 logError: 'readonly',
+                TextEncoder: 'readonly',
             },
         },
     },
