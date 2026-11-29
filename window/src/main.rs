@@ -16,6 +16,9 @@ use tokio::task::JoinHandle;
 
 use crate::picker::Picker;
 
+/// The windows open, the latest last.
+type Pickers = Rc<RefCell<Vec<Rc<Picker>>>>;
+
 /// How long the daemon has to stop browsing once the window is closed.
 const CLOSE_TIMEOUT: Duration = Duration::from_secs(2);
 
@@ -33,21 +36,21 @@ fn main() -> glib::ExitCode {
         .flags(gio::ApplicationFlags::HANDLES_OPEN)
         .build();
 
-    let picker: Rc<RefCell<Option<Rc<Picker>>>> = Rc::default();
+    let pickers: Pickers = Rc::default();
     {
-        let (handle, backends, picker) = (handle.clone(), backends.clone(), picker.clone());
+        let (handle, backends, pickers) = (handle.clone(), backends.clone(), pickers.clone());
         app.connect_open(move |app, files, _hint| {
-            open(app, files, &handle, &backends, &picker);
+            open(app, files, &handle, &backends, &pickers);
         });
     }
     {
-        let (handle, backends, picker) = (handle, backends.clone(), picker.clone());
+        let (handle, backends, pickers) = (handle, backends.clone(), pickers.clone());
         app.connect_activate(move |app| {
-            if let Some(picker) = picker.borrow().as_ref() {
+            if let Some(picker) = pickers.borrow().last() {
                 picker.window.present();
                 return;
             }
-            choose_files(app, handle.clone(), backends.clone(), picker.clone());
+            choose_files(app, handle.clone(), backends.clone(), pickers.clone());
         });
     }
 
@@ -62,18 +65,15 @@ fn main() -> glib::ExitCode {
     code
 }
 
-/// Opens the window for `files`, or brings it to the front if it is open.
+/// Opens a window for `files`. A window that is open and not sending takes
+/// them instead.
 fn open(
     app: &adw::Application,
     files: &[gio::File],
     handle: &tokio::runtime::Handle,
     backends: &Rc<RefCell<Vec<JoinHandle<()>>>>,
-    current: &Rc<RefCell<Option<Rc<Picker>>>>,
+    current: &Pickers,
 ) {
-    if let Some(picker) = current.borrow().as_ref() {
-        picker.window.present();
-        return;
-    }
     let paths = match local_paths(files) {
         Ok(paths) => paths,
         Err(message) => {
@@ -88,6 +88,18 @@ fn open(
             .unwrap_or_default(),
         files => format!("{} items", files.len()),
     };
+    // The open window takes the new files, unless it is sending: then a
+    // second window sends them.
+    let idle = current
+        .borrow()
+        .iter()
+        .rev()
+        .find(|picker| picker.replace_files(paths.clone(), &subtitle))
+        .cloned();
+    if let Some(picker) = idle {
+        picker.window.present();
+        return;
+    }
 
     let (events_tx, events) = async_channel::unbounded();
     let (commands, commands_rx) = async_channel::unbounded();
@@ -104,12 +116,15 @@ fn open(
             }
         }
     });
-    let slot = current.clone();
+    let open = current.clone();
+    let this = Rc::downgrade(&picker);
     picker.window.connect_destroy(move |_| {
-        slot.borrow_mut().take();
+        if let Some(this) = this.upgrade() {
+            open.borrow_mut().retain(|p| !Rc::ptr_eq(p, &this));
+        }
     });
     picker.window.present();
-    *current.borrow_mut() = Some(picker);
+    current.borrow_mut().push(picker);
 }
 
 /// Opened without files: asks for them first.
@@ -117,7 +132,7 @@ fn choose_files(
     app: &adw::Application,
     handle: tokio::runtime::Handle,
     backends: Rc<RefCell<Vec<JoinHandle<()>>>>,
-    current: Rc<RefCell<Option<Rc<Picker>>>>,
+    current: Pickers,
 ) {
     let hold = app.hold();
     let dialog = gtk::FileDialog::builder()

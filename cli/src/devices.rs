@@ -45,7 +45,10 @@ pub async fn run() -> Outcome {
                 show(id, name, model);
             }
         }
-        Err(e) => return daemon::failed(&e),
+        Err(e) => {
+            let _ = daemon.browse(0).await;
+            return daemon::failed(&e);
+        }
     }
     let listing = async {
         while let Some(signal) = found.next().await {

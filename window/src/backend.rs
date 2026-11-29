@@ -125,7 +125,14 @@ async fn session(events: &Sender<Event>, commands: &Receiver<Command>) -> Result
         .await
         .map_err(|e| failed(&e))?;
     // Those an earlier browse, still running, already found.
-    for (id, name, model) in daemon.peers().await.map_err(|e| failed(&e))? {
+    let known = match daemon.peers().await {
+        Ok(known) => known,
+        Err(e) => {
+            let _ = daemon.browse(0).await;
+            return Err(failed(&e));
+        }
+    };
+    for (id, name, model) in known {
         let _ = events
             .send(Event::Found(Peer::new(&id, &name, &model)))
             .await;
@@ -176,7 +183,11 @@ async fn session(events: &Sender<Event>, commands: &Receiver<Command>) -> Result
                 Event::NotSent(args.reason.to_owned())
             }
             _ = renew.tick() => {
-                if let Err(e) = daemon.browse(BROWSE_SECONDS).await {
+                // The list only helps the next transfer: a failure must not
+                // end the one that runs.
+                if let Err(e) = daemon.browse(BROWSE_SECONDS).await
+                    && transfer.is_none()
+                {
                     break Err(failed(&e));
                 }
                 continue;

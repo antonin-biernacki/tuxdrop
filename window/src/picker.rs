@@ -45,8 +45,9 @@ pub struct Picker {
     cancel: gtk::Button,
     outcome: adw::StatusPage,
     again: gtk::Button,
+    title: adw::WindowTitle,
     /// The files to send, absolute paths.
-    files: Vec<String>,
+    files: RefCell<Vec<String>>,
     commands: Sender<Command>,
     stage: Cell<Stage>,
     /// The receiver's name, ready to show.
@@ -145,9 +146,8 @@ impl Picker {
         stack.add_named(&transfer, Some("transfer"));
         stack.add_named(&outcome, Some("outcome"));
 
-        let header = adw::HeaderBar::builder()
-            .title_widget(&adw::WindowTitle::new("Send with OwlyPost", subtitle))
-            .build();
+        let title = adw::WindowTitle::new("Send with OwlyPost", subtitle);
+        let header = adw::HeaderBar::builder().title_widget(&title).build();
         let content = adw::ToolbarView::new();
         content.add_top_bar(&header);
         content.set_content(Some(&stack));
@@ -174,7 +174,8 @@ impl Picker {
             cancel,
             outcome,
             again,
-            files,
+            title,
+            files: RefCell::new(files),
             commands,
             stage: Cell::new(Stage::Picking),
             receiver: RefCell::default(),
@@ -239,7 +240,10 @@ impl Picker {
                 self.stage.set(Stage::Sending);
                 self.transfer
                     .set_title(&format!("Sending to {}", self.receiver.borrow()));
-                self.transfer.set_description(None);
+                // A cancel asked meanwhile is still under way.
+                if !self.cancelling.get() {
+                    self.transfer.set_description(None);
+                }
             }
             Event::Declined => {
                 let name = self.receiver.borrow().clone();
@@ -315,7 +319,7 @@ impl Picker {
         self.cancelling.set(false);
         *self.receiver.borrow_mut() = name.to_owned();
         let _ = self.commands.try_send(Command::Send {
-            files: self.files.clone(),
+            files: self.files.borrow().clone(),
             receiver: id.to_owned(),
         });
         self.transfer.set_title(&format!("Waiting for {name}"));
@@ -323,6 +327,20 @@ impl Picker {
             .set_description(Some("The device has to accept the files."));
         self.cancel.set_sensitive(true);
         self.stack.set_visible_child_name("transfer");
+    }
+
+    /// Takes other files to send, opened while the window is open. False
+    /// during a transfer, which keeps its files.
+    pub fn replace_files(&self, files: Vec<String>, subtitle: &str) -> bool {
+        if matches!(self.stage.get(), Stage::Waiting | Stage::Sending) {
+            return false;
+        }
+        *self.files.borrow_mut() = files;
+        self.title.set_subtitle(subtitle);
+        if self.stack.visible_child_name().as_deref() == Some("outcome") {
+            self.pick_again();
+        }
+        true
     }
 
     fn cancel_transfer(&self) {

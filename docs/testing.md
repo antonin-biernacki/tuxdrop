@@ -52,7 +52,9 @@ With `nautilus-python` installed (`sudo dnf install nautilus-python` on Fedora),
 
 1. Right-click a photo: the menu has "Send with OwlyPost". Click it: the OwlyPost window opens with the photo's name under its title, and sends as below.
 2. Select several files: the title says how many items. A folder can be sent too.
-3. Right-click a file on a remote location, such as an SFTP server: the entry is not there.
+3. Right-click a photo in Recent or Starred: the entry is there too.
+4. Right-click a file on a remote location, such as an SFTP server: the entry is not there.
+5. With the window open after a transfer, send another file from Nautilus: the same window takes it, with its name under the title. During a transfer, a second window opens instead.
 
 ## Send with the window
 
