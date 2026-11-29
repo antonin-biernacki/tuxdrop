@@ -29,16 +29,28 @@ pub async fn run() -> Outcome {
 
     // Each device once, even if it is found again under a new name.
     let mut seen = HashSet::new();
+    let mut show = |id: &str, name: &str, model: &str| {
+        if seen.insert(id.to_owned()) {
+            let peer = Peer::new(id, name, model);
+            match peer.kind {
+                Some(kind) => println!("{}  ({kind})", peer.name),
+                None => println!("{}", peer.name),
+            }
+        }
+    };
+    // Those an earlier browse, still running, already found.
+    match daemon.peers().await {
+        Ok(known) => {
+            for (id, name, model) in &known {
+                show(id, name, model);
+            }
+        }
+        Err(e) => return daemon::failed(&e),
+    }
     let listing = async {
         while let Some(signal) = found.next().await {
             let Ok(args) = signal.args() else { continue };
-            if seen.insert(args.id.to_owned()) {
-                let peer = Peer::new(args.id, args.name, args.model);
-                match peer.kind {
-                    Some(kind) => println!("{}  ({kind})", peer.name),
-                    None => println!("{}", peer.name),
-                }
-            }
+            show(args.id, args.name, args.model);
         }
         stopped()
     };

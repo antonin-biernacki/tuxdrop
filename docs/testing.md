@@ -50,8 +50,14 @@ Install OwlyPost as above. `owlypost` is installed in the `bin` folder of the pr
 
 1. Run `~/.local/libexec/owlypost-window /usr/share/pixmaps/faces/bicycle.jpg`. The window shows `bicycle.jpg` under its title, and looks for devices. After 10 s without any, it reminds what the iPhone needs.
 2. The iPhone shows up in the list within a few seconds, with a phone icon.
-3. Click it: the window shows `Sending to ...`, and the iPhone shows the request.
-4. Close the window: `journalctl --user -u owlypost-daemon` shows `browsing stopped`.
+3. Click it: the window shows `Waiting for ...` with Cancel, and the iPhone shows the request.
+4. Accept on the iPhone: the window shows `Sending to ...`, then `Sent`, with Send to Another Device and Close.
+5. Click Send to Another Device: the list is back at once, with the iPhone in it. Click it again and decline on the iPhone: the window shows `Declined`.
+6. Choose a Device, click the iPhone, then Cancel while it shows the request: the window shows `Cancelling...`, then `Cancelled`, and the request goes away on the iPhone.
+7. Send again and close the window while the iPhone shows the request: the window asks before cancelling. Cancel Sending closes it and the request goes away.
+8. Close the window: `journalctl --user -u owlypost-daemon` shows `browsing stopped`.
+
+While the window is open, `owlypost devices` lists the same devices at once: a program that joins a running browse reads them with `Peers`.
 
 Other commands, with the iPhone nearby:
 

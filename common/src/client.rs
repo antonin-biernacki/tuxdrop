@@ -22,6 +22,11 @@ pub trait Daemon {
     /// Looks for nearby receivers for `seconds`, 0 meaning to stop.
     fn browse(&self, seconds: u32) -> zbus::Result<()>;
 
+    /// The receivers found by the running or the last browse: id, name,
+    /// model. To call after `Browse`, since a browse that already runs
+    /// sends no `PeerFound` again for them.
+    fn peers(&self) -> zbus::Result<Vec<(String, String, String)>>;
+
     /// Sends `files`, absolute paths, to `receiver`, an id from
     /// `PeerFound`. Returns the transfer's id.
     fn send(&self, files: &[&str], receiver: &str) -> zbus::Result<u64>;

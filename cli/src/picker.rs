@@ -133,12 +133,16 @@ impl Drop for Raw {
 /// `None` when the user cancels.
 pub async fn pick(
     daemon: &DaemonProxy<'_>,
+    known: &[(String, String, String)],
     found: &mut PeerFoundStream,
     lost: &mut PeerLostStream,
 ) -> io::Result<Option<Peer>> {
     let raw = Raw::enter()?;
     let mut keys = EventStream::new();
     let mut list = List::default();
+    for (id, name, model) in known {
+        list.found(Peer::new(id, name, model));
+    }
     let mut drawn = 0;
     let started = Instant::now();
     let mut renew =

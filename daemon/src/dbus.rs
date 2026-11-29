@@ -108,11 +108,19 @@ impl Daemon {
     }
 
     /// Looks for nearby receivers for `seconds`, 0 meaning to stop. When
-    /// already browsing, only the end changes. Receivers found earlier are
+    /// already browsing, the end only moves later. Receivers found earlier are
     /// forgotten, with `PeerLost`, when a new browse starts.
     async fn browse(&self, seconds: u32) -> Result<(), Error> {
         self.browsing.browse(seconds).await?;
         Ok(())
+    }
+
+    /// The receivers found by the running or the last browse, as `PeerFound`
+    /// gives them: id, name, model. A browse that is already running sends
+    /// no `PeerFound` again for them, so a client that joins it reads them
+    /// here, after `Browse`.
+    fn peers(&self) -> Vec<(String, String, String)> {
+        self.browsing.peers()
     }
 
     /// Sends `files`, absolute paths, to `receiver`, an id from

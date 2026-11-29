@@ -1,4 +1,5 @@
-//! The window: the devices nearby, to pick the one to send to.
+//! The window: the devices nearby, to pick the one to send to, then the
+//! transfer until its outcome.
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -18,6 +19,18 @@ const HINT_AFTER: Duration = Duration::from_secs(10);
 
 const LOOKING: &str = "Looking for nearby devices. Keep the device unlocked and close by.";
 
+/// Where the window is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Stage {
+    Picking,
+    /// Sent, waiting for the receiver to accept.
+    Waiting,
+    /// Accepted, uploading.
+    Sending,
+    /// The transfer ended, or the radio can't be used.
+    Ended,
+}
+
 pub struct Picker {
     pub window: adw::ApplicationWindow,
     stack: gtk::Stack,
@@ -26,12 +39,23 @@ pub struct Picker {
     rows: RefCell<HashMap<String, adw::ActionRow>>,
     problem: adw::StatusPage,
     help: gtk::Button,
+    retry: gtk::Button,
     help_url: RefCell<Option<String>>,
-    sending: adw::StatusPage,
+    transfer: adw::StatusPage,
+    cancel: gtk::Button,
+    outcome: adw::StatusPage,
+    again: gtk::Button,
     /// The files to send, absolute paths.
     files: Vec<String>,
     commands: Sender<Command>,
-    sent: Cell<bool>,
+    stage: Cell<Stage>,
+    /// The receiver's name, ready to show.
+    receiver: RefCell<String>,
+    cancelling: Cell<bool>,
+    /// Set once the user agreed to cancel the transfer by closing.
+    closing: Cell<bool>,
+    /// Counts the searches, so that the hint of an earlier one is ignored.
+    search: Cell<u32>,
 }
 
 impl Picker {
@@ -89,21 +113,28 @@ impl Picker {
             .child(&clamp)
             .build();
 
-        let help = gtk::Button::builder()
-            .label("Help")
-            .halign(gtk::Align::Center)
-            .css_classes(["pill"])
-            .build();
+        let retry = pill("Try Again");
+        retry.add_css_class("suggested-action");
+        let help = pill("Help");
+        let problem_box = column_of(&[retry.clone().upcast(), help.clone().upcast()]);
         let problem = adw::StatusPage::builder()
             .icon_name("dialog-warning-symbolic")
             .title("Can't Send")
-            .child(&help)
+            .child(&problem_box)
             .build();
 
-        let sending = adw::StatusPage::builder()
+        let cancel = pill("Cancel");
+        let transfer_box = column_of(&[spinner().upcast(), cancel.clone().upcast()]);
+        let transfer = adw::StatusPage::builder()
             .icon_name("send-to-symbolic")
-            .child(&spinner())
+            .child(&transfer_box)
             .build();
+
+        let again = pill("Choose a Device");
+        again.add_css_class("suggested-action");
+        let close = pill("Close");
+        let outcome_box = column_of(&[again.clone().upcast(), close.clone().upcast()]);
+        let outcome = adw::StatusPage::builder().child(&outcome_box).build();
 
         let stack = gtk::Stack::builder()
             .transition_type(gtk::StackTransitionType::Crossfade)
@@ -111,7 +142,8 @@ impl Picker {
         stack.add_named(&searching, Some("searching"));
         stack.add_named(&scrolled, Some("list"));
         stack.add_named(&problem, Some("problem"));
-        stack.add_named(&sending, Some("sending"));
+        stack.add_named(&transfer, Some("transfer"));
+        stack.add_named(&outcome, Some("outcome"));
 
         let header = adw::HeaderBar::builder()
             .title_widget(&adw::WindowTitle::new("Send with OwlyPost", subtitle))
@@ -136,11 +168,19 @@ impl Picker {
             rows: RefCell::default(),
             problem,
             help,
+            retry,
             help_url: RefCell::default(),
-            sending,
+            transfer,
+            cancel,
+            outcome,
+            again,
             files,
             commands,
-            sent: Cell::new(false),
+            stage: Cell::new(Stage::Picking),
+            receiver: RefCell::default(),
+            cancelling: Cell::new(false),
+            closing: Cell::new(false),
+            search: Cell::new(0),
         });
 
         let weak = Rc::downgrade(&picker);
@@ -150,18 +190,37 @@ impl Picker {
             }
         });
         let weak = Rc::downgrade(&picker);
-        glib::timeout_add_local_once(HINT_AFTER, move || {
+        picker.retry.connect_clicked(move |_| {
             if let Some(picker) = weak.upgrade() {
-                picker
-                    .searching
-                    .set_description(Some(&format!("No device yet. {CHECK_DEVICE}")));
+                picker.retry();
             }
         });
-        let commands = picker.commands.clone();
-        picker.window.connect_close_request(move |_| {
-            let _ = commands.try_send(Command::Close);
-            glib::Propagation::Proceed
+        let weak = Rc::downgrade(&picker);
+        picker.cancel.connect_clicked(move |_| {
+            if let Some(picker) = weak.upgrade() {
+                picker.cancel_transfer();
+            }
         });
+        let weak = Rc::downgrade(&picker);
+        picker.again.connect_clicked(move |_| {
+            if let Some(picker) = weak.upgrade() {
+                picker.pick_again();
+            }
+        });
+        let weak = picker.window.downgrade();
+        close.connect_clicked(move |_| {
+            if let Some(window) = weak.upgrade() {
+                window.close();
+            }
+        });
+        let weak = Rc::downgrade(&picker);
+        picker
+            .window
+            .connect_close_request(move |_| match weak.upgrade() {
+                Some(picker) => picker.close_request(),
+                None => glib::Propagation::Proceed,
+            });
+        picker.remind_later();
         picker
     }
 
@@ -171,7 +230,42 @@ impl Picker {
             Event::Lost(id) => self.lost(&id),
             Event::Blocked(blocker) => self.blocked(&blocker),
             Event::Failed(message) => self.show_problem(&message, None),
-            Event::Sending => {}
+            // Already shown when the receiver was clicked.
+            Event::Waiting => {}
+            Event::Accepted => {
+                if self.stage.get() != Stage::Waiting {
+                    return;
+                }
+                self.stage.set(Stage::Sending);
+                self.transfer
+                    .set_title(&format!("Sending to {}", self.receiver.borrow()));
+                self.transfer.set_description(None);
+            }
+            Event::Declined => {
+                let name = self.receiver.borrow().clone();
+                self.show_outcome(
+                    "action-unavailable-symbolic",
+                    "Declined",
+                    &format!("{name} declined, or didn't answer in time."),
+                    false,
+                );
+            }
+            Event::Done => {
+                let name = self.receiver.borrow().clone();
+                self.show_outcome(
+                    "emblem-ok-symbolic",
+                    "Sent",
+                    &format!("Sent to {name}."),
+                    true,
+                );
+            }
+            Event::NotSent(reason) => {
+                if self.cancelling.get() {
+                    self.show_outcome("process-stop-symbolic", "Cancelled", "", false);
+                } else {
+                    self.show_outcome("dialog-warning-symbolic", "Not Sent", &reason, false);
+                }
+            }
         }
     }
 
@@ -214,15 +308,117 @@ impl Picker {
     }
 
     fn send(&self, id: &str, name: &str) {
-        if self.sent.replace(true) {
+        if self.stage.get() != Stage::Picking {
             return;
         }
+        self.stage.set(Stage::Waiting);
+        self.cancelling.set(false);
+        *self.receiver.borrow_mut() = name.to_owned();
         let _ = self.commands.try_send(Command::Send {
             files: self.files.clone(),
             receiver: id.to_owned(),
         });
-        self.sending.set_title(&format!("Sending to {name}"));
-        self.stack.set_visible_child_name("sending");
+        self.transfer.set_title(&format!("Waiting for {name}"));
+        self.transfer
+            .set_description(Some("The device has to accept the files."));
+        self.cancel.set_sensitive(true);
+        self.stack.set_visible_child_name("transfer");
+    }
+
+    fn cancel_transfer(&self) {
+        if !matches!(self.stage.get(), Stage::Waiting | Stage::Sending) {
+            return;
+        }
+        self.cancelling.set(true);
+        self.cancel.set_sensitive(false);
+        self.transfer.set_description(Some("Cancelling..."));
+        let _ = self.commands.try_send(Command::Cancel);
+    }
+
+    /// Back to the list, after a transfer ended. Browsing went on
+    /// meanwhile, so the list is up to date.
+    fn pick_again(&self) {
+        self.stage.set(Stage::Picking);
+        let page = if self.rows.borrow().is_empty() {
+            "searching"
+        } else {
+            "list"
+        };
+        self.stack.set_visible_child_name(page);
+    }
+
+    /// Starts again from an empty list, after a failure.
+    fn retry(self: &Rc<Self>) {
+        for (_, row) in self.rows.borrow_mut().drain() {
+            self.list.remove(&row);
+        }
+        self.stage.set(Stage::Picking);
+        self.searching.set_description(Some(LOOKING));
+        self.stack.set_visible_child_name("searching");
+        self.remind_later();
+        let _ = self.commands.try_send(Command::Retry);
+    }
+
+    /// Reminds what the device needs if none answered in a while.
+    fn remind_later(self: &Rc<Self>) {
+        let search = self.search.get() + 1;
+        self.search.set(search);
+        let weak = Rc::downgrade(self);
+        glib::timeout_add_local_once(HINT_AFTER, move || {
+            if let Some(picker) = weak.upgrade()
+                && picker.search.get() == search
+            {
+                picker
+                    .searching
+                    .set_description(Some(&format!("No device yet. {CHECK_DEVICE}")));
+            }
+        });
+    }
+
+    /// Closing during a transfer asks first, since it cancels it.
+    fn close_request(self: &Rc<Self>) -> glib::Propagation {
+        let running = matches!(self.stage.get(), Stage::Waiting | Stage::Sending);
+        if running && !self.closing.get() {
+            let dialog = adw::AlertDialog::new(
+                Some("Cancel Sending?"),
+                Some("Closing the window stops the transfer."),
+            );
+            dialog.add_responses(&[("keep", "Keep Sending"), ("cancel", "Cancel Sending")]);
+            dialog.set_response_appearance("cancel", adw::ResponseAppearance::Destructive);
+            dialog.set_default_response(Some("keep"));
+            dialog.set_close_response("keep");
+            let weak = Rc::downgrade(self);
+            dialog.connect_response(None, move |_, response| {
+                if response == "cancel"
+                    && let Some(picker) = weak.upgrade()
+                {
+                    picker.closing.set(true);
+                    picker.window.close();
+                }
+            });
+            dialog.present(Some(&self.window));
+            return glib::Propagation::Stop;
+        }
+        // The backend cancels the transfer that runs, and stops browsing.
+        let _ = self.commands.try_send(Command::Close);
+        glib::Propagation::Proceed
+    }
+
+    fn show_outcome(&self, icon: &str, title: &str, description: &str, sent: bool) {
+        self.stage.set(Stage::Ended);
+        self.outcome.set_icon_name(Some(icon));
+        self.outcome.set_title(title);
+        self.outcome.set_description(
+            (!description.is_empty())
+                .then(|| glib::markup_escape_text(description))
+                .as_deref(),
+        );
+        self.again.set_label(if sent {
+            "Send to Another Device"
+        } else {
+            "Choose a Device"
+        });
+        self.stack.set_visible_child_name("outcome");
     }
 
     fn blocked(&self, blocker: &Blocker) {
@@ -230,6 +426,7 @@ impl Picker {
     }
 
     fn show_problem(&self, message: &str, help: Option<String>) {
+        self.stage.set(Stage::Ended);
         self.problem
             .set_description(Some(&glib::markup_escape_text(message)));
         self.help.set_visible(help.is_some());
@@ -257,9 +454,30 @@ fn icon(kind: Kind) -> &'static str {
     }
 }
 
-fn spinner() -> gtk::Spinner {
-    gtk::Spinner::builder()
-        .spinning(true)
+fn spinner() -> adw::Spinner {
+    adw::Spinner::builder()
         .halign(gtk::Align::Center)
+        .width_request(24)
+        .height_request(24)
         .build()
+}
+
+fn pill(label: &str) -> gtk::Button {
+    gtk::Button::builder()
+        .label(label)
+        .halign(gtk::Align::Center)
+        .css_classes(["pill"])
+        .build()
+}
+
+fn column_of(children: &[gtk::Widget]) -> gtk::Box {
+    let column = gtk::Box::builder()
+        .orientation(gtk::Orientation::Vertical)
+        .spacing(18)
+        .halign(gtk::Align::Center)
+        .build();
+    for child in children {
+        column.append(child);
+    }
+    column
 }

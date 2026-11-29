@@ -38,16 +38,23 @@ impl Peer {
 }
 
 /// What the daemon says, for the window.
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub enum Event {
     /// The radio can't be used.
     Blocked(Blocker),
-    /// Something failed: the daemon's message.
+    /// Something failed for good: the daemon's message.
     Failed(String),
     Found(Peer),
     Lost(String),
-    /// The transfer started.
-    Sending,
+    /// The transfer started: the receiver has to accept.
+    Waiting,
+    /// The receiver accepted: the upload runs.
+    Accepted,
+    /// The receiver declined, or did not answer in time.
+    Declined,
+    Done,
+    /// The transfer failed or was cancelled, or could not start: why.
+    NotSent(String),
 }
 
 /// What the window asks.
@@ -57,18 +64,24 @@ pub enum Command {
         files: Vec<String>,
         receiver: String,
     },
-    /// The window closes: stop browsing.
+    /// Cancel the transfer that runs.
+    Cancel,
+    /// Start again after a failure.
+    Retry,
+    /// The window closes: cancel the transfer that runs, stop browsing.
     Close,
 }
 
-/// Browses until the window closes, and sends when asked.
+/// Browses until the window closes, and sends when asked. After a
+/// failure, starts again when asked.
 pub async fn run(events: Sender<Event>, commands: Receiver<Command>) {
-    if let Err(event) = session(&events, &commands).await {
+    while let Err(event) = session(&events, &commands).await {
         let _ = events.send(event).await;
-        // Wait for the window to close, so that browsing stops if it began.
-        while let Ok(command) = commands.recv().await {
-            if matches!(command, Command::Close) {
-                break;
+        loop {
+            match commands.recv().await {
+                Ok(Command::Retry) => break,
+                Ok(Command::Close) | Err(_) => return,
+                Ok(_) => {}
             }
         }
     }
@@ -91,57 +104,118 @@ async fn session(events: &Sender<Event>, commands: &Receiver<Command>) -> Result
         Err(e) => return Err(failed(&e)),
     }
 
-    // Subscribe before browsing, so that no receiver is missed.
-    let mut found = daemon.receive_peer_found().await.map_err(|e| failed(&e))?;
-    let mut lost = daemon.receive_peer_lost().await.map_err(|e| failed(&e))?;
+    // Browsing goes on while sending, until the window closes: the list
+    // stays up to date for the next transfer, and the radio is taken once.
+    // Subscribe before browsing and sending, so that nothing is missed.
+    // Signals that come while a call runs wait in their stream.
+    let subscribed = async {
+        Ok::<_, zbus::Error>((
+            daemon.receive_peer_found().await?,
+            daemon.receive_peer_lost().await?,
+            daemon.receive_send_accepted().await?,
+            daemon.receive_send_declined().await?,
+            daemon.receive_send_done().await?,
+            daemon.receive_send_failed().await?,
+        ))
+    };
+    let (mut found, mut lost, mut accepted, mut declined, mut done, mut not_sent) =
+        subscribed.await.map_err(|e| failed(&e))?;
     daemon
         .browse(BROWSE_SECONDS)
         .await
         .map_err(|e| failed(&e))?;
-    let mut browsing = true;
+    // Those an earlier browse, still running, already found.
+    for (id, name, model) in daemon.peers().await.map_err(|e| failed(&e))? {
+        let _ = events
+            .send(Event::Found(Peer::new(&id, &name, &model)))
+            .await;
+    }
     let mut renew =
         tokio::time::interval_at(tokio::time::Instant::now() + RENEW_EVERY, RENEW_EVERY);
+    // The id of the transfer that runs.
+    let mut transfer: Option<u64> = None;
+    let ours = |id: u64, transfer: Option<u64>| transfer == Some(id);
 
     let result = loop {
-        tokio::select! {
+        let event = tokio::select! {
             signal = found.next() => {
                 let Some(signal) = signal else { break Err(stopped()) };
-                if let Ok(args) = signal.args() {
-                    let _ = events.send(Event::Found(Peer::new(args.id, args.name, args.model))).await;
-                }
+                let Ok(args) = signal.args() else { continue };
+                Event::Found(Peer::new(args.id, args.name, args.model))
             }
             signal = lost.next() => {
                 let Some(signal) = signal else { break Err(stopped()) };
-                if let Ok(args) = signal.args() {
-                    let _ = events.send(Event::Lost(args.id.to_owned())).await;
-                }
+                let Ok(args) = signal.args() else { continue };
+                Event::Lost(args.id.to_owned())
             }
-            _ = renew.tick(), if browsing => {
+            signal = accepted.next() => {
+                let Some(signal) = signal else { break Err(stopped()) };
+                let Ok(args) = signal.args() else { continue };
+                if !ours(args.id, transfer) { continue }
+                Event::Accepted
+            }
+            signal = declined.next() => {
+                let Some(signal) = signal else { break Err(stopped()) };
+                let Ok(args) = signal.args() else { continue };
+                if !ours(args.id, transfer) { continue }
+                transfer = None;
+                Event::Declined
+            }
+            signal = done.next() => {
+                let Some(signal) = signal else { break Err(stopped()) };
+                let Ok(args) = signal.args() else { continue };
+                if !ours(args.id, transfer) { continue }
+                transfer = None;
+                Event::Done
+            }
+            signal = not_sent.next() => {
+                let Some(signal) = signal else { break Err(stopped()) };
+                let Ok(args) = signal.args() else { continue };
+                if !ours(args.id, transfer) { continue }
+                transfer = None;
+                Event::NotSent(args.reason.to_owned())
+            }
+            _ = renew.tick() => {
                 if let Err(e) = daemon.browse(BROWSE_SECONDS).await {
                     break Err(failed(&e));
                 }
+                continue;
             }
             command = commands.recv() => match command {
                 Ok(Command::Send { files, receiver }) => {
+                    if transfer.is_some() {
+                        continue;
+                    }
                     let paths: Vec<&str> = files.iter().map(String::as_str).collect();
-                    let sent = daemon.send(&paths, &receiver).await;
-                    // The transfer doesn't need browsing.
-                    let _ = daemon.browse(0).await;
-                    browsing = false;
-                    match sent {
-                        Ok(_) => {
-                            let _ = events.send(Event::Sending).await;
+                    match daemon.send(&paths, &receiver).await {
+                        Ok(id) => {
+                            transfer = Some(id);
+                            Event::Waiting
                         }
-                        Err(e) => break Err(failed(&e)),
+                        Err(e) => match failed(&e) {
+                            Event::Failed(message) => Event::NotSent(message),
+                            blocked => break Err(blocked),
+                        },
                     }
                 }
+                Ok(Command::Cancel) => {
+                    if let Some(id) = transfer {
+                        // An error means the transfer just ended: its
+                        // outcome is on its way.
+                        let _ = daemon.cancel(id).await;
+                    }
+                    continue;
+                }
+                Ok(Command::Retry) => continue,
                 Ok(Command::Close) | Err(_) => break Ok(()),
             },
-        }
+        };
+        let _ = events.send(event).await;
     };
-    if browsing {
-        let _ = daemon.browse(0).await;
+    if let Some(id) = transfer {
+        let _ = daemon.cancel(id).await;
     }
+    let _ = daemon.browse(0).await;
     result
 }
 

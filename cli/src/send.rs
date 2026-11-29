@@ -45,10 +45,15 @@ pub async fn run(files: Vec<PathBuf>, to: Option<String>) -> Outcome {
     if let Err(e) = daemon.browse(BROWSE_SECONDS).await {
         return daemon::failed(&e);
     }
+    // Those an earlier browse, still running, already found.
+    let known = match daemon.peers().await {
+        Ok(known) => known,
+        Err(e) => return daemon::failed(&e),
+    };
 
     let peer = match &to {
-        Some(name) => find(&mut found, name).await,
-        None => match picker::pick(&daemon, &mut found, &mut lost).await {
+        Some(name) => find(&known, &mut found, name).await,
+        None => match picker::pick(&daemon, &known, &mut found, &mut lost).await {
             Ok(Some(peer)) => Ok(peer),
             Ok(None) => Err(Outcome::Cancelled),
             Err(e) => Err(fail(Outcome::Failed, &e.to_string())),
@@ -73,8 +78,16 @@ async fn subscribe_peers(
     ))
 }
 
-/// Waits for the receiver called `name`.
-async fn find(found: &mut PeerFoundStream, name: &str) -> Result<Peer, Outcome> {
+/// The receiver called `name`: among the `known` ones, or the first to
+/// answer.
+async fn find(
+    known: &[(String, String, String)],
+    found: &mut PeerFoundStream,
+    name: &str,
+) -> Result<Peer, Outcome> {
+    if let Some((id, announced, model)) = known.iter().find(|p| matches_name(&p.1, name)) {
+        return Ok(Peer::new(id, announced, model));
+    }
     eprintln!("Looking for {}...", owlypost_common::client::clean(name));
     let search = async {
         while let Some(signal) = found.next().await {

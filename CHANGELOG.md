@@ -12,6 +12,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - `owlypost send FILE...` command, through the daemon: lists nearby devices as they answer, sends to the one chosen with the arrow keys and Enter, and shows the outcome. Ctrl-C cancels. `--to NAME` sends without the list, for scripts, and the exit status tells sent, failed, declined, not found and cancelled apart.
 - `owlypost status`, `owlypost visible` (10 minutes by default, `--for DURATION` or `--until-off`), `owlypost stop` and `owlypost devices`, which lists the devices nearby by the name `--to` expects.
 - Receiver picker window, in GTK4 and libadwaita: lists the devices nearby as they answer, with an icon for their kind, and sends to the one clicked. It says why when the radio can't be used, and reminds what the device needs when none answers.
+- The window follows the transfer: waiting for the receiver to accept, sending, then sent, declined, failed or cancelled. Cancel stops it, and closing the window during a transfer asks first. After the outcome, another device can be picked without reopening the window, and Try Again starts over after a failure.
+- `Peers` method in the daemon's API: the receivers a browse already found, for a program that joins a browse already running.
+
+### Changed
+
+- A `Browse` call no longer shortens a browse already running: another program may be using it.
 
 ## [0.3.0] - 2026-11-28
 
