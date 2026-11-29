@@ -34,12 +34,14 @@ class OwlyPostMenu(GObject.GObject, Nautilus.MenuProvider):
 
 
 def local_paths(files):
-    """The paths of the selection, or nothing if one item isn't local."""
+    """The paths of the selection, or nothing if one item isn't local.
+
+    The activation URI is the file itself, also in views such as Recent or
+    Starred, whose own URIs are not file:// ones.
+    """
     paths = []
     for file in files:
-        if file.get_uri_scheme() != 'file':
-            return []
-        path = file.get_location().get_path()
+        path = Gio.File.new_for_uri(file.get_activation_uri()).get_path()
         if path is None:
             return []
         paths.append(path)

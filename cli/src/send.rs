@@ -4,6 +4,8 @@ use std::io::IsTerminal;
 use std::path::PathBuf;
 use std::time::Duration;
 
+use tokio::signal::unix::{Signal, SignalKind, signal};
+
 use futures_util::StreamExt;
 use owlypost_common::client::{DaemonProxy, PeerFoundStream, PeerLostStream};
 
@@ -45,14 +47,26 @@ pub async fn run(files: Vec<PathBuf>, to: Option<String>) -> Outcome {
     if let Err(e) = daemon.browse(BROWSE_SECONDS).await {
         return daemon::failed(&e);
     }
+    // From now on, Ctrl-C is caught to give back what was asked. A single
+    // stream keeps a Ctrl-C that comes between two waits.
+    let mut interrupt = match signal(SignalKind::interrupt()) {
+        Ok(interrupt) => interrupt,
+        Err(e) => {
+            let _ = daemon.browse(0).await;
+            return fail(Outcome::Failed, &e.to_string());
+        }
+    };
     // Those an earlier browse, still running, already found.
     let known = match daemon.peers().await {
         Ok(known) => known,
-        Err(e) => return daemon::failed(&e),
+        Err(e) => {
+            let _ = daemon.browse(0).await;
+            return daemon::failed(&e);
+        }
     };
 
     let peer = match &to {
-        Some(name) => find(&known, &mut found, name).await,
+        Some(name) => find(&known, &mut found, &mut interrupt, name).await,
         None => match picker::pick(&daemon, &known, &mut found, &mut lost).await {
             Ok(Some(peer)) => Ok(peer),
             Ok(None) => Err(Outcome::Cancelled),
@@ -66,7 +80,7 @@ pub async fn run(files: Vec<PathBuf>, to: Option<String>) -> Outcome {
             return outcome;
         }
     };
-    send(&daemon, &files, &peer).await
+    send(&daemon, &files, &peer, &mut interrupt).await
 }
 
 async fn subscribe_peers(
@@ -83,6 +97,7 @@ async fn subscribe_peers(
 async fn find(
     known: &[(String, String, String)],
     found: &mut PeerFoundStream,
+    interrupt: &mut Signal,
     name: &str,
 ) -> Result<Peer, Outcome> {
     if let Some((id, announced, model)) = known.iter().find(|p| matches_name(&p.1, name)) {
@@ -108,18 +123,25 @@ async fn find(
                 ))
             }
         },
-        _ = tokio::signal::ctrl_c() => Err(Outcome::Cancelled),
+        _ = interrupt.recv() => Err(Outcome::Cancelled),
     }
 }
 
-/// Whether a receiver's `announced` name is exactly the `wanted` one: a
-/// name that only looks alike must not get the files.
+/// Whether a receiver's `announced` name, as `owlypost devices` shows it,
+/// is exactly the `wanted` one: a name that only looks alike must not get
+/// the files.
 fn matches_name(announced: &str, wanted: &str) -> bool {
-    announced == wanted
+    let shown = owlypost_common::client::clean(announced);
+    !shown.is_empty() && shown == wanted
 }
 
 /// Sends `files` to `peer` and follows the transfer to its end.
-async fn send(daemon: &DaemonProxy<'_>, files: &[String], peer: &Peer) -> Outcome {
+async fn send(
+    daemon: &DaemonProxy<'_>,
+    files: &[String],
+    peer: &Peer,
+    interrupt: &mut Signal,
+) -> Outcome {
     let streams = async {
         Ok::<_, zbus::Error>((
             daemon.receive_send_accepted().await?,
@@ -183,11 +205,14 @@ async fn send(daemon: &DaemonProxy<'_>, files: &[String], peer: &Peer) -> Outcom
                         eprintln!("Cancelled.");
                         return Outcome::Cancelled;
                     }
-                    return fail(Outcome::Failed, &format!("Not sent: {}", args.reason));
+                    return fail(
+                        Outcome::Failed,
+                        &format!("Not sent: {}", owlypost_common::client::clean(args.reason)),
+                    );
                 }
                 None => return stopped(),
             },
-            _ = tokio::signal::ctrl_c() => {
+            _ = interrupt.recv() => {
                 if cancelling {
                     // A second Ctrl-C: don't wait any longer.
                     return Outcome::Cancelled;
@@ -233,8 +258,14 @@ mod tests {
     fn names_match_exactly() {
         assert!(matches_name("iPhone A12", "iPhone A12"));
         assert!(!matches_name("iPhone A12", "iphone a12"));
-        assert!(!matches_name("iPhone A12 ", "iPhone A12"));
         assert!(!matches_name("iPhone A12", "iPhone"));
+    }
+
+    #[test]
+    fn names_match_as_devices_shows_them() {
+        assert!(matches_name("iPhone A12 ", "iPhone A12"));
+        assert!(matches_name("iPhone\u{7} A12", "iPhone A12"));
+        assert!(!matches_name("\u{7}", ""));
     }
 
     #[test]

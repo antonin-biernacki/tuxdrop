@@ -124,13 +124,14 @@ pub fn clean(text: &str) -> String {
 }
 
 /// The message of a D-Bus error, without its name when the daemon gave a
-/// message.
+/// message. It may quote another device, so it is cleaned like its text.
 pub fn error_message(e: &zbus::Error) -> String {
-    match e {
+    let message = match e {
         zbus::Error::MethodError(_, Some(message), _) => message.clone(),
         zbus::Error::MethodError(name, None, _) => name.to_string(),
         e => e.to_string(),
-    }
+    };
+    clean(&message)
 }
 
 /// Whether `e` says the daemon isn't running and can't be started.
