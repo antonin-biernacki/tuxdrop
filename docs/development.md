@@ -8,6 +8,7 @@ How to build TuxDrop, install it in your home directory and try the GNOME Shell 
 - GTK 4.12 and libadwaita 1.6 or later, with their development files: `sudo dnf install gtk4-devel libadwaita-devel` on Fedora.
 - On Fedora, `mutter-devkit` to run GNOME Shell in a window: `sudo dnf install meson mutter-devkit`.
 - owly installed, with its `owlyd` service.
+- `xdg-dbus-proxy`, installed with Flatpak.
 
 ## Install in your home directory
 
@@ -25,7 +26,7 @@ This installs:
 | `tuxdrop` command | `~/.local/bin/tuxdrop` |
 | Nautilus extension | `~/.local/share/nautilus-python/extensions/tuxdrop.py`, loaded by Nautilus at start: run `nautilus -q`, then open Files again |
 | Receiver picker | `~/.local/libexec/tuxdrop-window`, and `~/.local/share/applications/io.github.antonin_biernacki.TuxDrop.Send.desktop` |
-| systemd user service | `~/.local/share/systemd/user/tuxdrop-daemon.service` |
+| systemd user services | `~/.local/share/systemd/user/`: `tuxdrop-daemon.service`, and `tuxdrop-dbus-proxy.service` and `tuxdrop-prepare.service`, started with it |
 | D-Bus activation file | `~/.local/share/dbus-1/services/` |
 | GNOME Shell extension | `~/.local/share/gnome-shell/extensions/tuxdrop@antonin-biernacki.github.io/` |
 

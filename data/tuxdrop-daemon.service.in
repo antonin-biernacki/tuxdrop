@@ -1,11 +1,17 @@
 [Unit]
 Description=TuxDrop session daemon
 Documentation=https://github.com/antonin-biernacki/tuxdrop
+# Its only way to the buses: see tuxdrop-dbus-proxy.service.
+BindsTo=tuxdrop-dbus-proxy.service
+Requires=tuxdrop-prepare.service
+After=tuxdrop-dbus-proxy.service tuxdrop-prepare.service
 
 [Service]
 Type=dbus
 BusName=@APP_ID@
 ExecStart=@DAEMON@
+Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=%t/tuxdrop-bus/session
+Environment=DBUS_SYSTEM_BUS_ADDRESS=unix:path=%t/tuxdrop-bus/system
 Restart=on-failure
 
 # Sandboxing that a user service can apply on its own.
@@ -18,12 +24,17 @@ SystemCallArchitectures=native
 RestrictAddressFamilies=AF_UNIX AF_INET6 AF_NETLINK
 PrivateTmp=yes
 
+# No direct way to the buses, nor to the other sockets of the session
+# (systemd's, Wayland's, PipeWire's): only the filter's.
+TemporaryFileSystem=%t:ro
+BindReadOnlyPaths=%t/tuxdrop-bus
+InaccessiblePaths=-/run/dbus
+
 # Files: read-only everywhere, except the download folder and the state
 # directory ($XDG_STATE_HOME/tuxdrop), which holds the TLS identity.
-# The download folder must exist for ReadWritePaths, so it is created first,
-# outside the sandbox.
+# The download folder must exist for ReadWritePaths, so
+# tuxdrop-prepare.service creates it first, outside the sandbox.
 ProtectSystem=strict
 ProtectHome=read-only
 StateDirectory=tuxdrop
-ExecStartPre=+/usr/bin/mkdir -p %h/@DOWNLOAD_DIR@
 ReadWritePaths=%h/@DOWNLOAD_DIR@

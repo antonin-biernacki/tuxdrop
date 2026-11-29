@@ -11,6 +11,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 - Renamed from OwlyPost to TuxDrop: commands, D-Bus name `io.github.antonin_biernacki.TuxDrop`, extension `tuxdrop@antonin-biernacki.github.io`, download folder `~/TuxDrop`. Received files stay in `~/OwlyPost`, which is no longer used.
 
+### Security
+
+- The daemon reaches D-Bus only through `xdg-dbus-proxy`, which lets through the calls it makes and nothing else, and no longer sees the other sockets of the session. A bug in the code that parses data from nearby devices could otherwise have used the session bus to run commands outside the daemon's sandbox. `xdg-dbus-proxy` is a new dependency.
+
 ### Fixed
 
 - A program that started the daemon could read `Compatibility` before the daemon's first check, and say that a component is missing. The daemon now checks once before taking its name on the bus.

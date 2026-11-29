@@ -13,6 +13,7 @@ journalctl --user -u tuxdrop-daemon
 The toggle can't reach the TuxDrop session daemon.
 
 - Check its log with the command above. A crash shows there.
+- The daemon starts only once its D-Bus filter is up: check `journalctl --user -u tuxdrop-dbus-proxy`, and that `xdg-dbus-proxy` is installed.
 - Start it by hand to see what it says: `/usr/libexec/tuxdrop-daemon` (or `~/.local/libexec/tuxdrop-daemon` for a local install).
 - If the daemon isn't installed, install TuxDrop again: see [Installation](../README.md#installation).
 

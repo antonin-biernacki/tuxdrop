@@ -11,6 +11,7 @@ TuxDrop is not affiliated with, authorized or endorsed by Apple Inc. AirDrop and
 - A Wi-Fi card supported by owly. See the [list of tested cards](https://github.com/t4t5/owly#supported-hardware) and check yours with `owly doctor`.
 - [owly](https://github.com/t4t5/owly) installed, with its `owlyd` system service.
 - GNOME 49, 50 or 51.
+- `xdg-dbus-proxy`, which filters the daemon's access to D-Bus (installed with Flatpak; `sudo dnf install xdg-dbus-proxy` on Fedora).
 - For the Nautilus entry: `nautilus-python` (`sudo dnf install nautilus-python` on Fedora).
 - To build: Rust 1.88 or later, Meson 1.4 or later, Ninja, and the development files of GTK 4.12 and libadwaita 1.6 or later (`gtk4-devel` and `libadwaita-devel` on Fedora).
 

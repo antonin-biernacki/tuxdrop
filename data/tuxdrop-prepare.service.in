@@ -1,0 +1,10 @@
+[Unit]
+Description=TuxDrop daemon preparation
+Documentation=https://github.com/antonin-biernacki/tuxdrop
+
+# Creates what the daemon's sandbox needs and can't create itself, since
+# the daemon can only write to these. Runs before each start of the
+# daemon.
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/mkdir -p %h/@DOWNLOAD_DIR@

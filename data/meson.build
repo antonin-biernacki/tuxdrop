@@ -2,6 +2,9 @@ data_conf = configuration_data()
 data_conf.set('APP_ID', ids['APP_ID'])
 data_conf.set('DOWNLOAD_DIR', ids['DOWNLOAD_DIR'])
 data_conf.set('WINDOW', get_option('prefix') / get_option('libexecdir') / 'tuxdrop-window')
+# Needed at run time only: the daemon reaches the buses through it.
+dbus_proxy = find_program('xdg-dbus-proxy', required: false)
+data_conf.set('DBUS_PROXY', dbus_proxy.found() ? dbus_proxy.full_path() : '/usr/bin/xdg-dbus-proxy')
 data_conf.set('DAEMON', get_option('prefix') / get_option('libexecdir') / 'tuxdrop-daemon')
 
 # Packages put user units in /usr/lib/systemd/user. systemd doesn't look in
@@ -20,6 +23,15 @@ configure_file(
   configuration: data_conf,
   install_dir: systemd_user_unit_dir,
 )
+
+foreach unit : ['tuxdrop-dbus-proxy', 'tuxdrop-prepare']
+  configure_file(
+    input: unit + '.service.in',
+    output: unit + '.service',
+    configuration: data_conf,
+    install_dir: systemd_user_unit_dir,
+  )
+endforeach
 
 configure_file(
   input: 'dbus.service.in',
