@@ -46,6 +46,13 @@ Install OwlyPost as above. `owlypost` is installed in the `bin` folder of the pr
 
 `owlypost send --help` lists every exit status.
 
+Other commands, with the iPhone nearby:
+
+1. `owlypost devices` lists the iPhone within 10 s, by the name `--to` expects, then `(iPhone)`.
+2. `owlypost status` says `OwlyPost is ready, and not visible.`
+3. `owlypost visible` makes the computer visible for 10 minutes: the Quick Settings toggle turns on, and `owlypost status` says the time left. Share a photo from the iPhone: the notification shows as usual. `owlypost visible --for 90s` changes the end, and `owlypost visible --until-off` stays visible until stopped.
+4. `owlypost stop` says `OwlyPost is no longer visible.`, and the toggle turns off.
+
 ## Build and start the daemon
 
 ```bash

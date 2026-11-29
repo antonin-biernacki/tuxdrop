@@ -40,6 +40,8 @@ The log level is set with `OWLYPOST_LOG`, in `tracing` syntax (`debug`, `owlypos
 
 `--to NAME` waits up to 30 s for a receiver with exactly this name, case included, instead of listing them, for scripts. The exit status tells sent (0), failed (1), wrong arguments (2), declined (3), not found (4) and cancelled (130) apart.
 
+The other commands read or change visibility, like the Quick Settings toggle. `owlypost status` reads `Compatibility`, `State`, `VisibleUntil` and `TurnsWifiOff`. `owlypost visible` calls `SetVisible`, for 10 minutes by default, `--for DURATION` or `--until-off`, and `owlypost stop` calls `Stop`. `owlypost devices` browses for 10 s and prints each device once, by its name. They exit with 0 on success, 1 on failure and 2 on wrong arguments.
+
 The D-Bus client and the sentences about compatibility are in `common/`, for the receiver picker to use as well.
 
 ## GNOME Shell extension
