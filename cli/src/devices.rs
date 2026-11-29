@@ -1,0 +1,57 @@
+//! `owlypost devices`: the devices nearby, by the name `--to` expects.
+
+use std::collections::HashSet;
+use std::time::Duration;
+
+use futures_util::StreamExt;
+
+use crate::Outcome;
+use crate::daemon::{self, stopped};
+use crate::picker::{CHECK, Peer};
+
+/// How long `owlypost devices` looks.
+pub const SECONDS: u32 = 10;
+
+pub async fn run() -> Outcome {
+    let daemon = match daemon::ready().await {
+        Ok(daemon) => daemon,
+        Err(outcome) => return outcome,
+    };
+    // Subscribe before browsing, so that no device is missed.
+    let mut found = match daemon.receive_peer_found().await {
+        Ok(found) => found,
+        Err(e) => return daemon::failed(&e),
+    };
+    if let Err(e) = daemon.browse(SECONDS).await {
+        return daemon::failed(&e);
+    }
+    eprintln!("Looking for nearby devices for {SECONDS} s...");
+
+    // Each device once, even if it is found again under a new name.
+    let mut seen = HashSet::new();
+    let listing = async {
+        while let Some(signal) = found.next().await {
+            let Ok(args) = signal.args() else { continue };
+            if seen.insert(args.id.to_owned()) {
+                let peer = Peer::new(args.id, args.name, args.model);
+                match peer.kind {
+                    Some(kind) => println!("{}  ({kind})", peer.name),
+                    None => println!("{}", peer.name),
+                }
+            }
+        }
+        stopped()
+    };
+    tokio::select! {
+        outcome = listing => return outcome,
+        () = tokio::time::sleep(Duration::from_secs(SECONDS.into())) => {}
+        _ = tokio::signal::ctrl_c() => {
+            let _ = daemon.browse(0).await;
+            return Outcome::Cancelled;
+        }
+    }
+    if seen.is_empty() {
+        eprintln!("No device found. {CHECK}");
+    }
+    Outcome::Success
+}

@@ -5,13 +5,20 @@ use zbus::proxy;
 // The names have to be literals here. A test checks them against the
 // identifiers after a rename.
 /// The session daemon's API, as documented in `docs/architecture.md`. Only
-/// what sending needs is here.
+/// what the command line and the receiver picker need is here.
 #[proxy(
     interface = "io.github.antonin_biernacki.OwlyPost.Daemon1",
     default_service = "io.github.antonin_biernacki.OwlyPost",
     default_path = "/io/github/antonin_biernacki/OwlyPost"
 )]
 pub trait Daemon {
+    /// Becomes visible for `seconds`, 0 meaning until `Stop`. When already
+    /// visible, only the end changes.
+    fn set_visible(&self, seconds: u32) -> zbus::Result<()>;
+
+    /// Stops being visible.
+    fn stop(&self) -> zbus::Result<()>;
+
     /// Looks for nearby receivers for `seconds`, 0 meaning to stop.
     fn browse(&self, seconds: u32) -> zbus::Result<()>;
 
@@ -49,6 +56,19 @@ pub trait Daemon {
     /// Whether the radio can be used, as a word: `ready`, `no-card`...
     #[zbus(property)]
     fn compatibility(&self) -> zbus::Result<String>;
+
+    /// Whether becoming visible turns off the Wi-Fi connection that is up.
+    #[zbus(property)]
+    fn turns_wifi_off(&self) -> zbus::Result<bool>;
+
+    /// `off`, `starting` or `visible`.
+    #[zbus(property)]
+    fn state(&self) -> zbus::Result<String>;
+
+    /// When visibility ends, in seconds since the Unix epoch. 0 when off,
+    /// or when visible until `Stop`.
+    #[zbus(property)]
+    fn visible_until(&self) -> zbus::Result<u64>;
 }
 
 /// The kind of Apple device, from the model a receiver announces, such as

@@ -5,12 +5,10 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use futures_util::StreamExt;
-use owlypost_common::client::{
-    DaemonProxy, PeerFoundStream, PeerLostStream, error_message, not_running,
-};
-use owlypost_common::compat::{self, Blocker};
+use owlypost_common::client::{DaemonProxy, PeerFoundStream, PeerLostStream};
 
 use crate::Outcome;
+use crate::daemon::{self, fail, stopped};
 use crate::picker::{self, Peer};
 
 /// How long each `Browse` lasts. It is renewed while the user chooses.
@@ -35,17 +33,17 @@ pub async fn run(files: Vec<PathBuf>, to: Option<String>) -> Outcome {
         );
     }
 
-    let daemon = match connect().await {
+    let daemon = match daemon::ready().await {
         Ok(daemon) => daemon,
         Err(outcome) => return outcome,
     };
     // Subscribe before browsing, so that no receiver is missed.
     let (mut found, mut lost) = match subscribe_peers(&daemon).await {
         Ok(streams) => streams,
-        Err(e) => return fail(Outcome::Failed, &error_message(&e)),
+        Err(e) => return daemon::failed(&e),
     };
     if let Err(e) = daemon.browse(BROWSE_SECONDS).await {
-        return fail(Outcome::Failed, &error_message(&e));
+        return daemon::failed(&e);
     }
 
     let peer = match &to {
@@ -64,28 +62,6 @@ pub async fn run(files: Vec<PathBuf>, to: Option<String>) -> Outcome {
         }
     };
     send(&daemon, &files, &peer).await
-}
-
-/// The daemon, once it is known to be able to send.
-async fn connect() -> Result<DaemonProxy<'static>, Outcome> {
-    let connection = zbus::Connection::session()
-        .await
-        .map_err(|e| fail(Outcome::Failed, &e.to_string()))?;
-    let daemon = DaemonProxy::new(&connection)
-        .await
-        .map_err(|e| fail(Outcome::Failed, &e.to_string()))?;
-    match daemon.compatibility().await {
-        Ok(state) if state == compat::READY => Ok(daemon),
-        Ok(state) => match compat::blocker(&state) {
-            Some(blocker) => Err(blocked(&blocker)),
-            // A word this version doesn't know: let the daemon tell.
-            None => Ok(daemon),
-        },
-        Err(e) if not_running(&e) => Err(blocked(
-            &compat::blocker(compat::NOT_RUNNING).expect("NOT_RUNNING has a blocker"),
-        )),
-        Err(e) => Err(fail(Outcome::Failed, &error_message(&e))),
-    }
 }
 
 async fn subscribe_peers(
@@ -107,7 +83,7 @@ async fn find(found: &mut PeerFoundStream, name: &str) -> Result<Peer, Outcome> 
                 return Ok(Peer::new(args.id, args.name, args.model));
             }
         }
-        Err(fail(Outcome::Failed, "The OwlyPost service stopped."))
+        Err(stopped())
     };
     tokio::select! {
         result = tokio::time::timeout(FIND_TIMEOUT, search) => match result {
@@ -115,11 +91,7 @@ async fn find(found: &mut PeerFoundStream, name: &str) -> Result<Peer, Outcome> 
             Err(_) => {
                 Err(fail(
                     Outcome::NotFound,
-                    &format!(
-                        "No device called {} was found. Check that it is unlocked, \
-                         with its screen on, and that AirDrop is set to Everyone for 10 Minutes.",
-                        picker::clean(name)
-                    ),
+                    &format!("No device called {} was found. {}", picker::clean(name), picker::CHECK),
                 ))
             }
         },
@@ -145,7 +117,7 @@ async fn send(daemon: &DaemonProxy<'_>, files: &[String], peer: &Peer) -> Outcom
     };
     let (mut accepted, mut declined, mut done, mut failed) = match streams.await {
         Ok(streams) => streams,
-        Err(e) => return fail(Outcome::Failed, &error_message(&e)),
+        Err(e) => return daemon::failed(&e),
     };
     let paths: Vec<&str> = files.iter().map(String::as_str).collect();
     let sent = daemon.send(&paths, &peer.id).await;
@@ -153,7 +125,7 @@ async fn send(daemon: &DaemonProxy<'_>, files: &[String], peer: &Peer) -> Outcom
     let _ = daemon.browse(0).await;
     let id = match sent {
         Ok(id) => id,
-        Err(e) => return fail(Outcome::Failed, &error_message(&e)),
+        Err(e) => return daemon::failed(&e),
     };
 
     let name = &peer.name;
@@ -183,7 +155,7 @@ async fn send(daemon: &DaemonProxy<'_>, files: &[String], peer: &Peer) -> Outcom
             signal = done.next() => match signal {
                 Some(s) if s.args().is_ok_and(|a| a.id == id) => {
                     eprintln!("Sent to {name}.");
-                    return Outcome::Sent;
+                    return Outcome::Success;
                 }
                 Some(_) => {}
                 None => return stopped(),
@@ -212,7 +184,7 @@ async fn send(daemon: &DaemonProxy<'_>, files: &[String], peer: &Peer) -> Outcom
                 if let Err(e) = daemon.cancel(id).await {
                     // Most likely the transfer ended meanwhile: its
                     // outcome is on its way.
-                    eprintln!("owlypost: {}", error_message(&e));
+                    eprintln!("owlypost: {}", owlypost_common::client::error_message(&e));
                 }
                 cancel_timeout
                     .as_mut()
@@ -238,23 +210,6 @@ fn absolute(files: Vec<PathBuf>) -> Result<Vec<String>, String> {
                 .map_err(|_| format!("{}: the name is not valid UTF-8.", file.display()))
         })
         .collect()
-}
-
-fn blocked(blocker: &Blocker) -> Outcome {
-    match &blocker.help {
-        Some(help) => eprintln!("owlypost: {}\nSee {help}", blocker.reason),
-        None => eprintln!("owlypost: {}", blocker.reason),
-    }
-    Outcome::Failed
-}
-
-fn stopped() -> Outcome {
-    fail(Outcome::Failed, "The OwlyPost service stopped.")
-}
-
-fn fail(outcome: Outcome, message: &str) -> Outcome {
-    eprintln!("owlypost: {message}");
-    outcome
 }
 
 #[cfg(test)]

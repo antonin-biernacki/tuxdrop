@@ -3,18 +3,21 @@
 //! It goes through the session daemon, like the rest of OwlyPost, so it
 //! never takes the radio itself.
 
+mod daemon;
+mod devices;
 mod picker;
 mod send;
+mod visibility;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 
-/// How `owlypost send` ends, as its exit code.
+/// How a command ends, as its exit code. Only `send` uses them all.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Outcome {
-    Sent = 0,
+    Success = 0,
     Failed = 1,
     Usage = 2,
     Declined = 3,
@@ -26,7 +29,7 @@ pub enum Outcome {
 #[command(
     name = "owlypost",
     version,
-    about = "Send files to nearby Apple devices with OwlyPost"
+    about = "Send files to nearby Apple devices, and receive from them, with OwlyPost"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -58,6 +61,28 @@ Exit status:
         #[arg(required = true, value_name = "FILE")]
         files: Vec<PathBuf>,
     },
+    /// List the devices nearby, by the name --to expects
+    #[command(after_help = "\
+Looks for 10 seconds. Each device shows once, by its name, then its kind in
+brackets when known. Ctrl-C stops early.")]
+    Devices,
+    /// Say whether OwlyPost can work, and whether this computer is visible
+    Status,
+    /// Become visible to nearby devices, so that they can send here
+    #[command(after_help = "\
+Visible for 10 minutes by default, as in the Quick Settings menu. Incoming
+requests show as notifications. Running it again while visible only changes
+when it ends.")]
+    Visible {
+        /// Stay visible for DURATION, such as 90s, 10m or 1h
+        #[arg(long = "for", value_name = "DURATION", value_parser = visibility::parse_duration)]
+        duration: Option<u32>,
+        /// Stay visible until owlypost stop
+        #[arg(long, conflicts_with = "duration")]
+        until_off: bool,
+    },
+    /// Stop being visible
+    Stop,
 }
 
 fn main() -> ExitCode {
@@ -74,6 +99,20 @@ fn main() -> ExitCode {
     };
     let outcome = match cli.command {
         Command::Send { to, files } => runtime.block_on(send::run(files, to)),
+        Command::Devices => runtime.block_on(devices::run()),
+        Command::Status => runtime.block_on(visibility::status()),
+        Command::Visible {
+            duration,
+            until_off,
+        } => {
+            let seconds = if until_off {
+                0
+            } else {
+                duration.unwrap_or(visibility::DEFAULT_SECONDS)
+            };
+            runtime.block_on(visibility::visible(seconds))
+        }
+        Command::Stop => runtime.block_on(visibility::stop()),
     };
     ExitCode::from(outcome as u8)
 }

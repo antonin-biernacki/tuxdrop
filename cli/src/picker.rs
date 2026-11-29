@@ -21,6 +21,9 @@ const HINT: [&str; 2] = [
     "and that AirDrop is set to Everyone for 10 Minutes.",
 ];
 
+/// What a device needs to answer, after saying that none did.
+pub const CHECK: &str = "Check that the device is unlocked, with its screen on, and that AirDrop is set to Everyone for 10 Minutes.";
+
 /// A receiver found by browsing. `name` and `kind` are ready to print.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Peer {
