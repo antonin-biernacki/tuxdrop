@@ -1,6 +1,6 @@
 //! What to tell the user when the radio can't be used, by the daemon's
 //! `Compatibility`. The wording is the same as in the Quick Settings menu
-//! (`shell-extension/visibility.js`): keep both in step.
+//! (`shell-extension/compat.js`): keep both in step.
 
 /// The `Compatibility` word when the radio can be used.
 pub const READY: &str = "ready";
@@ -73,7 +73,7 @@ mod tests {
 
     #[test]
     fn every_state_of_the_extension_has_the_same_reason() {
-        let extension = include_str!("../../shell-extension/visibility.js");
+        let extension = include_str!("../../shell-extension/compat.js");
         for state in [
             NOT_RUNNING,
             "unavailable",

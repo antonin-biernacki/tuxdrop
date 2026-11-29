@@ -1,0 +1,419 @@
+// The settings window: the extension's preferences, opened from the Quick
+// Settings menu and from the Extensions app.
+//
+// It writes GSettings. The daemon checks every value again when it reads
+// it: the checks here only tell the user at once.
+
+import Adw from 'gi://Adw';
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+import Gtk from 'gi://Gtk';
+
+import {ExtensionPreferences, gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
+
+import {COMPATIBLE_ADAPTERS, blockers} from './compat.js';
+import {DBUS_NAME, DOWNLOAD_DIR} from './config.js';
+import {connect} from './daemon.js';
+
+Gio._promisify(Gio.DBusConnection.prototype, 'call');
+Gio._promisify(Gtk.FileDialog.prototype, 'select_folder');
+
+/** The name nearby devices show, at most one mDNS label. */
+const NAME_MAX_BYTES = 63;
+
+/**
+ * What is wrong with a display name, as the daemon checks it.
+ *
+ * @param {string} name the name typed, trimmed
+ * @returns {?string} one sentence, or null when the name is fine
+ */
+function nameProblem(name) {
+    if (/\p{Cc}/u.test(name))
+        return _('The name cannot contain line breaks or tabs.');
+    const bytes = new TextEncoder().encode(name).length;
+    if (bytes > NAME_MAX_BYTES) {
+        // TRANSLATORS: accented letters take 2 bytes, emoji 4.
+        return _('The name is too long: %d bytes, at most %d. Accented letters count twice.')
+            .format(bytes, NAME_MAX_BYTES);
+    }
+    return null;
+}
+
+/**
+ * What is wrong with a receive folder, before the daemon checks it again,
+ * with links resolved.
+ *
+ * @param {string} path the folder picked
+ * @returns {?string} what is wrong, to follow the path, or null
+ */
+function folderProblem(path) {
+    const home = GLib.get_home_dir();
+    if (path !== home && !path.startsWith(`${home}/`))
+        return _('is not in the home folder');
+    const parts = path.slice(home.length).split('/').filter(p => p);
+    if (parts.length === 0)
+        return _('is the home folder itself');
+    if (parts.some(p => p.startsWith('.')))
+        return _('is in a hidden folder');
+    return null;
+}
+
+/**
+ * A path as the user reads it, with `~` for the home folder.
+ *
+ * @param {string} path an absolute path
+ * @returns {string} the path to show
+ */
+function shortPath(path) {
+    const home = GLib.get_home_dir();
+    return path === home || path.startsWith(`${home}/`)
+        ? `~${path.slice(home.length)}`
+        : path;
+}
+
+/**
+ * GNOME's device name, else the host name: the name used when none is set.
+ *
+ * @returns {Promise<string>} the name
+ */
+async function deviceName() {
+    try {
+        const reply = await Gio.DBus.system.call(
+            'org.freedesktop.hostname1', '/org/freedesktop/hostname1',
+            'org.freedesktop.DBus.Properties', 'Get',
+            new GLib.Variant('(ss)', ['org.freedesktop.hostname1', 'PrettyHostname']),
+            new GLib.VariantType('(v)'), Gio.DBusCallFlags.NONE, -1, null);
+        const [value] = reply.recursiveUnpack();
+        if (value)
+            return value;
+    } catch (e) {
+        console.debug(`no device name: ${e.message}`);
+    }
+    return GLib.get_host_name();
+}
+
+export default class TuxDropPreferences extends ExtensionPreferences {
+    async fillPreferencesWindow(window) {
+        this._window = window;
+        this._settings = this.getSettings(DBUS_NAME);
+        this._signals = [];
+        window.set_default_size(600, 720);
+
+        const general = new Adw.PreferencesPage({
+            title: _('General'),
+            icon_name: 'preferences-system-symbolic',
+        });
+        general.add(this._nameGroup());
+        general.add(this._folderGroup());
+        window.add(general);
+        const notifications = new Adw.PreferencesPage({
+            title: _('Notifications'),
+            icon_name: 'preferences-system-notifications-symbolic',
+        });
+        notifications.add(this._warningsGroup());
+        window.add(notifications);
+        const card = new Adw.PreferencesPage({
+            title: _('Wi-Fi Card'),
+            icon_name: 'network-wireless-symbolic',
+        });
+        card.add(this._cardGroup());
+        window.add(card);
+
+        // Created after the window is filled, so that it shows at once.
+        this._cancellable = new Gio.Cancellable();
+        // Preferences have no connectObject(): disconnect by hand.
+        window.connect('close-request', () => {
+            this._cancellable.cancel();
+            for (const [object, id] of this._signals)
+                object.disconnect(id);
+            this._signals = [];
+            return false;
+        });
+        this._deviceName = await deviceName();
+        this._syncName();
+        try {
+            this._daemon = await connect(this._cancellable);
+        } catch (e) {
+            if (!e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                console.error(`cannot reach the daemon: ${e.message}`);
+            return;
+        }
+        this._follow(this._daemon, 'g-properties-changed', () => this._syncDaemon());
+        this._follow(this._daemon, 'notify::g-name-owner', () => this._syncDaemon());
+        this._syncDaemon();
+    }
+
+    _nameGroup() {
+        const group = new Adw.PreferencesGroup({
+            title: _('Name'),
+            description: _('The name nearby devices show.'),
+        });
+
+        this._nameRow = new Adw.EntryRow({
+            title: _('Name'),
+            show_apply_button: true,
+        });
+        this._nameReset = this._resetButton(_('Reset to the Device Name'),
+            () => this._settings.set_string('display-name', ''));
+        this._nameRow.add_suffix(this._nameReset);
+        this._nameRow.connect('changed', () => this._checkName());
+        this._nameRow.connect('apply', () => this._applyName());
+        group.add(this._nameRow);
+        // Below the row, not in the list: why the name can't be used.
+        this._nameHint = new Gtk.Label({
+            xalign: 0,
+            wrap: true,
+            margin_top: 6,
+            visible: false,
+        });
+        this._nameHint.add_css_class('caption');
+        group.add(this._nameHint);
+        this._follow(this._settings, 'changed::display-name', () => this._syncName());
+        this._syncName();
+        return group;
+    }
+
+    _folderGroup() {
+        const group = new Adw.PreferencesGroup({
+            title: _('Receive Folder'),
+            description: _('Where received files go.'),
+        });
+
+        this._folderRow = new Adw.ActionRow({title: _('Folder')});
+        this._folderRow.add_css_class('property');
+        this._folderWarning = new Gtk.Image({
+            icon_name: 'dialog-warning-symbolic',
+            valign: Gtk.Align.CENTER,
+            visible: false,
+        });
+        this._folderWarning.add_css_class('warning');
+        this._folderRow.add_suffix(this._folderWarning);
+        this._folderReset = this._resetButton(_('Reset to TuxDrop'),
+            () => this._settings.set_string('receive-folder', ''));
+        this._folderRow.add_suffix(this._folderReset);
+        const choose = new Gtk.Button({
+            icon_name: 'folder-open-symbolic',
+            tooltip_text: _('Choose a Folder'),
+            valign: Gtk.Align.CENTER,
+        });
+        choose.add_css_class('flat');
+        choose.connect('clicked', () => this._chooseFolder());
+        this._folderRow.add_suffix(choose);
+        this._folderRow.activatable_widget = choose;
+        group.add(this._folderRow);
+
+        this._follow(this._settings, 'changed::receive-folder', () => this._syncFolder());
+        this._syncFolder();
+        return group;
+    }
+
+    _follow(object, signal, callback) {
+        this._signals.push([object, object.connect(signal, callback)]);
+    }
+
+    _resetButton(tooltip, reset) {
+        const button = new Gtk.Button({
+            icon_name: 'edit-undo-symbolic',
+            tooltip_text: tooltip,
+            valign: Gtk.Align.CENTER,
+        });
+        button.add_css_class('flat');
+        button.connect('clicked', reset);
+        return button;
+    }
+
+    /** Says at once, below the row, whether the name typed can be used. */
+    _checkName() {
+        const name = this._nameRow.text.trim();
+        const problem = nameProblem(name);
+        if (problem)
+            this._nameRow.add_css_class('error');
+        else
+            this._nameRow.remove_css_class('error');
+        let hint = problem;
+        if (!problem && !name && this._deviceName)
+            hint = _('Without a name, nearby devices show the device name, %s.').format(this._deviceName);
+        this._nameHint.label = hint ?? '';
+        this._nameHint.visible = Boolean(hint);
+        if (problem) {
+            this._nameHint.add_css_class('error');
+            this._nameHint.remove_css_class('dim-label');
+        } else {
+            this._nameHint.remove_css_class('error');
+            this._nameHint.add_css_class('dim-label');
+        }
+    }
+
+    _applyName() {
+        const name = this._nameRow.text.trim();
+        if (nameProblem(name))
+            return;
+        // The device's own name is not set: it follows a rename in GNOME.
+        this._settings.set_string('display-name', name === this._deviceName ? '' : name);
+        // An unchanged value doesn't emit `changed`.
+        this._syncName();
+    }
+
+    _syncName() {
+        const set = this._settings.get_string('display-name');
+        const shown = set || this._deviceName || '';
+        // Setting the text shows the apply button again: only when it
+        // really differs, as when the name was reset.
+        if (this._nameRow.text.trim() !== shown)
+            this._nameRow.text = shown;
+        this._nameReset.visible = set !== '';
+        this._checkName();
+    }
+
+    async _chooseFolder() {
+        const dialog = new Gtk.FileDialog({
+            title: _('Receive Folder'),
+            modal: true,
+            initial_folder: Gio.File.new_for_path(this._folder()),
+        });
+        let file;
+        try {
+            file = await dialog.select_folder(this._window, null);
+        } catch (e) {
+            if (!e.matches?.(Gtk.DialogError, Gtk.DialogError.DISMISSED))
+                this._toast(e.message);
+            return;
+        }
+        const path = file?.get_path();
+        if (!path) {
+            this._toast(_('Choose a folder on this computer.'));
+            return;
+        }
+        const problem = folderProblem(path);
+        if (problem) {
+            // TRANSLATORS: "~/.config is in a hidden folder."
+            this._toast(_('%s %s.').format(shortPath(path), problem));
+            return;
+        }
+        const isDefault = path === this._defaultFolder();
+        this._settings.set_string('receive-folder', isDefault ? '' : path);
+    }
+
+    _defaultFolder() {
+        return GLib.build_filenamev([GLib.get_home_dir(), DOWNLOAD_DIR]);
+    }
+
+    /**
+     * The receive folder as set.
+     *
+     * @returns {string} its path
+     */
+    _folder() {
+        return this._settings.get_string('receive-folder') || this._defaultFolder();
+    }
+
+    _syncFolder() {
+        this._folderRow.subtitle = GLib.markup_escape_text(shortPath(this._folder()), -1);
+        this._folderReset.visible = this._settings.get_string('receive-folder') !== '';
+        // The daemon's word on it, which comes after it restarts.
+        const problem = this._daemon?.g_name_owner ? this._daemon.ReceiveFolderProblem : '';
+        this._folderWarning.visible = Boolean(problem);
+        this._folderWarning.tooltip_text = problem
+            ? `${problem} ${_('Files go to %s instead.').format(shortPath(this._defaultFolder()))}`
+            : '';
+    }
+
+    _cardGroup() {
+        const group = new Adw.PreferencesGroup({
+            description: _('The card owly uses. It is set in /etc/owly/radio.toml, with the station setting.'),
+        });
+        const row = title => {
+            const r = new Adw.ActionRow({title, subtitle_selectable: true});
+            r.add_css_class('property');
+            group.add(r);
+            return r;
+        };
+        this._stateRow = row(_('State'));
+        this._interfaceRow = row(_('Card'));
+        this._testedRow = row(_('Tested with owly'));
+        this._modeRow = row(_('Mode'));
+        this._channelRow = row(_('Channel'));
+        this._channelsRow = row(_('AirDrop Channels'));
+
+        const adapters = new Adw.ActionRow({
+            title: _('Compatible Adapters'),
+            activatable: true,
+        });
+        adapters.add_suffix(new Gtk.Image({icon_name: 'adw-external-link-symbolic'}));
+        adapters.connect('activated', () => this._openUri(COMPATIBLE_ADAPTERS));
+        group.add(adapters);
+
+        this._syncCard();
+        return group;
+    }
+
+    _syncCard() {
+        const running = Boolean(this._daemon?.g_name_owner);
+        const word = running ? this._daemon.Compatibility : 'not-running';
+        const blocker = blockers(_)[word];
+        this._stateRow.subtitle = blocker
+            ? GLib.markup_escape_text(blocker.reason(), -1)
+            : _('Ready');
+
+        const card = running
+            ? this._daemon.get_cached_property('Card')?.recursiveUnpack() ?? {}
+            : {};
+        const show = (r, text) => {
+            r.visible = Boolean(text);
+            r.subtitle = text ? GLib.markup_escape_text(text, -1) : '';
+        };
+        let name = card.interface ?? '';
+        const details = [card.driver, card.device && `(${card.device})`].filter(d => d);
+        if (name && details.length)
+            name = `${name}, ${details.join(' ')}`;
+        show(this._interfaceRow, name);
+        show(this._testedRow, card.status && (card.status === 'tested' ? _('Yes') : _('No')));
+        const modes = {
+            'shared': _('Shared: Wi-Fi stays connected'),
+            'exclusive': _('Exclusive: Wi-Fi on this card turns off while TuxDrop is visible'),
+            'active-monitor': _('Exclusive: Wi-Fi on this card turns off while TuxDrop is visible'),
+        };
+        show(this._modeRow, card.mode && (modes[card.mode] ?? card.mode));
+        show(this._channelRow, card.channel ? String(card.channel) : '');
+        show(this._channelsRow, card.channels?.join(', ') ?? '');
+    }
+
+    _warningsGroup() {
+        const group = new Adw.PreferencesGroup({
+            title: _('Warnings'),
+            description: _('Turn a warning back on after choosing not to be asked again.'),
+        });
+        const wifi = new Adw.SwitchRow({
+            title: _('Warn Before Turning Off Wi-Fi'),
+            subtitle: _('When becoming visible turns off the Wi-Fi connection that is up'),
+        });
+        this._settings.bind('warn-wifi-off', wifi, 'active', Gio.SettingsBindFlags.DEFAULT);
+        group.add(wifi);
+        const bluetooth = new Adw.SwitchRow({
+            title: _('Warn Before Turning On Bluetooth'),
+            subtitle: _('When paired headphones could connect meanwhile'),
+        });
+        this._settings.bind('warn-bluetooth-on', bluetooth, 'active', Gio.SettingsBindFlags.DEFAULT);
+        group.add(bluetooth);
+        return group;
+    }
+
+    _syncDaemon() {
+        this._syncCard();
+        this._syncFolder();
+    }
+
+    _openUri(uri) {
+        new Gtk.UriLauncher({uri}).launch(this._window, null, (launcher, result) => {
+            try {
+                launcher.launch_finish(result);
+            } catch (e) {
+                this._toast(e.message);
+            }
+        });
+    }
+
+    _toast(text) {
+        this._window.add_toast(new Adw.Toast({title: GLib.markup_escape_text(text, -1), timeout: 5}));
+    }
+}

@@ -2,7 +2,7 @@
 
 TuxDrop brings AirDrop-compatible file sharing to the GNOME desktop. It adds a Quick Settings toggle to become visible, a "Send with TuxDrop" entry in Nautilus and notifications to accept incoming files, on top of [owly](https://github.com/t4t5/owly).
 
-**Status: pre-alpha.** Receiving from an iPhone works from the GNOME desktop, with a Quick Settings toggle and notifications. Sending works from Nautilus and from the terminal. There are no settings and no translation yet. See the [roadmap](docs/roadmap.md).
+**Status: pre-alpha.** Receiving from an iPhone works from the GNOME desktop, with a Quick Settings toggle and notifications. Sending works from Nautilus and from the terminal. Settings are in a window opened from the toggle's menu. There is no translation yet. See the [roadmap](docs/roadmap.md).
 
 TuxDrop is not affiliated with, authorized or endorsed by Apple Inc. AirDrop and Apple are trademarks of Apple Inc., registered in the U.S. and other countries. The name is only used to describe compatibility.
 
@@ -30,7 +30,7 @@ sudo meson install -C build
 
 ## Usage
 
-To receive, turn on the TuxDrop toggle in Quick Settings. The computer is then listed on nearby iPhones, under GNOME's device name, for 10 minutes or until turned off, as picked in the toggle's menu. Each incoming request shows a notification with Decline and Accept, and received files go to `~/TuxDrop`, or to the folder set in the settings. When visibility can't work, the toggle's menu says why.
+To receive, turn on the TuxDrop toggle in Quick Settings. The computer is then listed on nearby iPhones, under GNOME's device name or the name set in the settings, for 10 minutes or until turned off, as picked in the toggle's menu. Each incoming request shows a notification with Decline and Accept, and received files go to `~/TuxDrop`, or to the folder set in the settings ("TuxDrop Settings" at the bottom of the menu). When visibility can't work, the toggle's menu says why.
 
 To send, right-click files or folders in Files (Nautilus) and pick "Send with TuxDrop". A window lists the devices nearby as they answer: click one, then the window shows whether it was accepted and sent. Nautilus loads the entry once restarted, for example with `nautilus -q`.
 
@@ -54,7 +54,7 @@ To try every part by hand, see [docs/testing.md](docs/testing.md). To install fr
 |---|---|
 | `owlyd`, from owly | System service that runs AWDL on the Wi-Fi card |
 | Session daemon (Rust) | Receives, sends and discovers devices, exposes a session D-Bus API |
-| GNOME Shell extension (GJS) | Quick Settings toggle and notifications |
+| GNOME Shell extension (GJS) | Quick Settings toggle, notifications and settings window |
 | Receiver picker (Rust, GTK4), Nautilus extension (Python) | Sending from the file manager |
 | `tuxdrop` command (Rust) | Sending and visibility from the terminal |
 

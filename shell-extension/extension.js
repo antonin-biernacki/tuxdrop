@@ -52,7 +52,8 @@ export default class TuxDropExtension extends Extension {
         if (cancellable.is_cancelled())
             return;
         this._notifier = new Notifier(daemon);
-        this._indicator = new VisibilityIndicator(daemon, this.metadata.url);
+        this._indicator = new VisibilityIndicator(daemon, this.metadata.url,
+            () => this.openPreferences());
         const quickSettings = Main.panel.statusArea.quickSettings;
         quickSettings.addExternalIndicator(this._indicator);
         placeAfterConnections(quickSettings, this._indicator.quickSettingsItems);
