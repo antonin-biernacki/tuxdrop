@@ -1,6 +1,6 @@
 # Testing by hand
 
-This guide first receives from an iPhone with the GNOME Shell extension, without a terminal. The rest drives the session daemon with `busctl`, to receive a photo then send one, without any user interface. Sending from the desktop arrives in version 0.4.
+This guide first receives from an iPhone with the GNOME Shell extension, without a terminal, and sends to it with the `owlypost` command. The rest drives the session daemon with `busctl`, to receive a photo then send one, without any user interface.
 
 ## Before starting
 
@@ -32,6 +32,19 @@ To follow what the daemon does meanwhile:
 ```bash
 journalctl --user -u owlypost-daemon -f
 ```
+
+## Send from the terminal
+
+Install OwlyPost as above. `owlypost` is installed in the `bin` folder of the prefix, `~/.local/bin` in [development.md](development.md).
+
+1. Run `owlypost send /usr/share/pixmaps/faces/bicycle.jpg`. The iPhone shows up in the list within a few seconds, with `(iPhone)` after its name. If no device answers after 10 s, a reminder of what the iPhone needs shows under the list.
+2. Choose it with the arrow keys and press Enter. `Waiting for ... to accept...` shows, and the iPhone shows the request.
+3. Accept on the iPhone: `Sending to ...` then `Sent to ...` show, the exit status is 0, and the photo is in Photos.
+4. Send again and decline on the iPhone: `... declined.` shows, and the exit status is 3.
+5. Send again and press Ctrl-C while the iPhone shows the request: `Cancelling...` then `Cancelled.` show, the request goes away on the iPhone, and the exit status is 130.
+6. Without the list: `owlypost send --to "NAME" FILE`, with the iPhone's name exactly as it shows in the list, case included. If no device has this name after 30 s, the exit status is 4.
+
+`owlypost send --help` lists every exit status.
 
 ## Build and start the daemon
 

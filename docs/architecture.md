@@ -10,11 +10,13 @@ It does not implement AWDL or the AirDrop protocol itself.
 | `owlyd` (from owly, unmodified) | Rust | System service, root with `CAP_NET_ADMIN` and `CAP_NET_RAW` | Takes the Wi-Fi card, runs AWDL, creates `awdl0`, gives the card back |
 | Session daemon (`daemon/`) | Rust, on the `owly-airdrop` library | systemd user service | Receiving, sending, discovery, pending requests, writing files |
 | GNOME Shell extension (`shell-extension/`) | GJS | Inside GNOME Shell | Quick Settings toggle, notifications, preferences |
+| `owlypost` command (`cli/`) | Rust | Command run by the user | `owlypost send`: lists nearby devices in the terminal, sends, shows the outcome |
 | Receiver picker (`window/`, version 0.4) | Rust, GTK4 and libadwaita | User application | Lists nearby devices, sends, shows progress |
 | Nautilus extension (`nautilus/`, version 0.4) | Python, `nautilus-python` | Inside Nautilus | "Send with OwlyPost" entry, opens the receiver picker |
 
 ```text
 GNOME Shell extension --+
+owlypost command -------+
 Receiver picker --------+-- session D-Bus --> session daemon -- system D-Bus --> owlyd --> Wi-Fi card
 Nautilus extension -> receiver picker              |
                                                    +-- HTTPS over awdl0 --> iPhone, iPad, Mac
@@ -31,6 +33,14 @@ journalctl --user -u owlypost-daemon
 ```
 
 The log level is set with `OWLYPOST_LOG`, in `tracing` syntax (`debug`, `owlypost_daemon=trace`).
+
+## The owlypost command
+
+`owlypost send FILE...` goes through the session daemon, unlike `owly send`, which takes the radio itself. It reads `Compatibility` first and stops with the same sentence as the Quick Settings menu if the radio can't be used. It then calls `Browse` and lists the receivers from `PeerFound` and `PeerLost`, renewing the browse while the user chooses. Once one is chosen, it calls `Send`, stops browsing, and follows `SendAccepted`, `SendDeclined`, `SendDone` and `SendFailed` for its transfer id. Ctrl-C calls `Cancel`. Names from other devices are printed without their control characters.
+
+`--to NAME` waits up to 30 s for a receiver with exactly this name, case included, instead of listing them, for scripts. The exit status tells sent (0), failed (1), wrong arguments (2), declined (3), not found (4) and cancelled (130) apart.
+
+The D-Bus client and the sentences about compatibility are in `common/`, for the receiver picker to use as well.
 
 ## GNOME Shell extension
 

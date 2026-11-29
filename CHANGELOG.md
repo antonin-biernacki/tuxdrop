@@ -7,6 +7,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added
+
+- `owlypost send FILE...` command, through the daemon: lists nearby devices as they answer, sends to the one chosen with the arrow keys and Enter, and shows the outcome. Ctrl-C cancels. `--to NAME` sends without the list, for scripts, and the exit status tells sent, failed, declined, not found and cancelled apart.
+
 ## [0.3.0] - 2026-11-28
 
 ### Added

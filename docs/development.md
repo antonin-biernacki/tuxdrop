@@ -21,6 +21,7 @@ This installs:
 | File | Where |
 |---|---|
 | Daemon | `~/.local/libexec/owlypost-daemon` |
+| `owlypost` command | `~/.local/bin/owlypost` |
 | systemd user service | `~/.local/share/systemd/user/owlypost-daemon.service` |
 | D-Bus activation file | `~/.local/share/dbus-1/services/` |
 | GNOME Shell extension | `~/.local/share/gnome-shell/extensions/owlypost@antonin-biernacki.github.io/` |
