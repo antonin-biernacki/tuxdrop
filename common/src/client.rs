@@ -7,9 +7,9 @@ use zbus::proxy;
 /// The session daemon's API, as documented in `docs/architecture.md`. Only
 /// what the command line and the receiver picker need is here.
 #[proxy(
-    interface = "io.github.antonin_biernacki.OwlyPost.Daemon1",
-    default_service = "io.github.antonin_biernacki.OwlyPost",
-    default_path = "/io/github/antonin_biernacki/OwlyPost"
+    interface = "io.github.antonin_biernacki.TuxDrop.Daemon1",
+    default_service = "io.github.antonin_biernacki.TuxDrop",
+    default_path = "/io/github/antonin_biernacki/TuxDrop"
 )]
 pub trait Daemon {
     /// Becomes visible for `seconds`, 0 meaning until `Stop`. When already

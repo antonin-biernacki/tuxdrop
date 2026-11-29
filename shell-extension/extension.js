@@ -1,5 +1,5 @@
-// OwlyPost GNOME Shell extension: a Quick Settings toggle to become visible
-// to nearby Apple devices, on top of the OwlyPost session daemon.
+// TuxDrop GNOME Shell extension: a Quick Settings toggle to become visible
+// to nearby Apple devices, on top of the TuxDrop session daemon.
 
 import Gio from 'gi://Gio';
 
@@ -34,7 +34,7 @@ function placeAfterConnections(quickSettings, items) {
     }
 }
 
-export default class OwlyPostExtension extends Extension {
+export default class TuxDropExtension extends Extension {
     enable() {
         this._cancellable = new Gio.Cancellable();
         this._start(this._cancellable);

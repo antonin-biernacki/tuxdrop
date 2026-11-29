@@ -1,7 +1,7 @@
 //! Reaching the session daemon, and what to say when it can't help.
 
-use owlypost_common::client::{DaemonProxy, error_message, not_running};
-use owlypost_common::compat::{self, Blocker};
+use tuxdrop_common::client::{DaemonProxy, error_message, not_running};
+use tuxdrop_common::compat::{self, Blocker};
 
 use crate::Outcome;
 
@@ -32,7 +32,7 @@ pub async fn ready() -> Result<DaemonProxy<'static>, Outcome> {
     match blocker(&daemon).await? {
         None => Ok(daemon),
         Some(blocker) => {
-            eprintln!("owlypost: {}", describe(&blocker));
+            eprintln!("tuxdrop: {}", describe(&blocker));
             Err(Outcome::Failed)
         }
     }
@@ -48,7 +48,7 @@ pub fn describe(blocker: &Blocker) -> String {
 
 /// Says that the daemon stopped, which ends any command that waits on it.
 pub fn stopped() -> Outcome {
-    fail(Outcome::Failed, "The OwlyPost service stopped.")
+    fail(Outcome::Failed, "The TuxDrop service stopped.")
 }
 
 /// Says what the daemon answered.
@@ -61,6 +61,6 @@ pub fn failed(e: &zbus::Error) -> Outcome {
 }
 
 pub fn fail(outcome: Outcome, message: &str) -> Outcome {
-    eprintln!("owlypost: {message}");
+    eprintln!("tuxdrop: {message}");
     outcome
 }

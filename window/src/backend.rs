@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use async_channel::{Receiver, Sender};
 use futures_util::StreamExt;
-use owlypost_common::client::{DaemonProxy, Kind, clean, error_message, not_running};
-use owlypost_common::compat::{self, Blocker};
+use tuxdrop_common::client::{DaemonProxy, Kind, clean, error_message, not_running};
+use tuxdrop_common::compat::{self, Blocker};
 
 /// How long each `Browse` lasts. It is renewed while the window is open.
 const BROWSE_SECONDS: u32 = 60;
@@ -240,7 +240,7 @@ fn failed(e: &zbus::Error) -> Event {
 }
 
 fn stopped() -> Event {
-    Event::Failed("The OwlyPost service stopped.".into())
+    Event::Failed("The TuxDrop service stopped.".into())
 }
 
 #[cfg(test)]

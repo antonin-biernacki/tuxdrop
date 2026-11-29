@@ -1,6 +1,6 @@
 [package]
-name = "owlypost-common"
-description = "Identifiers and types shared by the OwlyPost components"
+name = "tuxdrop-common"
+description = "Identifiers and types shared by the TuxDrop components"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -1,6 +1,6 @@
 [package]
-name = "owlypost-window"
-description = "OwlyPost window to pick the device to send to"
+name = "tuxdrop-window"
+description = "TuxDrop window to pick the device to send to"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,7 +9,7 @@ repository.workspace = true
 publish = false
 
 [dependencies]
-owlypost-common = { path = "../common" }
+tuxdrop-common = { path = "../common" }
 adw = { package = "libadwaita", version = "0.9", features = ["v1_6"] }
 async-channel = "2"
 futures-util = { version = "0.3", default-features = false, features = ["alloc"] }

@@ -1,10 +1,10 @@
 nautilus_conf = configuration_data()
-nautilus_conf.set('WINDOW', get_option('prefix') / get_option('libexecdir') / 'owlypost-window')
+nautilus_conf.set('WINDOW', get_option('prefix') / get_option('libexecdir') / 'tuxdrop-window')
 
 # Installed even without nautilus-python, which only loads it at run time.
 nautilus_extension = configure_file(
-  input: 'owlypost.py.in',
-  output: 'owlypost.py',
+  input: 'tuxdrop.py.in',
+  output: 'tuxdrop.py',
   configuration: nautilus_conf,
   install_dir: get_option('datadir') / 'nautilus-python' / 'extensions',
 )

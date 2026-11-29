@@ -29,40 +29,40 @@ const COMPATIBLE_ADAPTERS = 'https://github.com/t4t5/owly#supported-hardware';
 const BLOCKERS = {
     'not-running': {
         subtitle: () => _('Not working'),
-        reason: () => _("The OwlyPost service isn't running. Try reinstalling OwlyPost."),
+        reason: () => _("The TuxDrop service isn't running. Try reinstalling TuxDrop."),
         help: 'the-service-isnt-running',
     },
     'unavailable': {
         subtitle: () => _('Not installed'),
-        reason: () => _('A component OwlyPost needs is missing. Try reinstalling OwlyPost.'),
+        reason: () => _('A component TuxDrop needs is missing. Try reinstalling TuxDrop.'),
         help: 'a-component-is-missing',
     },
     'no-card': {
         subtitle: () => _('No Wi-Fi'),
-        reason: () => _('No Wi-Fi card found. OwlyPost needs a compatible one.'),
+        reason: () => _('No Wi-Fi card found. TuxDrop needs a compatible one.'),
         adapters: true,
     },
     'card-unplugged': {
         subtitle: () => _('Adapter unplugged'),
-        reason: () => _("The Wi-Fi card set up for OwlyPost isn't plugged in."),
+        reason: () => _("The Wi-Fi card set up for TuxDrop isn't plugged in."),
     },
     'card-unsupported': {
         subtitle: () => _('Wi-Fi not supported'),
-        reason: () => _("This Wi-Fi card doesn't work with OwlyPost yet."),
+        reason: () => _("This Wi-Fi card doesn't work with TuxDrop yet."),
         adapters: true,
     },
     'wifi-disconnected': {
         subtitle: () => _('Connect to Wi-Fi'),
-        reason: () => _('Connect to a Wi-Fi network to use OwlyPost.'),
+        reason: () => _('Connect to a Wi-Fi network to use TuxDrop.'),
     },
     'wrong-network': {
         subtitle: () => _('Not on this network'),
-        reason: () => _("OwlyPost can't work on this Wi-Fi network. Try another network, or use a compatible USB Wi-Fi adapter."),
+        reason: () => _("TuxDrop can't work on this Wi-Fi network. Try another network, or use a compatible USB Wi-Fi adapter."),
         help: 'not-on-this-network',
     },
     'needs-setup': {
         subtitle: () => _('Needs setup'),
-        reason: () => _('OwlyPost needs a little setup on this computer.'),
+        reason: () => _('TuxDrop needs a little setup on this computer.'),
         help: 'needs-setup',
     },
 };
@@ -77,7 +77,7 @@ const VisibilityToggle = GObject.registerClass(
 class VisibilityToggle extends QuickMenuToggle {
     _init(daemon, url) {
         super._init({
-            title: _('OwlyPost'),
+            title: _('TuxDrop'),
             iconName: ICON,
             toggleMode: false,
         });
@@ -87,7 +87,7 @@ class VisibilityToggle extends QuickMenuToggle {
         this._period = TEN_MINUTES;
         this._ticker = 0;
 
-        this.menu.setHeader(ICON, _('OwlyPost'), _('Receive files from nearby Apple devices'));
+        this.menu.setHeader(ICON, _('TuxDrop'), _('Receive files from nearby Apple devices'));
 
         // Why visibility can't be turned on, when it can't.
         this._reasonItem = new PopupMenu.PopupMenuItem('', {reactive: false});
@@ -98,7 +98,7 @@ class VisibilityToggle extends QuickMenuToggle {
             () => this._openUri(COMPATIBLE_ADAPTERS));
         // What happens to Wi-Fi, when the card turns it off.
         this._wifiItem = new PopupMenu.PopupMenuItem(
-            _('Your Wi-Fi turns off while OwlyPost is visible, and comes back afterwards.'),
+            _('Your Wi-Fi turns off while TuxDrop is visible, and comes back afterwards.'),
             {reactive: false});
         this._wifiItem.label.clutter_text.set({line_wrap: true, ellipsize: 0});
         this.menu.addMenuItem(this._wifiItem);
@@ -109,7 +109,7 @@ class VisibilityToggle extends QuickMenuToggle {
             return {period: period.seconds, item};
         });
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-        this.menu.addAction(_('Open the OwlyPost Folder'), () => this._openFolder());
+        this.menu.addAction(_('Open the TuxDrop Folder'), () => this._openFolder());
 
         this.connect('clicked', () => this._toggle());
         this._daemon.connectObject(
@@ -156,7 +156,7 @@ class VisibilityToggle extends QuickMenuToggle {
         try {
             await this._daemon.SetVisibleAsync(seconds);
         } catch (e) {
-            Main.notifyError(_('OwlyPost could not become visible'), errorMessage(e));
+            Main.notifyError(_('TuxDrop could not become visible'), errorMessage(e));
         }
     }
 
@@ -164,7 +164,7 @@ class VisibilityToggle extends QuickMenuToggle {
         try {
             await this._daemon.StopAsync();
         } catch (e) {
-            Main.notifyError(_('OwlyPost could not stop'), errorMessage(e));
+            Main.notifyError(_('TuxDrop could not stop'), errorMessage(e));
         }
     }
 
@@ -179,7 +179,7 @@ class VisibilityToggle extends QuickMenuToggle {
         try {
             Gio.AppInfo.launch_default_for_uri(uri, global.create_app_launch_context(0, -1));
         } catch (e) {
-            Main.notifyError(_('OwlyPost cannot open %s').format(uri), e.message);
+            Main.notifyError(_('TuxDrop cannot open %s').format(uri), e.message);
         }
     }
 

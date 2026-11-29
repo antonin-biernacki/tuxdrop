@@ -9,8 +9,8 @@ use std::time::Duration;
 use adw::prelude::*;
 use async_channel::Sender;
 use gtk::{gio, glib};
-use owlypost_common::client::{CHECK_DEVICE, Kind};
-use owlypost_common::compat::Blocker;
+use tuxdrop_common::client::{CHECK_DEVICE, Kind};
+use tuxdrop_common::compat::Blocker;
 
 use crate::backend::{Command, Event, Peer};
 
@@ -146,7 +146,7 @@ impl Picker {
         stack.add_named(&transfer, Some("transfer"));
         stack.add_named(&outcome, Some("outcome"));
 
-        let title = adw::WindowTitle::new("Send with OwlyPost", subtitle);
+        let title = adw::WindowTitle::new("Send with TuxDrop", subtitle);
         let header = adw::HeaderBar::builder().title_widget(&title).build();
         let content = adw::ToolbarView::new();
         content.add_top_bar(&header);
@@ -154,7 +154,7 @@ impl Picker {
 
         let window = adw::ApplicationWindow::builder()
             .application(app)
-            .title("Send with OwlyPost")
+            .title("Send with TuxDrop")
             .default_width(420)
             .default_height(520)
             .content(&content)

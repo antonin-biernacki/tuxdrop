@@ -111,12 +111,16 @@ pub struct Compatibility {
 
 impl Compatibility {
     /// Starts following compatibility. The first report comes at once.
-    pub fn start(notify: Notify, radio: Arc<Radio>) -> Arc<Self> {
+    /// Checks once, then follows changes. Awaited before the daemon takes
+    /// its name, so that a client that starts it never reads a state that
+    /// wasn't checked yet.
+    pub async fn start(notify: Notify, radio: Arc<Radio>) -> Arc<Self> {
         let this = Arc::new(Compatibility {
             report: Mutex::new(Report::unknown()),
             notify,
             radio,
         });
+        this.refresh().await;
         tokio::spawn(this.clone().follow());
         this
     }
@@ -126,7 +130,6 @@ impl Compatibility {
     }
 
     async fn follow(self: Arc<Self>) {
-        self.refresh().await;
         let mut busy = self.radio.busy();
         let mut events = match events().await {
             Ok(events) => Some(events),

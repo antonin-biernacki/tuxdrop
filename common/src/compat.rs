@@ -34,29 +34,26 @@ pub fn blocker(state: &str) -> Option<Blocker> {
     let adapters = || Some(COMPATIBLE_ADAPTERS.to_owned());
     let (reason, help) = match state {
         NOT_RUNNING => (
-            "The OwlyPost service isn't running. Try reinstalling OwlyPost.",
+            "The TuxDrop service isn't running. Try reinstalling TuxDrop.",
             section("the-service-isnt-running"),
         ),
         "unavailable" => (
-            "A component OwlyPost needs is missing. Try reinstalling OwlyPost.",
+            "A component TuxDrop needs is missing. Try reinstalling TuxDrop.",
             section("a-component-is-missing"),
         ),
         "no-card" => (
-            "No Wi-Fi card found. OwlyPost needs a compatible one.",
+            "No Wi-Fi card found. TuxDrop needs a compatible one.",
             adapters(),
         ),
-        "card-unplugged" => ("The Wi-Fi card set up for OwlyPost isn't plugged in.", None),
-        "card-unsupported" => (
-            "This Wi-Fi card doesn't work with OwlyPost yet.",
-            adapters(),
-        ),
-        "wifi-disconnected" => ("Connect to a Wi-Fi network to use OwlyPost.", None),
+        "card-unplugged" => ("The Wi-Fi card set up for TuxDrop isn't plugged in.", None),
+        "card-unsupported" => ("This Wi-Fi card doesn't work with TuxDrop yet.", adapters()),
+        "wifi-disconnected" => ("Connect to a Wi-Fi network to use TuxDrop.", None),
         "wrong-network" => (
-            "OwlyPost can't work on this Wi-Fi network. Try another network, or use a compatible USB Wi-Fi adapter.",
+            "TuxDrop can't work on this Wi-Fi network. Try another network, or use a compatible USB Wi-Fi adapter.",
             section("not-on-this-network"),
         ),
         "needs-setup" => (
-            "OwlyPost needs a little setup on this computer.",
+            "TuxDrop needs a little setup on this computer.",
             section("needs-setup"),
         ),
         _ => return None,

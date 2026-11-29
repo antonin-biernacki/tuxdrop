@@ -1,4 +1,4 @@
-//! `owlypost send`: finds a receiver, sends, and follows the transfer.
+//! `tuxdrop send`: finds a receiver, sends, and follows the transfer.
 
 use std::io::IsTerminal;
 use std::path::PathBuf;
@@ -7,7 +7,7 @@ use std::time::Duration;
 use tokio::signal::unix::{Signal, SignalKind, signal};
 
 use futures_util::StreamExt;
-use owlypost_common::client::{DaemonProxy, PeerFoundStream, PeerLostStream};
+use tuxdrop_common::client::{DaemonProxy, PeerFoundStream, PeerLostStream};
 
 use crate::Outcome;
 use crate::daemon::{self, fail, stopped};
@@ -103,7 +103,7 @@ async fn find(
     if let Some((id, announced, model)) = known.iter().find(|p| matches_name(&p.1, name)) {
         return Ok(Peer::new(id, announced, model));
     }
-    eprintln!("Looking for {}...", owlypost_common::client::clean(name));
+    eprintln!("Looking for {}...", tuxdrop_common::client::clean(name));
     let search = async {
         while let Some(signal) = found.next().await {
             let Ok(args) = signal.args() else { continue };
@@ -119,7 +119,7 @@ async fn find(
             Err(_) => {
                 Err(fail(
                     Outcome::NotFound,
-                    &format!("No device called {} was found. {}", owlypost_common::client::clean(name), picker::CHECK),
+                    &format!("No device called {} was found. {}", tuxdrop_common::client::clean(name), picker::CHECK),
                 ))
             }
         },
@@ -127,11 +127,11 @@ async fn find(
     }
 }
 
-/// Whether a receiver's `announced` name, as `owlypost devices` shows it,
+/// Whether a receiver's `announced` name, as `tuxdrop devices` shows it,
 /// is exactly the `wanted` one: a name that only looks alike must not get
 /// the files.
 fn matches_name(announced: &str, wanted: &str) -> bool {
-    let shown = owlypost_common::client::clean(announced);
+    let shown = tuxdrop_common::client::clean(announced);
     !shown.is_empty() && shown == wanted
 }
 
@@ -207,7 +207,7 @@ async fn send(
                     }
                     return fail(
                         Outcome::Failed,
-                        &format!("Not sent: {}", owlypost_common::client::clean(args.reason)),
+                        &format!("Not sent: {}", tuxdrop_common::client::clean(args.reason)),
                     );
                 }
                 None => return stopped(),
@@ -222,7 +222,7 @@ async fn send(
                 if let Err(e) = daemon.cancel(id).await {
                     // Most likely the transfer ended meanwhile: its
                     // outcome is on its way.
-                    eprintln!("owlypost: {}", owlypost_common::client::error_message(&e));
+                    eprintln!("tuxdrop: {}", tuxdrop_common::client::error_message(&e));
                 }
                 cancel_timeout
                     .as_mut()

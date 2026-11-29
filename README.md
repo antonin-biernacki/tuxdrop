@@ -1,10 +1,10 @@
-# OwlyPost
+# TuxDrop
 
-OwlyPost brings AirDrop-compatible file sharing to the GNOME desktop. It adds a Quick Settings toggle to become visible, a "Send with OwlyPost" entry in Nautilus and notifications to accept incoming files, on top of [owly](https://github.com/t4t5/owly).
+TuxDrop brings AirDrop-compatible file sharing to the GNOME desktop. It adds a Quick Settings toggle to become visible, a "Send with TuxDrop" entry in Nautilus and notifications to accept incoming files, on top of [owly](https://github.com/t4t5/owly).
 
 **Status: pre-alpha.** Receiving from an iPhone works from the GNOME desktop, with a Quick Settings toggle and notifications. Sending works from Nautilus and from the terminal. There are no settings and no translation yet. See the [roadmap](docs/roadmap.md).
 
-OwlyPost is not affiliated with, authorized or endorsed by Apple Inc. AirDrop and Apple are trademarks of Apple Inc., registered in the U.S. and other countries. The name is only used to describe compatibility.
+TuxDrop is not affiliated with, authorized or endorsed by Apple Inc. AirDrop and Apple are trademarks of Apple Inc., registered in the U.S. and other countries. The name is only used to describe compatibility.
 
 ## Requirements
 
@@ -19,8 +19,8 @@ OwlyPost is not affiliated with, authorized or endorsed by Apple Inc. AirDrop an
 There is no package yet. To build and install from source:
 
 ```bash
-git clone https://github.com/antonin-biernacki/owlypost.git
-cd owlypost
+git clone https://github.com/antonin-biernacki/tuxdrop.git
+cd tuxdrop
 meson setup build --prefix=/usr --buildtype=release
 meson compile -C build
 meson test -C build
@@ -29,21 +29,21 @@ sudo meson install -C build
 
 ## Usage
 
-To receive, turn on the OwlyPost toggle in Quick Settings. The computer is then listed on nearby iPhones, under GNOME's device name, for 10 minutes or until turned off, as picked in the toggle's menu. Each incoming request shows a notification with Decline and Accept, and received files go to `~/OwlyPost`. When visibility can't work, the toggle's menu says why.
+To receive, turn on the TuxDrop toggle in Quick Settings. The computer is then listed on nearby iPhones, under GNOME's device name, for 10 minutes or until turned off, as picked in the toggle's menu. Each incoming request shows a notification with Decline and Accept, and received files go to `~/TuxDrop`. When visibility can't work, the toggle's menu says why.
 
-To send, right-click files or folders in Files (Nautilus) and pick "Send with OwlyPost". A window lists the devices nearby as they answer: click one, then the window shows whether it was accepted and sent. Nautilus loads the entry once restarted, for example with `nautilus -q`.
+To send, right-click files or folders in Files (Nautilus) and pick "Send with TuxDrop". A window lists the devices nearby as they answer: click one, then the window shows whether it was accepted and sent. Nautilus loads the entry once restarted, for example with `nautilus -q`.
 
 From the terminal:
 
 ```bash
-owlypost send photo.jpg                   # choose the device with the arrow keys and Enter
-owlypost send --to "iPhone A12" photo.jpg # for scripts: the exit status tells the outcome
-owlypost devices                          # the devices nearby, by the name --to expects
-owlypost visible --for 30m                # become visible; owlypost stop to stop
-owlypost status
+tuxdrop send photo.jpg                   # choose the device with the arrow keys and Enter
+tuxdrop send --to "iPhone A12" photo.jpg # for scripts: the exit status tells the outcome
+tuxdrop devices                          # the devices nearby, by the name --to expects
+tuxdrop visible --for 30m                # become visible; tuxdrop stop to stop
+tuxdrop status
 ```
 
-`owlypost send --help` lists the exit statuses. The device has to be unlocked, with its screen on, and AirDrop set to Everyone for 10 Minutes.
+`tuxdrop send --help` lists the exit statuses. The device has to be unlocked, with its screen on, and AirDrop set to Everyone for 10 Minutes.
 
 To try every part by hand, see [docs/testing.md](docs/testing.md). To install from a checkout, see [docs/development.md](docs/development.md). When something goes wrong, see [docs/troubleshooting.md](docs/troubleshooting.md).
 
@@ -55,13 +55,13 @@ To try every part by hand, see [docs/testing.md](docs/testing.md). To install fr
 | Session daemon (Rust) | Receives, sends and discovers devices, exposes a session D-Bus API |
 | GNOME Shell extension (GJS) | Quick Settings toggle and notifications |
 | Receiver picker (Rust, GTK4), Nautilus extension (Python) | Sending from the file manager |
-| `owlypost` command (Rust) | Sending and visibility from the terminal |
+| `tuxdrop` command (Rust) | Sending and visibility from the terminal |
 
 The code that parses incoming data runs in the session daemon, outside GNOME Shell and without root rights. Details are in [docs/architecture.md](docs/architecture.md).
 
 ## Acknowledgements
 
-- [owly](https://github.com/t4t5/owly), which does all the AWDL and AirDrop work that OwlyPost builds on.
+- [owly](https://github.com/t4t5/owly), which does all the AWDL and AirDrop work that TuxDrop builds on.
 - [OWL](https://github.com/seemoo-lab/owl) and [OpenDrop](https://github.com/seemoo-lab/opendrop), by the Secure Mobile Networking Lab at TU Darmstadt, the first open implementations of AWDL and AirDrop.
 - [awdl-linux-poc](https://github.com/antonin-biernacki/awdl-linux-poc), the proof of concept this project started from.
 

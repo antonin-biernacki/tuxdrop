@@ -1,6 +1,6 @@
 # Architecture
 
-OwlyPost is a GNOME integration on top of [owly](https://github.com/t4t5/owly).
+TuxDrop is a GNOME integration on top of [owly](https://github.com/t4t5/owly).
 It does not implement AWDL or the AirDrop protocol itself.
 
 ## Components
@@ -10,13 +10,13 @@ It does not implement AWDL or the AirDrop protocol itself.
 | `owlyd` (from owly, unmodified) | Rust | System service, root with `CAP_NET_ADMIN` and `CAP_NET_RAW` | Takes the Wi-Fi card, runs AWDL, creates `awdl0`, gives the card back |
 | Session daemon (`daemon/`) | Rust, on the `owly-airdrop` library | systemd user service | Receiving, sending, discovery, pending requests, writing files |
 | GNOME Shell extension (`shell-extension/`) | GJS | Inside GNOME Shell | Quick Settings toggle, notifications, preferences |
-| `owlypost` command (`cli/`) | Rust | Command run by the user | `owlypost send`: lists nearby devices in the terminal, sends, shows the outcome |
+| `tuxdrop` command (`cli/`) | Rust | Command run by the user | `tuxdrop send`: lists nearby devices in the terminal, sends, shows the outcome |
 | Receiver picker (`window/`) | Rust, GTK4 and libadwaita | User application | Lists nearby devices, sends, shows progress |
-| Nautilus extension (`nautilus/`) | Python, `nautilus-python` | Inside Nautilus | "Send with OwlyPost" entry, opens the receiver picker |
+| Nautilus extension (`nautilus/`) | Python, `nautilus-python` | Inside Nautilus | "Send with TuxDrop" entry, opens the receiver picker |
 
 ```text
 GNOME Shell extension --+
-owlypost command -------+
+tuxdrop command -------+
 Receiver picker --------+-- session D-Bus --> session daemon -- system D-Bus --> owlyd --> Wi-Fi card
 Nautilus extension -> receiver picker              |
                                                    +-- HTTPS over awdl0 --> iPhone, iPad, Mac
@@ -26,27 +26,27 @@ Settings are stored in GSettings and read by both the daemon and the extension.
 
 ## Starting the daemon
 
-The daemon is a `systemd --user` service (`owlypost-daemon.service`) started by D-Bus activation: the first call to its name starts it. The unit has no `[Install]` section. Logs go to the journal:
+The daemon is a `systemd --user` service (`tuxdrop-daemon.service`) started by D-Bus activation: the first call to its name starts it. The unit has no `[Install]` section. The daemon checks compatibility once before taking its name, so that a program that starts it never reads a state that wasn't checked. Logs go to the journal:
 
 ```bash
-journalctl --user -u owlypost-daemon
+journalctl --user -u tuxdrop-daemon
 ```
 
-The log level is set with `OWLYPOST_LOG`, in `tracing` syntax (`debug`, `owlypost_daemon=trace`).
+The log level is set with `TUXDROP_LOG`, in `tracing` syntax (`debug`, `tuxdrop_daemon=trace`).
 
-## The owlypost command
+## The tuxdrop command
 
-`owlypost send FILE...` goes through the session daemon, unlike `owly send`, which takes the radio itself. It reads `Compatibility` first and stops with the same sentence as the Quick Settings menu if the radio can't be used. It then calls `Browse`, then `Peers` for the receivers an earlier browse already found, and lists the receivers from `PeerFound` and `PeerLost`, renewing the browse while the user chooses. Once one is chosen, it calls `Send`, stops browsing, and follows `SendAccepted`, `SendDeclined`, `SendDone` and `SendFailed` for its transfer id. Ctrl-C calls `Cancel`. Names from other devices are printed without their control characters.
+`tuxdrop send FILE...` goes through the session daemon, unlike `owly send`, which takes the radio itself. It reads `Compatibility` first and stops with the same sentence as the Quick Settings menu if the radio can't be used. It then calls `Browse`, then `Peers` for the receivers an earlier browse already found, and lists the receivers from `PeerFound` and `PeerLost`, renewing the browse while the user chooses. Once one is chosen, it calls `Send`, stops browsing, and follows `SendAccepted`, `SendDeclined`, `SendDone` and `SendFailed` for its transfer id. Ctrl-C calls `Cancel`. Names from other devices are printed without their control characters.
 
 `--to NAME` waits up to 30 s for a receiver with exactly this name, case included, instead of listing them, for scripts. The exit status tells sent (0), failed (1), wrong arguments (2), declined (3), not found (4) and cancelled (130) apart.
 
-The other commands read or change visibility, like the Quick Settings toggle. `owlypost status` reads `Compatibility`, `State`, `VisibleUntil` and `TurnsWifiOff`. `owlypost visible` calls `SetVisible`, for 10 minutes by default, `--for DURATION` or `--until-off`, and `owlypost stop` calls `Stop`. `owlypost devices` browses for 10 s and prints each device once, by its name. They exit with 0 on success, 1 on failure and 2 on wrong arguments.
+The other commands read or change visibility, like the Quick Settings toggle. `tuxdrop status` reads `Compatibility`, `State`, `VisibleUntil` and `TurnsWifiOff`. `tuxdrop visible` calls `SetVisible`, for 10 minutes by default, `--for DURATION` or `--until-off`, and `tuxdrop stop` calls `Stop`. `tuxdrop devices` browses for 10 s and prints each device once, by its name. They exit with 0 on success, 1 on failure and 2 on wrong arguments.
 
 The D-Bus client and the sentences about compatibility are in `common/`, for the receiver picker to use as well.
 
 ## Receiver picker
 
-`owlypost-window FILE...` opens a GTK4 and libadwaita window to send files and folders. Its application id is `io.github.antonin_biernacki.OwlyPost.Send`, under the daemon's name but not the same, and its `.desktop` file is hidden from the app grid. Launched again with other files, a window that is open and not sending takes them; during a transfer, a second window opens. Opened without files, it asks for them with the file chooser. Only local files can be sent.
+`tuxdrop-window FILE...` opens a GTK4 and libadwaita window to send files and folders. Its application id is `io.github.antonin_biernacki.TuxDrop.Send`, under the daemon's name but not the same, and its `.desktop` file is hidden from the app grid. Launched again with other files, a window that is open and not sending takes them; during a transfer, a second window opens. Opened without files, it asks for them with the file chooser. Only local files can be sent.
 
 It reads `Compatibility` first and shows the same sentence as the Quick Settings menu, with a Help button, when the radio can't be used. It then calls `Browse`, renewed while the window is open, then `Peers`, and lists the receivers from `PeerFound` and `PeerLost`, with an icon for phones, tablets and computers. Names are shown as plain text, without their control characters. After 10 s without any receiver, it reminds what the device needs. Clicking a receiver calls `Send`, then the window follows `SendAccepted`, `SendDeclined`, `SendDone` and `SendFailed` for its transfer id: waiting for the receiver, sending, then the outcome. Cancel calls `Cancel`. After the outcome, the user can pick a receiver again; after a failure to reach the daemon or the radio, Try Again starts over. Browsing goes on during the transfer, so that the list is ready for the next one and the radio is taken once; closing the window stops it, after asking, during a transfer, whether to cancel it.
 
@@ -54,7 +54,7 @@ zbus runs on a tokio runtime in a thread of its own; the window talks with it th
 
 ## Nautilus extension
 
-`nautilus/owlypost.py` is a `nautilus-python` extension. For a selection of local files and folders, it adds "Send with OwlyPost" to the right-click menu, which runs `owlypost-window` with their paths. It adds nothing when one item is not local, such as a file on a remote server. Items in views such as Recent and Starred are found by their activation URI, the file itself. Meson installs it into `<datadir>/nautilus-python/extensions` even without `nautilus-python`, which only loads it at run time, and checks that it compiles. Nautilus loads its extensions when it starts: `nautilus -q` stops it.
+`nautilus/tuxdrop.py` is a `nautilus-python` extension. For a selection of local files and folders, it adds "Send with TuxDrop" to the right-click menu, which runs `tuxdrop-window` with their paths. It adds nothing when one item is not local, such as a file on a remote server. Items in views such as Recent and Starred are found by their activation URI, the file itself. Meson installs it into `<datadir>/nautilus-python/extensions` even without `nautilus-python`, which only loads it at run time, and checks that it compiles. Nautilus loads its extensions when it starts: `nautilus -q` stops it.
 
 ## GNOME Shell extension
 
@@ -74,7 +74,7 @@ The daemon only talks to `owlyd` through its versioned D-Bus API, `io.github.t4t
 
 ## Session D-Bus API
 
-Name and object path come from `identifiers.env`: name `io.github.antonin_biernacki.OwlyPost`, object `/io/github/antonin_biernacki/OwlyPost`, interface `io.github.antonin_biernacki.OwlyPost.Daemon1`. This API is internal to the project and may change before 1.0.
+Name and object path come from `identifiers.env`: name `io.github.antonin_biernacki.TuxDrop`, object `/io/github/antonin_biernacki/TuxDrop`, interface `io.github.antonin_biernacki.TuxDrop.Daemon1`. This API is internal to the project and may change before 1.0.
 
 ### Available
 
@@ -108,12 +108,12 @@ Name and object path come from `identifiers.env`: name `io.github.antonin_bierna
 
 `State`, `VisibleUntil`, `Browsing`, `Compatibility`, `CompatibilityReason` and `TurnsWifiOff` emit `PropertiesChanged`. Request ids and transfer ids are unique for the daemon's lifetime. Peer ids are the receiver's mDNS instance or its AWDL address. Found receivers stay known after browsing ends, until the next browse. Every string in `IncomingRequest`, and the name and model in `PeerFound`, come from the other device and must be escaped before display.
 
-Errors are under `io.github.antonin_biernacki.OwlyPost.Error`: `Busy` (already starting, or another program holds the radio), `NotNow` (try again later, for example on the wrong Wi-Fi channel), `NoRadio`, `NotAuthorized`, `Unavailable` (owlyd can't be reached), `NoBluetooth` (no adapter, or Bluetooth is off and could not be turned on), `Failed`, `UnknownRequest` (answered, withdrawn or timed out), `UnknownPeer` (not found by browsing), `InvalidFiles` (no file, a relative path, or a file that can't be read), `UnknownTransfer` (not running).
+Errors are under `io.github.antonin_biernacki.TuxDrop.Error`: `Busy` (already starting, or another program holds the radio), `NotNow` (try again later, for example on the wrong Wi-Fi channel), `NoRadio`, `NotAuthorized`, `Unavailable` (owlyd can't be reached), `NoBluetooth` (no adapter, or Bluetooth is off and could not be turned on), `Failed`, `UnknownRequest` (answered, withdrawn or timed out), `UnknownPeer` (not found by browsing), `InvalidFiles` (no file, a relative path, or a file that can't be read), `UnknownTransfer` (not running).
 
 ```bash
-busctl --user call io.github.antonin_biernacki.OwlyPost /io/github/antonin_biernacki/OwlyPost io.github.antonin_biernacki.OwlyPost.Daemon1 SetVisible u 600
-busctl --user monitor io.github.antonin_biernacki.OwlyPost
-busctl --user call io.github.antonin_biernacki.OwlyPost /io/github/antonin_biernacki/OwlyPost io.github.antonin_biernacki.OwlyPost.Daemon1 Answer tb 1 true
+busctl --user call io.github.antonin_biernacki.TuxDrop /io/github/antonin_biernacki/TuxDrop io.github.antonin_biernacki.TuxDrop.Daemon1 SetVisible u 600
+busctl --user monitor io.github.antonin_biernacki.TuxDrop
+busctl --user call io.github.antonin_biernacki.TuxDrop /io/github/antonin_biernacki/TuxDrop io.github.antonin_biernacki.TuxDrop.Daemon1 Answer tb 1 true
 ```
 
 ### Planned
@@ -126,7 +126,7 @@ The daemon reads owlyd's `Probe()` report: the card, its mode, and what stands i
 
 ## Receiving
 
-While visible, the daemon runs owly-airdrop's receiver on the lease's link (`awdl0`), on TCP port 8771, and announces it over mDNS at the pace owlyd gives. The name shown on the iPhone is GNOME's device name (`PrettyHostname`), else the host name. Received files go to `~/OwlyPost`; an existing file is never overwritten (`name (2).ext`). Photos and videos arrive in the most compatible formats (JPEG, H.264): the daemon announces legacy media capabilities. The TLS identity and the mDNS service ID are kept in `$XDG_STATE_HOME/owlypost`. Keeping the service ID means that an iPhone which still remembers an earlier announcement updates that entry instead of listing the computer twice. When visibility stops, the daemon waits a second before giving the radio back, so that the mDNS goodbye can go out.
+While visible, the daemon runs owly-airdrop's receiver on the lease's link (`awdl0`), on TCP port 8771, and announces it over mDNS at the pace owlyd gives. The name shown on the iPhone is GNOME's device name (`PrettyHostname`), else the host name. Received files go to `~/TuxDrop`; an existing file is never overwritten (`name (2).ext`). Photos and videos arrive in the most compatible formats (JPEG, H.264): the daemon announces legacy media capabilities. The TLS identity and the mDNS service ID are kept in `$XDG_STATE_HOME/tuxdrop`. Keeping the service ID means that an iPhone which still remembers an earlier announcement updates that entry instead of listing the computer twice. When visibility stops, the daemon waits a second before giving the radio back, so that the mDNS goodbye can go out.
 
 ## Browsing
 
