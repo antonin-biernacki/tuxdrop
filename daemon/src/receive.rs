@@ -296,14 +296,19 @@ pub(crate) async fn computer_name() -> String {
 
 async fn pretty_hostname() -> Option<String> {
     let conn = zbus::Connection::system().await.ok()?;
-    let proxy = zbus::Proxy::new(
-        &conn,
-        "org.freedesktop.hostname1",
-        "/org/freedesktop/hostname1",
-        "org.freedesktop.hostname1",
-    )
-    .await
-    .ok()?;
+    // Read once, without the cache's GetAll: the D-Bus filter only lets
+    // `Get` through.
+    let proxy = zbus::proxy::Builder::<zbus::Proxy>::new(&conn)
+        .destination("org.freedesktop.hostname1")
+        .ok()?
+        .path("/org/freedesktop/hostname1")
+        .ok()?
+        .interface("org.freedesktop.hostname1")
+        .ok()?
+        .cache_properties(zbus::proxy::CacheProperties::No)
+        .build()
+        .await
+        .ok()?;
     let name: String = proxy.get_property("PrettyHostname").await.ok()?;
     let name = name.trim().to_owned();
     (!name.is_empty()).then_some(name)

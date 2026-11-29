@@ -1,0 +1,51 @@
+[Unit]
+Description=TuxDrop D-Bus filter
+Documentation=https://github.com/antonin-biernacki/tuxdrop
+# Started and stopped with the daemon, which binds to it.
+StopWhenUnneeded=yes
+
+# The daemon parses data from nearby devices. It reaches the session and
+# system buses only through this filter, which lets through the calls it
+# makes and nothing else: see docs/architecture.md, "Sandbox".
+[Service]
+Type=simple
+RuntimeDirectory=tuxdrop-bus
+RuntimeDirectoryMode=0700
+ExecStart=@DBUS_PROXY@ \
+  unix:path=%t/bus %t/tuxdrop-bus/session --filter \
+    --own=@APP_ID@ \
+    --call=org.gnome.SettingsDaemon.Rfkill=org.freedesktop.DBus.Properties.Get@/org/gnome/SettingsDaemon/Rfkill \
+    --call=org.gnome.SettingsDaemon.Rfkill=org.freedesktop.DBus.Properties.GetAll@/org/gnome/SettingsDaemon/Rfkill \
+    --call=org.gnome.SettingsDaemon.Rfkill=org.freedesktop.DBus.Properties.Set@/org/gnome/SettingsDaemon/Rfkill \
+  unix:path=/run/dbus/system_bus_socket %t/tuxdrop-bus/system --filter \
+    --talk=io.github.t4t5.Owly \
+    --call=org.bluez=org.freedesktop.DBus.ObjectManager.GetManagedObjects@/ \
+    --call=org.bluez=org.freedesktop.DBus.Properties.Get@/org/bluez/* \
+    --call=org.bluez=org.freedesktop.DBus.Properties.Set@/org/bluez/* \
+    --call=org.bluez=org.bluez.LEAdvertisingManager1.RegisterAdvertisement@/org/bluez/* \
+    --call=org.bluez=org.bluez.LEAdvertisingManager1.UnregisterAdvertisement@/org/bluez/* \
+    --call=org.freedesktop.hostname1=org.freedesktop.DBus.Properties.Get@/org/freedesktop/hostname1 \
+    --call=org.freedesktop.NetworkManager=org.freedesktop.DBus.ObjectManager.GetManagedObjects@/org/freedesktop \
+    --call=org.freedesktop.NetworkManager=org.freedesktop.DBus.Properties.Get@/org/freedesktop/NetworkManager/* \
+    --call=org.freedesktop.NetworkManager=org.freedesktop.DBus.Properties.GetAll@/org/freedesktop/NetworkManager/* \
+    --call=org.freedesktop.NetworkManager=org.freedesktop.NetworkManager.Settings.Connection.GetSettings@/org/freedesktop/NetworkManager/Settings/* \
+    --call=org.freedesktop.NetworkManager=org.freedesktop.NetworkManager.ActivateConnection@/org/freedesktop/NetworkManager \
+    --broadcast=org.freedesktop.NetworkManager=*
+# The daemon starts once both sockets are there.
+ExecStartPost=/bin/sh -c 'for i in $(seq 100); do [ -S "$0/session" ] && [ -S "$0/system" ] && exit 0; sleep 0.05; done; exit 1' %t/tuxdrop-bus
+Restart=on-failure
+
+# The filter needs nothing but the two buses.
+NoNewPrivileges=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_UNIX
+PrivateTmp=yes
+ProtectSystem=strict
+# Hides the home directory and the other sockets of the session; the
+# filter's own directory stays writable.
+ProtectHome=tmpfs
+BindReadOnlyPaths=%t/bus

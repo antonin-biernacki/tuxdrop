@@ -149,10 +149,28 @@ In exclusive mode, owlyd brings Wi-Fi back as root, which fails when the Wi-Fi p
 ## Security
 
 - Incoming requests need an explicit answer by default. There is no automatic acceptance for everyone.
-- Incoming data is parsed in the session daemon, with the user's rights, never in GNOME Shell and never as root. The user service is sandboxed by systemd: the file system is read-only except the download folder and the state directory, and only Unix, IPv6 and netlink sockets are allowed.
+- Incoming data is parsed in the session daemon, with the user's rights, never in GNOME Shell and never as root. The daemon runs in a sandbox, described below.
 - Archives are extracted without absolute paths, `..` components or symbolic links, with limits on size and file count (done by `owly-airdrop`).
 - Visibility is limited in time by default, and an icon in the top bar shows it while it is on.
 - No telemetry. Logs stay local and never contain file contents.
+
+## Sandbox
+
+The daemon parses data from nearby devices, so a bug there must not give access to the rest of the session. systemd sandboxes it:
+
+- The file system is read-only, except the download folder and the state directory (`$XDG_STATE_HOME/tuxdrop`). `/tmp` is private.
+- Only Unix, IPv6 and netlink sockets are allowed.
+- `$XDG_RUNTIME_DIR` is empty but for the filter's sockets: no access to systemd, Wayland, PipeWire or the keyring. The system bus socket is hidden too.
+- The daemon reaches both buses through `xdg-dbus-proxy`, as Flatpak applications do. It runs in its own unit, `tuxdrop-dbus-proxy.service`, started and stopped with the daemon, and lets through only:
+
+| Bus | Allowed |
+|---|---|
+| Session | Owning the daemon's name, and the calls clients make to it; reading and setting the properties of GNOME's Bluetooth block (`org.gnome.SettingsDaemon.Rfkill`) |
+| System | owlyd; BlueZ: listing adapters, reading and setting adapter properties, registering an advertisement; hostnamed: reading the device name; NetworkManager: reading devices and connections, receiving its signals, and bringing a connection back up |
+
+Without the filter, any program on the session bus can ask systemd to start a command outside the sandbox.
+
+systemd can't run a step outside the sandbox before the daemon starts with these settings, so `tuxdrop-prepare.service` creates the download folder first.
 
 ## Identifiers
 
