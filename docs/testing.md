@@ -46,6 +46,14 @@ Install OwlyPost as above. `owlypost` is installed in the `bin` folder of the pr
 
 `owlypost send --help` lists every exit status.
 
+## Send from Nautilus
+
+With `nautilus-python` installed (`sudo dnf install nautilus-python` on Fedora), run `nautilus -q`, then open Files again.
+
+1. Right-click a photo: the menu has "Send with OwlyPost". Click it: the OwlyPost window opens with the photo's name under its title, and sends as below.
+2. Select several files: the title says how many items. A folder can be sent too.
+3. Right-click a file on a remote location, such as an SFTP server: the entry is not there.
+
 ## Send with the window
 
 1. Run `~/.local/libexec/owlypost-window /usr/share/pixmaps/faces/bicycle.jpg`. The window shows `bicycle.jpg` under its title, and looks for devices. After 10 s without any, it reminds what the iPhone needs.

@@ -84,6 +84,7 @@ custom_target(
 
 subdir('data')
 subdir('shell-extension')
+subdir('nautilus')
 
 test(
   'cargo-test',

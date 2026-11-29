@@ -12,7 +12,7 @@ It does not implement AWDL or the AirDrop protocol itself.
 | GNOME Shell extension (`shell-extension/`) | GJS | Inside GNOME Shell | Quick Settings toggle, notifications, preferences |
 | `owlypost` command (`cli/`) | Rust | Command run by the user | `owlypost send`: lists nearby devices in the terminal, sends, shows the outcome |
 | Receiver picker (`window/`) | Rust, GTK4 and libadwaita | User application | Lists nearby devices, sends, shows progress |
-| Nautilus extension (`nautilus/`, version 0.4) | Python, `nautilus-python` | Inside Nautilus | "Send with OwlyPost" entry, opens the receiver picker |
+| Nautilus extension (`nautilus/`) | Python, `nautilus-python` | Inside Nautilus | "Send with OwlyPost" entry, opens the receiver picker |
 
 ```text
 GNOME Shell extension --+
@@ -51,6 +51,10 @@ The D-Bus client and the sentences about compatibility are in `common/`, for the
 It reads `Compatibility` first and shows the same sentence as the Quick Settings menu, with a Help button, when the radio can't be used. It then calls `Browse`, renewed while the window is open, then `Peers`, and lists the receivers from `PeerFound` and `PeerLost`, with an icon for phones, tablets and computers. Names are shown as plain text, without their control characters. After 10 s without any receiver, it reminds what the device needs. Clicking a receiver calls `Send`, then the window follows `SendAccepted`, `SendDeclined`, `SendDone` and `SendFailed` for its transfer id: waiting for the receiver, sending, then the outcome. Cancel calls `Cancel`. After the outcome, the user can pick a receiver again; after a failure to reach the daemon or the radio, Try Again starts over. Browsing goes on during the transfer, so that the list is ready for the next one and the radio is taken once; closing the window stops it, after asking, during a transfer, whether to cancel it.
 
 zbus runs on a tokio runtime in a thread of its own; the window talks with it through channels.
+
+## Nautilus extension
+
+`nautilus/owlypost.py` is a `nautilus-python` extension. For a selection of local files and folders, it adds "Send with OwlyPost" to the right-click menu, which runs `owlypost-window` with their paths. It adds nothing when one item is not local, such as a file on a remote server. Meson installs it into `<datadir>/nautilus-python/extensions` even without `nautilus-python`, which only loads it at run time, and checks that it compiles. Nautilus loads its extensions when it starts: `nautilus -q` stops it.
 
 ## GNOME Shell extension
 

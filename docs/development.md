@@ -23,6 +23,7 @@ This installs:
 |---|---|
 | Daemon | `~/.local/libexec/owlypost-daemon` |
 | `owlypost` command | `~/.local/bin/owlypost` |
+| Nautilus extension | `~/.local/share/nautilus-python/extensions/owlypost.py`, loaded by Nautilus at start: run `nautilus -q`, then open Files again |
 | Receiver picker | `~/.local/libexec/owlypost-window`, and `~/.local/share/applications/io.github.antonin_biernacki.OwlyPost.Send.desktop` |
 | systemd user service | `~/.local/share/systemd/user/owlypost-daemon.service` |
 | D-Bus activation file | `~/.local/share/dbus-1/services/` |
