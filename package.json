@@ -1,5 +1,5 @@
 {
-  "name": "owlypost-shell-extension-lint",
+  "name": "tuxdrop-shell-extension-lint",
   "private": true,
   "type": "module",
   "scripts": {

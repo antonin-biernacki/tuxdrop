@@ -1,4 +1,4 @@
-//! The OwlyPost window to pick the device to send files to. It is opened
+//! The TuxDrop window to pick the device to send files to. It is opened
 //! with the files, by the Nautilus extension or from the command line, and
 //! goes through the session daemon.
 
@@ -11,8 +11,8 @@ use std::time::Duration;
 
 use adw::prelude::*;
 use gtk::{gio, glib};
-use owlypost_common::WINDOW_ID;
 use tokio::task::JoinHandle;
+use tuxdrop_common::WINDOW_ID;
 
 use crate::picker::Picker;
 
@@ -186,7 +186,7 @@ fn refuse(app: &adw::Application, message: &str) {
     content.set_content(Some(&page));
     adw::ApplicationWindow::builder()
         .application(app)
-        .title("Send with OwlyPost")
+        .title("Send with TuxDrop")
         .default_width(420)
         .default_height(360)
         .content(&content)

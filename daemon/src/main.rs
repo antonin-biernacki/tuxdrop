@@ -1,4 +1,4 @@
-//! OwlyPost session daemon.
+//! TuxDrop session daemon.
 //!
 //! Owns the daemon's name on the session bus and serves its API until it is
 //! stopped. On the way out, it gives the radio back.
@@ -17,13 +17,13 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::{Arc, OnceLock};
 
-use owlypost_common::{DBUS_NAME, OBJECT_PATH};
 use tokio::signal::unix::{SignalKind, signal};
 use tracing_subscriber::EnvFilter;
+use tuxdrop_common::{DBUS_NAME, OBJECT_PATH};
 use zbus::fdo::{RequestNameFlags, RequestNameReply};
 
 /// Environment variable for the log filter, in `tracing` syntax.
-const LOG_ENV: &str = "OWLYPOST_LOG";
+const LOG_ENV: &str = "TUXDROP_LOG";
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -73,7 +73,8 @@ async fn run() -> Result<(), String> {
     );
     let (sent, sent_rx) = tokio::sync::mpsc::unbounded_channel();
     let sending = send::Sending::new(radio.clone(), browsing.clone(), sent, state_dir()?);
-    let compatibility = compat::Compatibility::start(notifier(session.clone()), radio.clone());
+    let compatibility =
+        compat::Compatibility::start(notifier(session.clone()), radio.clone()).await;
     connection
         .object_server()
         .at(
@@ -101,7 +102,7 @@ async fn run() -> Result<(), String> {
     forward(connection.clone(), found_rx);
     forward(connection.clone(), sent_rx);
     tracing::info!(
-        "owlypost-daemon {} serving {DBUS_NAME}",
+        "tuxdrop-daemon {} serving {DBUS_NAME}",
         env!("CARGO_PKG_VERSION")
     );
 
@@ -119,18 +120,18 @@ async fn run() -> Result<(), String> {
     Ok(())
 }
 
-/// Where received files go: `~/OwlyPost` (`DOWNLOAD_DIR` in `identifiers.env`).
+/// Where received files go: `~/TuxDrop` (`DOWNLOAD_DIR` in `identifiers.env`).
 fn download_dir() -> Result<PathBuf, String> {
     let home = std::env::var_os("HOME").ok_or("HOME is not set")?;
-    Ok(PathBuf::from(home).join(owlypost_common::DOWNLOAD_DIR))
+    Ok(PathBuf::from(home).join(tuxdrop_common::DOWNLOAD_DIR))
 }
 
-/// Where the daemon keeps its TLS identity: `$XDG_STATE_HOME/owlypost`.
+/// Where the daemon keeps its TLS identity: `$XDG_STATE_HOME/tuxdrop`.
 fn state_dir() -> Result<PathBuf, String> {
     std::env::var_os("XDG_STATE_HOME")
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/state")))
-        .map(|dir| dir.join("owlypost"))
+        .map(|dir| dir.join("tuxdrop"))
         .ok_or_else(|| "neither XDG_STATE_HOME nor HOME is set".into())
 }
 

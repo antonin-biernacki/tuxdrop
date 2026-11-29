@@ -1,6 +1,6 @@
 [Unit]
-Description=OwlyPost session daemon
-Documentation=https://github.com/antonin-biernacki/owlypost
+Description=TuxDrop session daemon
+Documentation=https://github.com/antonin-biernacki/tuxdrop
 
 [Service]
 Type=dbus
@@ -19,11 +19,11 @@ RestrictAddressFamilies=AF_UNIX AF_INET6 AF_NETLINK
 PrivateTmp=yes
 
 # Files: read-only everywhere, except the download folder and the state
-# directory ($XDG_STATE_HOME/owlypost), which holds the TLS identity.
+# directory ($XDG_STATE_HOME/tuxdrop), which holds the TLS identity.
 # The download folder must exist for ReadWritePaths, so it is created first,
 # outside the sandbox.
 ProtectSystem=strict
 ProtectHome=read-only
-StateDirectory=owlypost
+StateDirectory=tuxdrop
 ExecStartPre=+/usr/bin/mkdir -p %h/@DOWNLOAD_DIR@
 ReadWritePaths=%h/@DOWNLOAD_DIR@

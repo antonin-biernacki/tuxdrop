@@ -1,6 +1,6 @@
 # Testing by hand
 
-This guide first receives from an iPhone with the GNOME Shell extension, without a terminal, and sends to it with the `owlypost` command. The rest drives the session daemon with `busctl`, to receive a photo then send one, without any user interface.
+This guide first receives from an iPhone with the GNOME Shell extension, without a terminal, and sends to it with the `tuxdrop` command. The rest drives the session daemon with `busctl`, to receive a photo then send one, without any user interface.
 
 ## Before starting
 
@@ -11,18 +11,18 @@ This guide first receives from an iPhone with the GNOME Shell extension, without
 
 ## Receive with the extension
 
-Install OwlyPost (see [development.md](development.md)), log out and back in, and check that the extension is enabled:
+Install TuxDrop (see [development.md](development.md)), log out and back in, and check that the extension is enabled:
 
 ```bash
-gnome-extensions info owlypost@antonin-biernacki.github.io
+gnome-extensions info tuxdrop@antonin-biernacki.github.io
 ```
 
-If it says it is not enabled, `gnome-extensions enable owlypost@antonin-biernacki.github.io` turns it on in the running session.
+If it says it is not enabled, `gnome-extensions enable tuxdrop@antonin-biernacki.github.io` turns it on in the running session.
 
-1. Turn on the OwlyPost toggle in Quick Settings. Its subtitle shows the time left, and an icon shows in the top bar.
+1. Turn on the TuxDrop toggle in Quick Settings. Its subtitle shows the time left, and an icon shows in the top bar.
 2. On the iPhone, share a photo with AirDrop: the computer is listed under GNOME's device name.
-3. A notification shows the sender, the photo's thumbnail, and Decline and Accept. Accept: a second notification says the photo was received, and a click opens it. The photo is in `~/OwlyPost`.
-4. Send another photo and click Decline: nothing is written to `~/OwlyPost`.
+3. A notification shows the sender, the photo's thumbnail, and Decline and Accept. Accept: a second notification says the photo was received, and a click opens it. The photo is in `~/TuxDrop`.
+4. Send another photo and click Decline: nothing is written to `~/TuxDrop`.
 5. Send another photo and leave the notification: it goes away after 30 s, and the request is declined.
 6. Share a web page from Safari and accept it: a notification shows the link, and Open Link opens it in the default browser.
 7. Turn the toggle off: the top bar icon goes away.
@@ -30,27 +30,27 @@ If it says it is not enabled, `gnome-extensions enable owlypost@antonin-biernack
 To follow what the daemon does meanwhile:
 
 ```bash
-journalctl --user -u owlypost-daemon -f
+journalctl --user -u tuxdrop-daemon -f
 ```
 
 ## Send from the terminal
 
-Install OwlyPost as above. `owlypost` is installed in the `bin` folder of the prefix, `~/.local/bin` in [development.md](development.md).
+Install TuxDrop as above. `tuxdrop` is installed in the `bin` folder of the prefix, `~/.local/bin` in [development.md](development.md).
 
-1. Run `owlypost send /usr/share/pixmaps/faces/bicycle.jpg`. The iPhone shows up in the list within a few seconds, with `(iPhone)` after its name. If no device answers after 10 s, a reminder of what the iPhone needs shows under the list.
+1. Run `tuxdrop send /usr/share/pixmaps/faces/bicycle.jpg`. The iPhone shows up in the list within a few seconds, with `(iPhone)` after its name. If no device answers after 10 s, a reminder of what the iPhone needs shows under the list.
 2. Choose it with the arrow keys and press Enter. `Waiting for ... to accept...` shows, and the iPhone shows the request.
 3. Accept on the iPhone: `Sending to ...` then `Sent to ...` show, the exit status is 0, and the photo is in Photos.
 4. Send again and decline on the iPhone: `... declined.` shows, and the exit status is 3.
 5. Send again and press Ctrl-C while the iPhone shows the request: `Cancelling...` then `Cancelled.` show, the request goes away on the iPhone, and the exit status is 130.
-6. Without the list: `owlypost send --to "NAME" FILE`, with the iPhone's name exactly as it shows in the list, case included. If no device has this name after 30 s, the exit status is 4.
+6. Without the list: `tuxdrop send --to "NAME" FILE`, with the iPhone's name exactly as it shows in the list, case included. If no device has this name after 30 s, the exit status is 4.
 
-`owlypost send --help` lists every exit status.
+`tuxdrop send --help` lists every exit status.
 
 ## Send from Nautilus
 
 With `nautilus-python` installed (`sudo dnf install nautilus-python` on Fedora), run `nautilus -q`, then open Files again.
 
-1. Right-click a photo: the menu has "Send with OwlyPost". Click it: the OwlyPost window opens with the photo's name under its title, and sends as below.
+1. Right-click a photo: the menu has "Send with TuxDrop". Click it: the TuxDrop window opens with the photo's name under its title, and sends as below.
 2. Select several files: the title says how many items. A folder can be sent too.
 3. Right-click a photo in Recent or Starred: the entry is there too.
 4. Right-click a file on a remote location, such as an SFTP server: the entry is not there.
@@ -58,38 +58,38 @@ With `nautilus-python` installed (`sudo dnf install nautilus-python` on Fedora),
 
 ## Send with the window
 
-1. Run `~/.local/libexec/owlypost-window /usr/share/pixmaps/faces/bicycle.jpg`. The window shows `bicycle.jpg` under its title, and looks for devices. After 10 s without any, it reminds what the iPhone needs.
+1. Run `~/.local/libexec/tuxdrop-window /usr/share/pixmaps/faces/bicycle.jpg`. The window shows `bicycle.jpg` under its title, and looks for devices. After 10 s without any, it reminds what the iPhone needs.
 2. The iPhone shows up in the list within a few seconds, with a phone icon.
 3. Click it: the window shows `Waiting for ...` with Cancel, and the iPhone shows the request.
 4. Accept on the iPhone: the window shows `Sending to ...`, then `Sent`, with Send to Another Device and Close.
 5. Click Send to Another Device: the list is back at once, with the iPhone in it. Click it again and decline on the iPhone: the window shows `Declined`.
 6. Choose a Device, click the iPhone, then Cancel while it shows the request: the window shows `Cancelling...`, then `Cancelled`, and the request goes away on the iPhone.
 7. Send again and close the window while the iPhone shows the request: the window asks before cancelling. Cancel Sending closes it and the request goes away.
-8. Close the window: `journalctl --user -u owlypost-daemon` shows `browsing stopped`.
+8. Close the window: `journalctl --user -u tuxdrop-daemon` shows `browsing stopped`.
 
-While the window is open, `owlypost devices` lists the same devices at once: a program that joins a running browse reads them with `Peers`.
+While the window is open, `tuxdrop devices` lists the same devices at once: a program that joins a running browse reads them with `Peers`.
 
 Other commands, with the iPhone nearby:
 
-1. `owlypost devices` lists the iPhone within 10 s, by the name `--to` expects, then `(iPhone)`.
-2. `owlypost status` says `OwlyPost is ready, and not visible.`
-3. `owlypost visible` makes the computer visible for 10 minutes: the Quick Settings toggle turns on, and `owlypost status` says the time left. Share a photo from the iPhone: the notification shows as usual. `owlypost visible --for 90s` changes the end, and `owlypost visible --until-off` stays visible until stopped.
-4. `owlypost stop` says `OwlyPost is no longer visible.`, and the toggle turns off.
+1. `tuxdrop devices` lists the iPhone within 10 s, by the name `--to` expects, then `(iPhone)`.
+2. `tuxdrop status` says `TuxDrop is ready, and not visible.`
+3. `tuxdrop visible` makes the computer visible for 10 minutes: the Quick Settings toggle turns on, and `tuxdrop status` says the time left. Share a photo from the iPhone: the notification shows as usual. `tuxdrop visible --for 90s` changes the end, and `tuxdrop visible --until-off` stays visible until stopped.
+4. `tuxdrop stop` says `TuxDrop is no longer visible.`, and the toggle turns off.
 
 ## Build and start the daemon
 
 ```bash
 cargo build
-OWLYPOST_LOG=debug ./target/debug/owlypost-daemon
+TUXDROP_LOG=debug ./target/debug/tuxdrop-daemon
 ```
 
-The daemon stays in the foreground and logs to the terminal. Use a second terminal for the commands below. When the daemon is installed, D-Bus starts it on the first call instead, and its logs are in `journalctl --user -u owlypost-daemon`.
+The daemon stays in the foreground and logs to the terminal. Use a second terminal for the commands below. When the daemon is installed, D-Bus starts it on the first call instead, and its logs are in `journalctl --user -u tuxdrop-daemon`.
 
 To shorten the commands:
 
 ```bash
-N=io.github.antonin_biernacki.OwlyPost
-P=/io/github/antonin_biernacki/OwlyPost
+N=io.github.antonin_biernacki.TuxDrop
+P=/io/github/antonin_biernacki/TuxDrop
 I=$N.Daemon1
 ```
 
@@ -120,7 +120,7 @@ Send a photo from the iPhone. An `IncomingRequest` signal arrives, with the requ
 busctl --user call $N $P $I Answer tb 1 true
 ```
 
-Once the transfer ends, `TransferDone` gives the paths of the received files, in `~/OwlyPost`.
+Once the transfer ends, `TransferDone` gives the paths of the received files, in `~/TuxDrop`.
 
 ## Stop
 

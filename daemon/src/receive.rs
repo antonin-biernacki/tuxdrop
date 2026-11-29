@@ -155,7 +155,7 @@ impl Receiving {
             .with_burst(burst)
             .register(Service {
                 instance: service_id.clone(),
-                host: format!("owlypost-{service_id}"),
+                host: format!("tuxdrop-{service_id}"),
                 port: RECEIVE_PORT,
                 addr,
                 flags: RECEIVER_FLAGS,

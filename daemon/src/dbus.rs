@@ -12,7 +12,7 @@ use crate::receive::{Inbox, Notice};
 use crate::send::{self, SendError, Sending};
 use crate::visibility::Visibility;
 
-/// The object served at `owlypost_common::OBJECT_PATH`.
+/// The object served at `tuxdrop_common::OBJECT_PATH`.
 pub struct Daemon {
     pub visibility: Arc<Visibility>,
     pub inbox: Arc<Inbox>,
@@ -22,9 +22,9 @@ pub struct Daemon {
 }
 
 /// The API's errors. The prefix has to be a literal: a test checks it
-/// against `owlypost_common::APP_ID`.
+/// against `tuxdrop_common::APP_ID`.
 #[derive(Debug, zbus::DBusError)]
-#[zbus(prefix = "io.github.antonin_biernacki.OwlyPost.Error")]
+#[zbus(prefix = "io.github.antonin_biernacki.TuxDrop.Error")]
 pub enum Error {
     #[zbus(error)]
     ZBus(zbus::Error),
@@ -91,8 +91,8 @@ impl From<SendError> for Error {
 }
 
 // The interface name has to be a literal here. A test checks that it still
-// matches `owlypost_common::DBUS_INTERFACE` after a rename.
-#[interface(name = "io.github.antonin_biernacki.OwlyPost.Daemon1")]
+// matches `tuxdrop_common::DBUS_INTERFACE` after a rename.
+#[interface(name = "io.github.antonin_biernacki.TuxDrop.Daemon1")]
 impl Daemon {
     /// Becomes visible to nearby Apple devices for `seconds`, 0 meaning
     /// until `Stop`. When already visible, only the end changes.
@@ -358,7 +358,7 @@ mod tests {
 
     #[test]
     fn interface_name_matches_identifiers() {
-        assert_eq!(Daemon::name().as_str(), owlypost_common::DBUS_INTERFACE);
+        assert_eq!(Daemon::name().as_str(), tuxdrop_common::DBUS_INTERFACE);
     }
 
     #[test]
@@ -366,7 +366,7 @@ mod tests {
         use zbus::DBusError;
         assert_eq!(
             Error::Busy(String::new()).name().as_str(),
-            format!("{}.Error.Busy", owlypost_common::APP_ID)
+            format!("{}.Error.Busy", tuxdrop_common::APP_ID)
         );
     }
 }

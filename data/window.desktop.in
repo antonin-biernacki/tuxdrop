@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Send with OwlyPost
+Name=Send with TuxDrop
 Comment=Send files to nearby Apple devices
 Exec=@WINDOW@ %U
 Icon=mail-send-receive-symbolic

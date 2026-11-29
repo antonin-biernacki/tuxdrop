@@ -1,4 +1,4 @@
-//! Identifiers shared by the OwlyPost components.
+//! Identifiers shared by the TuxDrop components.
 //!
 //! `APP_ID`, `EXTENSION_UUID` and `DOWNLOAD_DIR` come from `identifiers.env` at the root of
 //! the repository. `DBUS_INTERFACE` and `OBJECT_PATH` are derived from `APP_ID`.

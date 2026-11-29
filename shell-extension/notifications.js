@@ -100,7 +100,7 @@ export class Notifier {
 
     get source() {
         if (!this._source) {
-            this._source = new MessageTray.Source({title: _('OwlyPost'), iconName: ICON});
+            this._source = new MessageTray.Source({title: _('TuxDrop'), iconName: ICON});
             this._source.connect('destroy', () => {
                 this._source = null;
             });
@@ -176,7 +176,7 @@ export class Notifier {
         const actions = files.length === 1
             ? [[_('Open Folder'), () => this._open(folder)]]
             : [];
-        this._notify({title, body: _('%s in the OwlyPost folder').format(summary)},
+        this._notify({title, body: _('%s in the TuxDrop folder').format(summary)},
             actions, () => this._open(open));
     }
 
@@ -214,7 +214,7 @@ export class Notifier {
         try {
             Gio.AppInfo.launch_default_for_uri(uri, global.create_app_launch_context(0, -1));
         } catch (e) {
-            Main.notifyError(_('OwlyPost cannot open %s').format(uri), e.message);
+            Main.notifyError(_('TuxDrop cannot open %s').format(uri), e.message);
         }
     }
 

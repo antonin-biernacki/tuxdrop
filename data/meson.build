@@ -1,8 +1,8 @@
 data_conf = configuration_data()
 data_conf.set('APP_ID', ids['APP_ID'])
 data_conf.set('DOWNLOAD_DIR', ids['DOWNLOAD_DIR'])
-data_conf.set('WINDOW', get_option('prefix') / get_option('libexecdir') / 'owlypost-window')
-data_conf.set('DAEMON', get_option('prefix') / get_option('libexecdir') / 'owlypost-daemon')
+data_conf.set('WINDOW', get_option('prefix') / get_option('libexecdir') / 'tuxdrop-window')
+data_conf.set('DAEMON', get_option('prefix') / get_option('libexecdir') / 'tuxdrop-daemon')
 
 # Packages put user units in /usr/lib/systemd/user. systemd doesn't look in
 # <prefix>/lib/systemd/user for other prefixes, such as ~/.local, but does
@@ -15,8 +15,8 @@ endif
 
 # Started on demand through D-Bus activation, so the unit has no [Install].
 configure_file(
-  input: 'owlypost-daemon.service.in',
-  output: 'owlypost-daemon.service',
+  input: 'tuxdrop-daemon.service.in',
+  output: 'tuxdrop-daemon.service',
   configuration: data_conf,
   install_dir: systemd_user_unit_dir,
 )

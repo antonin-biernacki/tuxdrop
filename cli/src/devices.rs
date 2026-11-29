@@ -1,4 +1,4 @@
-//! `owlypost devices`: the devices nearby, by the name `--to` expects.
+//! `tuxdrop devices`: the devices nearby, by the name `--to` expects.
 
 use std::collections::HashSet;
 use std::time::Duration;
@@ -9,7 +9,7 @@ use crate::Outcome;
 use crate::daemon::{self, stopped};
 use crate::picker::{CHECK, Peer};
 
-/// How long `owlypost devices` looks.
+/// How long `tuxdrop devices` looks.
 pub const SECONDS: u32 = 10;
 
 pub async fn run() -> Outcome {

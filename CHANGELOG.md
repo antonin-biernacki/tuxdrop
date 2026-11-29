@@ -7,15 +7,23 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed
+
+- Renamed from OwlyPost to TuxDrop: commands, D-Bus name `io.github.antonin_biernacki.TuxDrop`, extension `tuxdrop@antonin-biernacki.github.io`, download folder `~/TuxDrop`. Received files stay in `~/OwlyPost`, which is no longer used.
+
+### Fixed
+
+- A program that started the daemon could read `Compatibility` before the daemon's first check, and say that a component is missing. The daemon now checks once before taking its name on the bus.
+
 ## [0.4.0] - 2026-11-28
 
 ### Added
 
-- `owlypost send FILE...` command, through the daemon: lists nearby devices as they answer, sends to the one chosen with the arrow keys and Enter, and shows the outcome. Ctrl-C cancels. `--to NAME` sends without the list, for scripts, and the exit status tells sent, failed, declined, not found and cancelled apart.
-- `owlypost status`, `owlypost visible` (10 minutes by default, `--for DURATION` or `--until-off`), `owlypost stop` and `owlypost devices`, which lists the devices nearby by the name `--to` expects.
+- `tuxdrop send FILE...` command, through the daemon: lists nearby devices as they answer, sends to the one chosen with the arrow keys and Enter, and shows the outcome. Ctrl-C cancels. `--to NAME` sends without the list, for scripts, and the exit status tells sent, failed, declined, not found and cancelled apart.
+- `tuxdrop status`, `tuxdrop visible` (10 minutes by default, `--for DURATION` or `--until-off`), `tuxdrop stop` and `tuxdrop devices`, which lists the devices nearby by the name `--to` expects.
 - Receiver picker window, in GTK4 and libadwaita: lists the devices nearby as they answer, with an icon for their kind, and sends to the one clicked. It says why when the radio can't be used, and reminds what the device needs when none answers.
 - The window follows the transfer: waiting for the receiver to accept, sending, then sent, declined, failed or cancelled. Cancel stops it, and closing the window during a transfer asks first. After the outcome, another device can be picked without reopening the window, and Try Again starts over after a failure.
-- "Send with OwlyPost" in the right-click menu of Nautilus, for local files and folders, with `nautilus-python`. It opens the receiver picker.
+- "Send with TuxDrop" in the right-click menu of Nautilus, for local files and folders, with `nautilus-python`. It opens the receiver picker.
 - `Peers` method in the daemon's API: the receivers a browse already found, for a program that joins a browse already running.
 
 ### Changed
@@ -27,7 +35,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 ### Added
 
 - GNOME Shell extension, for GNOME Shell 49, 50 and 51.
-- Quick Settings toggle to become visible, for 10 minutes or until turned off, as picked last in its menu. Its subtitle shows the time left, and an icon shows in the top bar while visible. The menu opens the OwlyPost folder. The toggle sits right after Bluetooth, with the other connections.
+- Quick Settings toggle to become visible, for 10 minutes or until turned off, as picked last in its menu. Its subtitle shows the time left, and an icon shows in the top bar while visible. The menu opens the TuxDrop folder. The toggle sits right after Bluetooth, with the other connections.
 - When visibility can't work, the toggle looks greyed out and its menu says why in plain words, with a link to `docs/troubleshooting.md` or to the cards owly supports. When the card would turn off the Wi-Fi in use, the toggle says so.
 - Notifications: an incoming request with the sender, what it offers, its thumbnail, and Decline and Accept. It goes away when the request is withdrawn or times out. Received files open with a click, shared web links with Open Link, and a failed transfer says why.
 - Daemon: properties `Compatibility`, `CompatibilityReason` and `TurnsWifiOff`, from owlyd's report, refreshed when the network or owlyd change.
@@ -59,7 +67,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Session daemon: owns its name on the session bus and serves a first `Version` property. A second daemon stops at once.
 - systemd user service and D-Bus activation file for the daemon, installed by Meson.
 - Visibility: `SetVisible(seconds)` and `Stop()` take and give back owlyd's radio, with the `State` and `VisibleUntil` properties. Wi-Fi connections are brought back up as the user after exclusive mode.
-- Receiving while visible: files go to `~/OwlyPost`. Requests are announced with `IncomingRequest` and answered with `Answer`, or declined after 30 s.
+- Receiving while visible: files go to `~/TuxDrop`. Requests are announced with `IncomingRequest` and answered with `Answer`, or declined after 30 s.
 - The mDNS service ID is kept between starts, so that nearby iPhones don't list the computer twice.
 - Sandboxing of the user service: read-only file system except the download folder and the state directory.
 
@@ -69,9 +77,9 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 - Project skeleton: Cargo workspace, Meson build, GNOME Shell extension stub, CI.
 
-[Unreleased]: https://github.com/antonin-biernacki/owlypost/compare/v0.4.0...HEAD
-[0.4.0]: https://github.com/antonin-biernacki/owlypost/compare/v0.3.0...v0.4.0
-[0.3.0]: https://github.com/antonin-biernacki/owlypost/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/antonin-biernacki/owlypost/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/antonin-biernacki/owlypost/compare/v0.0.0...v0.1.0
-[0.0.0]: https://github.com/antonin-biernacki/owlypost/releases/tag/v0.0.0
+[Unreleased]: https://github.com/antonin-biernacki/tuxdrop/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/antonin-biernacki/tuxdrop/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/antonin-biernacki/tuxdrop/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/antonin-biernacki/tuxdrop/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/antonin-biernacki/tuxdrop/compare/v0.0.0...v0.1.0
+[0.0.0]: https://github.com/antonin-biernacki/tuxdrop/releases/tag/v0.0.0

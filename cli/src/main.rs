@@ -1,6 +1,6 @@
-//! `owlypost`, the command line of OwlyPost.
+//! `tuxdrop`, the command line of TuxDrop.
 //!
-//! It goes through the session daemon, like the rest of OwlyPost, so it
+//! It goes through the session daemon, like the rest of TuxDrop, so it
 //! never takes the radio itself.
 
 mod daemon;
@@ -27,9 +27,9 @@ pub enum Outcome {
 
 #[derive(Parser)]
 #[command(
-    name = "owlypost",
+    name = "tuxdrop",
     version,
-    about = "Send files to nearby Apple devices, and receive from them, with OwlyPost"
+    about = "Send files to nearby Apple devices, and receive from them, with TuxDrop"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -66,7 +66,7 @@ Exit status:
 Looks for 10 seconds. Each device shows once, by its name, then its kind in
 brackets when known. Ctrl-C stops early.")]
     Devices,
-    /// Say whether OwlyPost can work, and whether this computer is visible
+    /// Say whether TuxDrop can work, and whether this computer is visible
     Status,
     /// Become visible to nearby devices, so that they can send here
     #[command(after_help = "\
@@ -77,7 +77,7 @@ when it ends.")]
         /// Stay visible for DURATION, such as 90s, 10m or 1h
         #[arg(long = "for", value_name = "DURATION", value_parser = visibility::parse_duration)]
         duration: Option<u32>,
-        /// Stay visible until owlypost stop
+        /// Stay visible until tuxdrop stop
         #[arg(long, conflicts_with = "duration")]
         until_off: bool,
     },
@@ -93,7 +93,7 @@ fn main() -> ExitCode {
     {
         Ok(runtime) => runtime,
         Err(e) => {
-            eprintln!("owlypost: {e}");
+            eprintln!("tuxdrop: {e}");
             return ExitCode::from(Outcome::Failed as u8);
         }
     };

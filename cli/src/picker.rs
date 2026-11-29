@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use crossterm::event::{Event, EventStream, KeyCode, KeyEventKind, KeyModifiers};
 use crossterm::{cursor, queue, style, terminal};
 use futures_util::StreamExt;
-use owlypost_common::client::{DaemonProxy, Kind, PeerFoundStream, PeerLostStream, clean};
+use tuxdrop_common::client::{DaemonProxy, Kind, PeerFoundStream, PeerLostStream, clean};
 
 use crate::send::BROWSE_SECONDS;
 
@@ -22,7 +22,7 @@ const HINT: [&str; 2] = [
 ];
 
 /// What a device needs to answer, after saying that none did.
-pub const CHECK: &str = owlypost_common::client::CHECK_DEVICE;
+pub const CHECK: &str = tuxdrop_common::client::CHECK_DEVICE;
 
 /// A receiver found by browsing. `name` and `kind` are ready to print.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -154,7 +154,7 @@ pub async fn pick(
         tokio::select! {
             signal = found.next() => {
                 let Some(signal) = signal else {
-                    return Err(io::Error::other("The OwlyPost service stopped."));
+                    return Err(io::Error::other("The TuxDrop service stopped."));
                 };
                 if let Ok(args) = signal.args() {
                     list.found(Peer::new(args.id, args.name, args.model));
@@ -162,7 +162,7 @@ pub async fn pick(
             }
             signal = lost.next() => {
                 let Some(signal) = signal else {
-                    return Err(io::Error::other("The OwlyPost service stopped."));
+                    return Err(io::Error::other("The TuxDrop service stopped."));
                 };
                 if let Ok(args) = signal.args() {
                     list.lost(args.id);
@@ -189,7 +189,7 @@ pub async fn pick(
             },
             _ = renew.tick() => {
                 if let Err(e) = daemon.browse(BROWSE_SECONDS).await {
-                    return Err(io::Error::other(owlypost_common::client::error_message(&e)));
+                    return Err(io::Error::other(tuxdrop_common::client::error_message(&e)));
                 }
             }
             _ = tick.tick() => list.hint = started.elapsed() >= HINT_AFTER,

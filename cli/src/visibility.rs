@@ -1,13 +1,13 @@
-//! `owlypost status`, `owlypost visible` and `owlypost stop`.
+//! `tuxdrop status`, `tuxdrop visible` and `tuxdrop stop`.
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use owlypost_common::client::DaemonProxy;
+use tuxdrop_common::client::DaemonProxy;
 
 use crate::Outcome;
 use crate::daemon::{self, fail};
 
-/// How long `owlypost visible` lasts without `--for`, as in the Quick
+/// How long `tuxdrop visible` lasts without `--for`, as in the Quick
 /// Settings menu.
 pub const DEFAULT_SECONDS: u32 = 600;
 
@@ -45,15 +45,15 @@ pub async fn status() -> Outcome {
     }
     match visibility(&daemon).await {
         Ok(Visibility::Off) => {
-            println!("OwlyPost is ready, and not visible.");
+            println!("TuxDrop is ready, and not visible.");
             if daemon.turns_wifi_off().await.unwrap_or(false) {
                 println!("{WIFI_OFF}");
             }
         }
-        Ok(Visibility::Starting) => println!("OwlyPost is becoming visible."),
-        Ok(Visibility::Until(None)) => println!("OwlyPost is visible until turned off."),
+        Ok(Visibility::Starting) => println!("TuxDrop is becoming visible."),
+        Ok(Visibility::Until(None)) => println!("TuxDrop is visible until turned off."),
         Ok(Visibility::Until(Some(left))) => {
-            println!("OwlyPost is visible, {}.", time_left(left));
+            println!("TuxDrop is visible, {}.", time_left(left));
         }
         Err(e) => return daemon::failed(&e),
     }
@@ -73,10 +73,10 @@ pub async fn visible(seconds: u32) -> Outcome {
         return daemon::failed(&e);
     }
     if seconds == 0 {
-        println!("OwlyPost is visible until turned off. Run owlypost stop to stop.");
+        println!("TuxDrop is visible until turned off. Run tuxdrop stop to stop.");
     } else {
         println!(
-            "OwlyPost is visible, {}.",
+            "TuxDrop is visible, {}.",
             time_left(Duration::from_secs(seconds.into()))
         );
     }
@@ -93,15 +93,15 @@ pub async fn stop() -> Outcome {
         return daemon::failed(&e);
     }
     match was {
-        Ok(Visibility::Off) => println!("OwlyPost wasn't visible."),
-        Ok(_) => println!("OwlyPost is no longer visible."),
-        Err(e) => return fail(Outcome::Failed, &owlypost_common::client::error_message(&e)),
+        Ok(Visibility::Off) => println!("TuxDrop wasn't visible."),
+        Ok(_) => println!("TuxDrop is no longer visible."),
+        Err(e) => return fail(Outcome::Failed, &tuxdrop_common::client::error_message(&e)),
     }
     Outcome::Success
 }
 
 /// The same sentence as in the Quick Settings menu.
-const WIFI_OFF: &str = "Your Wi-Fi turns off while OwlyPost is visible, and comes back afterwards.";
+const WIFI_OFF: &str = "Your Wi-Fi turns off while TuxDrop is visible, and comes back afterwards.";
 
 enum Visibility {
     Off,

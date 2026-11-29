@@ -1,5 +1,5 @@
 project(
-  'owlypost',
+  'tuxdrop',
   version: '0.4.0',
   license: 'MIT',
   meson_version: '>= 1.4',
@@ -26,15 +26,15 @@ cargo_target_dir = meson.project_build_root() / 'cargo-target'
 cargo_profile = get_option('buildtype') == 'debug' ? 'debug' : 'release'
 
 custom_target(
-  'owlypost-daemon',
-  output: 'owlypost-daemon',
+  'tuxdrop-daemon',
+  output: 'tuxdrop-daemon',
   command: [
     files('build-aux/cargo-build.sh'),
     cargo,
     cargo_manifest,
     cargo_target_dir,
     cargo_profile,
-    'owlypost-daemon',
+    'tuxdrop-daemon',
     '@OUTPUT@',
   ],
   console: true,
@@ -45,15 +45,15 @@ custom_target(
 )
 
 custom_target(
-  'owlypost',
-  output: 'owlypost',
+  'tuxdrop',
+  output: 'tuxdrop',
   command: [
     files('build-aux/cargo-build.sh'),
     cargo,
     cargo_manifest,
     cargo_target_dir,
     cargo_profile,
-    'owlypost',
+    'tuxdrop',
     '@OUTPUT@',
   ],
   console: true,
@@ -64,15 +64,15 @@ custom_target(
 )
 
 custom_target(
-  'owlypost-window',
-  output: 'owlypost-window',
+  'tuxdrop-window',
+  output: 'tuxdrop-window',
   command: [
     files('build-aux/cargo-build.sh'),
     cargo,
     cargo_manifest,
     cargo_target_dir,
     cargo_profile,
-    'owlypost-window',
+    'tuxdrop-window',
     '@OUTPUT@',
   ],
   console: true,
