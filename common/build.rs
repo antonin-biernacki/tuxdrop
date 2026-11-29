@@ -37,6 +37,10 @@ fn main() {
         format!("{app_id}.Daemon1")
     ));
     out.push_str(&format!(
+        "pub const WINDOW_ID: &str = {:?};\n",
+        format!("{app_id}.Send")
+    ));
+    out.push_str(&format!(
         "pub const OBJECT_PATH: &str = {:?};\n",
         format!("/{}", app_id.replace('.', "/"))
     ));

@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use crossterm::event::{Event, EventStream, KeyCode, KeyEventKind, KeyModifiers};
 use crossterm::{cursor, queue, style, terminal};
 use futures_util::StreamExt;
-use owlypost_common::client::{DaemonProxy, Kind, PeerFoundStream, PeerLostStream};
+use owlypost_common::client::{DaemonProxy, Kind, PeerFoundStream, PeerLostStream, clean};
 
 use crate::send::BROWSE_SECONDS;
 
@@ -22,7 +22,7 @@ const HINT: [&str; 2] = [
 ];
 
 /// What a device needs to answer, after saying that none did.
-pub const CHECK: &str = "Check that the device is unlocked, with its screen on, and that AirDrop is set to Everyone for 10 Minutes.";
+pub const CHECK: &str = owlypost_common::client::CHECK_DEVICE;
 
 /// A receiver found by browsing. `name` and `kind` are ready to print.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -45,16 +45,6 @@ impl Peer {
             kind: Kind::from_model(model).name(),
         }
     }
-}
-
-/// `text` from another device, safe to print: control characters, which
-/// could drive the terminal, are dropped.
-pub fn clean(text: &str) -> String {
-    text.chars()
-        .filter(|c| !c.is_control())
-        .collect::<String>()
-        .trim()
-        .to_owned()
 }
 
 /// What the list shows, apart from the terminal.
@@ -243,8 +233,7 @@ mod tests {
     }
 
     #[test]
-    fn control_characters_are_dropped() {
-        assert_eq!(clean("iPhone\x1b[2J A12\n"), "iPhone[2J A12");
+    fn a_name_of_control_characters_is_unnamed() {
         assert_eq!(Peer::new("a", "\x07", "").name, "Unnamed device");
     }
 

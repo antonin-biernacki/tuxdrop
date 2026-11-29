@@ -46,6 +46,13 @@ Install OwlyPost as above. `owlypost` is installed in the `bin` folder of the pr
 
 `owlypost send --help` lists every exit status.
 
+## Send with the window
+
+1. Run `~/.local/libexec/owlypost-window /usr/share/pixmaps/faces/bicycle.jpg`. The window shows `bicycle.jpg` under its title, and looks for devices. After 10 s without any, it reminds what the iPhone needs.
+2. The iPhone shows up in the list within a few seconds, with a phone icon.
+3. Click it: the window shows `Sending to ...`, and the iPhone shows the request.
+4. Close the window: `journalctl --user -u owlypost-daemon` shows `browsing stopped`.
+
 Other commands, with the iPhone nearby:
 
 1. `owlypost devices` lists the iPhone within 10 s, by the name `--to` expects, then `(iPhone)`.

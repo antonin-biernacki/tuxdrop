@@ -11,7 +11,7 @@ It does not implement AWDL or the AirDrop protocol itself.
 | Session daemon (`daemon/`) | Rust, on the `owly-airdrop` library | systemd user service | Receiving, sending, discovery, pending requests, writing files |
 | GNOME Shell extension (`shell-extension/`) | GJS | Inside GNOME Shell | Quick Settings toggle, notifications, preferences |
 | `owlypost` command (`cli/`) | Rust | Command run by the user | `owlypost send`: lists nearby devices in the terminal, sends, shows the outcome |
-| Receiver picker (`window/`, version 0.4) | Rust, GTK4 and libadwaita | User application | Lists nearby devices, sends, shows progress |
+| Receiver picker (`window/`) | Rust, GTK4 and libadwaita | User application | Lists nearby devices, sends, shows progress |
 | Nautilus extension (`nautilus/`, version 0.4) | Python, `nautilus-python` | Inside Nautilus | "Send with OwlyPost" entry, opens the receiver picker |
 
 ```text
@@ -43,6 +43,14 @@ The log level is set with `OWLYPOST_LOG`, in `tracing` syntax (`debug`, `owlypos
 The other commands read or change visibility, like the Quick Settings toggle. `owlypost status` reads `Compatibility`, `State`, `VisibleUntil` and `TurnsWifiOff`. `owlypost visible` calls `SetVisible`, for 10 minutes by default, `--for DURATION` or `--until-off`, and `owlypost stop` calls `Stop`. `owlypost devices` browses for 10 s and prints each device once, by its name. They exit with 0 on success, 1 on failure and 2 on wrong arguments.
 
 The D-Bus client and the sentences about compatibility are in `common/`, for the receiver picker to use as well.
+
+## Receiver picker
+
+`owlypost-window FILE...` opens a GTK4 and libadwaita window to send files and folders. Its application id is `io.github.antonin_biernacki.OwlyPost.Send`, under the daemon's name but not the same, and its `.desktop` file is hidden from the app grid. A second launch brings the open window to the front. Opened without files, it asks for them with the file chooser. Only local files can be sent.
+
+It reads `Compatibility` first and shows the same sentence as the Quick Settings menu, with a Help button, when the radio can't be used. It then calls `Browse`, renewed while the window is open, and lists the receivers from `PeerFound` and `PeerLost`, with an icon for phones, tablets and computers. Names are shown as plain text, without their control characters. After 10 s without any receiver, it reminds what the device needs. Clicking a receiver calls `Send` and stops browsing. Closing the window stops browsing too.
+
+zbus runs on a tokio runtime in a thread of its own; the window talks with it through channels.
 
 ## GNOME Shell extension
 

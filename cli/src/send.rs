@@ -75,7 +75,7 @@ async fn subscribe_peers(
 
 /// Waits for the receiver called `name`.
 async fn find(found: &mut PeerFoundStream, name: &str) -> Result<Peer, Outcome> {
-    eprintln!("Looking for {}...", picker::clean(name));
+    eprintln!("Looking for {}...", owlypost_common::client::clean(name));
     let search = async {
         while let Some(signal) = found.next().await {
             let Ok(args) = signal.args() else { continue };
@@ -91,7 +91,7 @@ async fn find(found: &mut PeerFoundStream, name: &str) -> Result<Peer, Outcome> 
             Err(_) => {
                 Err(fail(
                     Outcome::NotFound,
-                    &format!("No device called {} was found. {}", picker::clean(name), picker::CHECK),
+                    &format!("No device called {} was found. {}", owlypost_common::client::clean(name), picker::CHECK),
                 ))
             }
         },

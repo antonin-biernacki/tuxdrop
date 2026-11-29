@@ -105,6 +105,19 @@ impl Kind {
     }
 }
 
+/// What a device needs to answer, to say after none did.
+pub const CHECK_DEVICE: &str = "Check that the device is unlocked, with its screen on, and that AirDrop is set to Everyone for 10 Minutes.";
+
+/// `text` from another device, safe to show: control characters, which
+/// could drive a terminal, are dropped, and so are spaces around it.
+pub fn clean(text: &str) -> String {
+    text.chars()
+        .filter(|c| !c.is_control())
+        .collect::<String>()
+        .trim()
+        .to_owned()
+}
+
 /// The message of a D-Bus error, without its name when the daemon gave a
 /// message.
 pub fn error_message(e: &zbus::Error) -> String {
@@ -137,6 +150,11 @@ mod tests {
         assert!(source.contains(&format!("interface = \"{DBUS_INTERFACE}\"")));
         assert!(source.contains(&format!("default_service = \"{DBUS_NAME}\"")));
         assert!(source.contains(&format!("default_path = \"{OBJECT_PATH}\"")));
+    }
+
+    #[test]
+    fn control_characters_are_dropped() {
+        assert_eq!(clean("iPhone\x1b[2J A12\n"), "iPhone[2J A12");
     }
 
     #[test]
