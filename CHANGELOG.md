@@ -7,6 +7,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-28
+
 ### Added
 
 - `owlypost send FILE...` command, through the daemon: lists nearby devices as they answer, sends to the one chosen with the arrow keys and Enter, and shows the outcome. Ctrl-C cancels. `--to NAME` sends without the list, for scripts, and the exit status tells sent, failed, declined, not found and cancelled apart.
@@ -67,7 +69,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 - Project skeleton: Cargo workspace, Meson build, GNOME Shell extension stub, CI.
 
-[Unreleased]: https://github.com/antonin-biernacki/owlypost/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/antonin-biernacki/owlypost/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/antonin-biernacki/owlypost/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/antonin-biernacki/owlypost/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/antonin-biernacki/owlypost/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/antonin-biernacki/owlypost/compare/v0.0.0...v0.1.0
