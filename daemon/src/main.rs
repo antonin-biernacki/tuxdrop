@@ -78,7 +78,10 @@ async fn run() -> Result<ExitCode, String> {
     let (notices, notices_rx) = tokio::sync::mpsc::unbounded_channel();
     let receiving = Arc::new(receive::Receiving::new(
         notices,
-        folder.path.clone(),
+        receive::Destination {
+            written: folder.written(),
+            folder: folder.path.clone(),
+        },
         state_dir()?,
     ));
     let (found, found_rx) = tokio::sync::mpsc::unbounded_channel();

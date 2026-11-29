@@ -35,11 +35,14 @@ BindReadOnlyPaths=%t/tuxdrop-bus %t/tuxdrop
 BindPaths=-%t/dconf
 InaccessiblePaths=-/run/dbus
 
-# Files: read-only everywhere, except the receive folder and the state
-# directory ($XDG_STATE_HOME/tuxdrop), which holds the TLS identity.
-# tuxdrop-prepare.service checks and creates the receive folder first, and
-# links it: systemd follows the link.
+# Files: read-only everywhere, and the home folder hidden, but for the
+# state directory ($XDG_STATE_HOME/tuxdrop), which holds the TLS identity,
+# dconf's database, and the receive folder. Files to send come opened by
+# the client.
 ProtectSystem=strict
-ProtectHome=read-only
+ProtectHome=tmpfs
 StateDirectory=tuxdrop
-ReadWritePaths=%t/tuxdrop/folder
+BindReadOnlyPaths=-%E/dconf@HOME_INSTALL@
+# tuxdrop-prepare.service checks and creates the receive folder first, and
+# links it: systemd follows the link. The daemon finds it there.
+BindPaths=%t/tuxdrop/folder:%t/tuxdrop-receive

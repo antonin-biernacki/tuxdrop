@@ -100,11 +100,31 @@ impl Inbox {
     }
 }
 
+/// Where received files go.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Destination {
+    /// Where the daemon writes them: in its sandbox, the receive folder is
+    /// mounted under `$XDG_RUNTIME_DIR`, since the home folder is hidden.
+    pub written: PathBuf,
+    /// The receive folder, as the user's programs see it.
+    pub folder: PathBuf,
+}
+
+impl Destination {
+    /// The path of a received file for the user's programs.
+    fn shown(&self, path: &Path) -> PathBuf {
+        match path.strip_prefix(&self.written) {
+            Ok(inside) => self.folder.join(inside),
+            Err(_) => path.to_owned(),
+        }
+    }
+}
+
 /// What receiving needs, set up once for the daemon.
 pub struct Receiving {
     pub inbox: Arc<Inbox>,
     notices: mpsc::UnboundedSender<Notice>,
-    destination: PathBuf,
+    destination: Destination,
     state_dir: PathBuf,
     /// Gives each visibility period its own range of ids.
     periods: AtomicU64,
@@ -113,7 +133,7 @@ pub struct Receiving {
 impl Receiving {
     pub fn new(
         notices: mpsc::UnboundedSender<Notice>,
-        destination: PathBuf,
+        destination: Destination,
         state_dir: PathBuf,
     ) -> Self {
         Receiving {
@@ -131,7 +151,7 @@ impl Receiving {
             .address
             .parse()
             .map_err(|e| io::Error::other(format!("bad link address {}: {e}", link.address)))?;
-        tokio::fs::create_dir_all(&self.destination).await?;
+        tokio::fs::create_dir_all(&self.destination.written).await?;
         tokio::fs::create_dir_all(&self.state_dir).await?;
         let identity = Identity::load_or_generate(&self.state_dir)?;
         // Before the receiver runs, so that a failure here leaves nothing
@@ -141,7 +161,7 @@ impl Receiving {
         let name = crate::settings::display_name().await;
         let mut config = Config::new(name.clone());
         config.ask_timeout = ASK_TIMEOUT;
-        let options = Options::new(config, self.destination.clone());
+        let options = Options::new(config, self.destination.written.clone());
         let socket = SocketAddrV6::new(addr, RECEIVE_PORT, 0, link.index);
         let (receiver, events) = Receiver::bind(socket, &identity, options).await?;
         let serve = tokio::spawn(receiver.run()).abort_handle();
@@ -169,11 +189,12 @@ impl Receiving {
             base,
             self.inbox.clone(),
             self.notices.clone(),
+            self.destination.clone(),
         ))
         .abort_handle();
         tracing::info!(
             "receiving as {name:?} ({service_id}) on [{addr}]:{RECEIVE_PORT}, into {}",
-            self.destination.display()
+            self.destination.folder.display()
         );
         Ok(Session {
             _registration: registration,
@@ -206,6 +227,7 @@ async fn forward(
     base: u64,
     inbox: Arc<Inbox>,
     notices: mpsc::UnboundedSender<Notice>,
+    destination: Destination,
 ) {
     while let Some(event) = events.recv().await {
         let notice = match event {
@@ -239,7 +261,7 @@ async fn forward(
                     id,
                     paths: paths
                         .iter()
-                        .map(|p| p.to_string_lossy().into_owned())
+                        .map(|p| destination.shown(p).to_string_lossy().into_owned())
                         .collect(),
                 }
             }
@@ -362,5 +384,21 @@ mod tests {
         std::fs::write(dir.path().join(SERVICE_ID_FILE), "garbage").unwrap();
         let third = load_or_generate_service_id(dir.path()).await.unwrap();
         assert!(is_service_id(&third));
+    }
+
+    #[test]
+    fn received_paths_are_shown_in_the_receive_folder() {
+        let d = Destination {
+            written: "/run/user/1000/tuxdrop-receive".into(),
+            folder: "/home/me/TuxDrop".into(),
+        };
+        assert_eq!(
+            d.shown(Path::new("/run/user/1000/tuxdrop-receive/a/photo.jpg")),
+            Path::new("/home/me/TuxDrop/a/photo.jpg")
+        );
+        assert_eq!(
+            d.shown(Path::new("/elsewhere/x")),
+            Path::new("/elsewhere/x")
+        );
     }
 }

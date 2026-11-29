@@ -5,7 +5,10 @@
 //! visible or browsing. Both are given back when the transfer ends.
 
 use std::collections::{HashMap, HashSet};
+use std::fs::File;
 use std::net::SocketAddrV6;
+use std::os::fd::{AsRawFd, OwnedFd};
+use std::os::unix::fs::FileExt;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -83,6 +86,17 @@ struct Transfer {
     sender: Sender,
     peer: Peer,
     addr: SocketAddrV6,
+    files: Staged,
+}
+
+/// The files of a transfer, opened by the client. owly-airdrop takes paths:
+/// each file has a link, under its name, to `/proc/self/fd/N` in a folder
+/// of the daemon's private `/tmp`, which goes away with the transfer.
+struct Staged {
+    /// Kept open for the links.
+    _files: Vec<File>,
+    /// Removed, with the links, when the transfer ends.
+    _dir: tempfile::TempDir,
     paths: Vec<PathBuf>,
 }
 
@@ -103,18 +117,18 @@ impl Sending {
         })
     }
 
-    /// Starts sending `files`, absolute paths, to the receiver `receiver`
-    /// found by browsing. Returns the transfer's id at once: its outcome
-    /// comes as a notice.
+    /// Starts sending `files`, each a name and a file the client opened,
+    /// to the receiver `receiver` found by browsing. Returns the
+    /// transfer's id at once: its outcome comes as a notice.
     pub async fn send(
         self: &Arc<Self>,
-        files: Vec<String>,
+        files: Vec<(String, OwnedFd)>,
         receiver: &str,
     ) -> Result<u64, SendError> {
         let peer = self.browsing.peer(receiver).ok_or_else(|| {
             SendError::UnknownPeer(format!("No receiver {receiver:?} was found: browse first."))
         })?;
-        let paths = check_files(files).await?;
+        let files = stage(files)?;
         let advert = ble::advertise().await.map_err(SendError::Bluetooth)?;
         let sender = browse::new_sender(&self.state_dir)
             .await
@@ -126,7 +140,7 @@ impl Sending {
         let id = self.next.fetch_add(1, Ordering::Relaxed);
         tracing::info!(
             id,
-            files = paths.len(),
+            files = files.paths.len(),
             "sending to {receiver} ({:?}) at {addr}",
             peer.name
         );
@@ -135,7 +149,7 @@ impl Sending {
             sender,
             peer,
             addr,
-            paths,
+            files,
         };
         let (cancel, cancelled) = oneshot::channel();
         // Locked while spawning, so that a transfer that ends at once finds
@@ -229,7 +243,7 @@ impl Sending {
             return Notice::Failed { id, reason };
         }
         let (events, mut updates) = mpsc::unbounded_channel();
-        let payload = Payload::Files(t.paths);
+        let payload = Payload::Files(t.files.paths.clone());
         let send = t.sender.send(t.addr, &payload, t.peer.flags, Some(events));
         tokio::pin!(send);
         let result = loop {
@@ -286,72 +300,109 @@ async fn knock(sender: &Sender, addr: SocketAddrV6) -> Result<(), String> {
     }
 }
 
-/// At least one file, every path absolute, readable, a regular file or a
-/// folder, with a UTF-8 name that no other one has: what owly-airdrop
-/// checks once the receiver has accepted, checked before asking.
-async fn check_files(files: Vec<String>) -> Result<Vec<PathBuf>, SendError> {
+/// At least one file, each a regular file opened for reading, with a name
+/// that no other one has and that is a single path component: what
+/// owly-airdrop checks once the receiver has accepted, checked before
+/// asking. Then links them for owly-airdrop (see `Staged`).
+///
+/// A folder is refused: its descriptor would lead to its parents through
+/// `..`, which the sandbox hides.
+fn stage(files: Vec<(String, OwnedFd)>) -> Result<Staged, SendError> {
     let invalid = |m: String| SendError::InvalidFiles(m);
     if files.is_empty() {
         return Err(invalid("No file to send.".into()));
     }
-    let mut paths = Vec::with_capacity(files.len());
     let mut names = HashSet::new();
-    for file in files {
-        let path = PathBuf::from(&file);
-        if !path.is_absolute() {
-            return Err(invalid(format!("{file:?} is not an absolute path.")));
+    let mut opened = Vec::with_capacity(files.len());
+    for (name, fd) in files {
+        if name.is_empty()
+            || name == "."
+            || name == ".."
+            || name.contains('/')
+            || name.chars().any(char::is_control)
+        {
+            return Err(invalid(format!("{name:?} is not a file name.")));
         }
-        let name = path
-            .file_name()
-            .and_then(|n| n.to_str())
-            .ok_or_else(|| invalid(format!("{file:?} has no UTF-8 file name.")))?;
-        if !names.insert(name.to_owned()) {
+        if !names.insert(name.clone()) {
             return Err(invalid(format!("Two files are called {name:?}.")));
         }
-        let meta = tokio::fs::metadata(&path)
-            .await
-            .map_err(|e| invalid(format!("{file:?}: {e}")))?;
-        let readable = if meta.is_file() {
-            tokio::fs::File::open(&path).await.map(drop)
-        } else if meta.is_dir() {
-            tokio::fs::read_dir(&path).await.map(drop)
-        } else {
-            return Err(invalid(format!("{file:?} is neither a file nor a folder.")));
-        };
-        readable.map_err(|e| invalid(format!("{file:?}: {e}")))?;
+        let file = File::from(fd);
+        let meta = file
+            .metadata()
+            .map_err(|e| invalid(format!("{name:?}: {e}")))?;
+        if meta.is_dir() {
+            return Err(invalid(format!(
+                "{name:?} is a folder. Folders can't be sent yet."
+            )));
+        }
+        if !meta.is_file() {
+            return Err(invalid(format!("{name:?} is not a file.")));
+        }
+        // Fails on a file opened for writing only, or with O_PATH.
+        file.read_at(&mut [0], 0)
+            .map_err(|e| invalid(format!("{name:?} can't be read: {e}")))?;
+        opened.push((name, file));
+    }
+    let failed = |e: std::io::Error| SendError::Failed(format!("cannot stage the files: {e}"));
+    let dir = tempfile::Builder::new()
+        .prefix("send-")
+        .tempdir()
+        .map_err(failed)?;
+    let mut paths = Vec::with_capacity(opened.len());
+    for (name, file) in &opened {
+        let path = dir.path().join(name);
+        let target = format!("/proc/self/fd/{}", file.as_raw_fd());
+        std::os::unix::fs::symlink(target, &path).map_err(failed)?;
         paths.push(path);
     }
-    Ok(paths)
+    Ok(Staged {
+        _files: opened.into_iter().map(|(_, f)| f).collect(),
+        _dir: dir,
+        paths,
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    #[tokio::test]
-    async fn files_must_be_absolute_and_exist() {
-        assert!(check_files(vec![]).await.is_err());
-        assert!(check_files(vec!["relative.txt".into()]).await.is_err());
-        assert!(check_files(vec!["/nonexistent/file".into()]).await.is_err());
+    fn open(path: &std::path::Path) -> OwnedFd {
+        File::open(path).unwrap().into()
+    }
+
+    #[test]
+    fn files_are_linked_under_their_names() {
         let dir = tempfile::tempdir().unwrap();
-        let file = dir.path().join("photo.jpg");
+        let file = dir.path().join("a.txt");
+        std::fs::write(&file, b"hello").unwrap();
+        let staged = stage(vec![("photo.jpg".into(), open(&file))]).unwrap();
+        assert_eq!(staged.paths.len(), 1);
+        let path = &staged.paths[0];
+        assert_eq!(path.file_name().unwrap(), "photo.jpg");
+        assert!(path.starts_with(staged._dir.path()));
+        assert_eq!(std::fs::read(path).unwrap(), b"hello");
+        assert!(std::fs::metadata(path).unwrap().is_file());
+        let gone = staged._dir.path().to_owned();
+        drop(staged);
+        assert!(!gone.exists());
+    }
+
+    #[test]
+    fn bad_files_and_names_are_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("a.txt");
         std::fs::write(&file, b"x").unwrap();
-        let paths = check_files(vec![file.to_string_lossy().into()])
-            .await
-            .unwrap();
-        assert_eq!(paths, vec![file.clone()]);
-        let twice = file.to_string_lossy().into_owned();
-        assert!(check_files(vec![twice.clone(), twice]).await.is_err());
-        assert!(check_files(vec!["/dev/null".into()]).await.is_err());
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o000)).unwrap();
-        // Root reads it anyway.
-        if std::fs::File::open(&file).is_err() {
-            assert!(
-                check_files(vec![file.to_string_lossy().into()])
-                    .await
-                    .is_err()
-            );
+        assert!(stage(vec![]).is_err());
+        for name in ["", ".", "..", "a/b", "two\nlines"] {
+            assert!(stage(vec![(name.into(), open(&file))]).is_err(), "{name:?}");
         }
+        let twice = vec![("a".into(), open(&file)), ("a".into(), open(&file))];
+        assert!(stage(twice).is_err());
+        // A folder, and what isn't a regular file.
+        assert!(stage(vec![("d".into(), open(dir.path()))]).is_err());
+        assert!(stage(vec![("n".into(), open(std::path::Path::new("/dev/null")))]).is_err());
+        // Opened for writing only.
+        let write_only = std::fs::OpenOptions::new().write(true).open(&file).unwrap();
+        assert!(stage(vec![("w".into(), write_only.into())]).is_err());
     }
 }

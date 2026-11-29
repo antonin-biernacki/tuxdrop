@@ -5,6 +5,17 @@ data_conf.set('WINDOW', get_option('prefix') / get_option('libexecdir') / 'tuxdr
 dbus_proxy = find_program('xdg-dbus-proxy', required: false)
 data_conf.set('DBUS_PROXY', dbus_proxy.found() ? dbus_proxy.full_path() : '/usr/bin/xdg-dbus-proxy')
 data_conf.set('DAEMON', get_option('prefix') / get_option('libexecdir') / 'tuxdrop-daemon')
+# The daemon's sandbox hides the home folder. Installed there, as in
+# ~/.local, it still needs its program and the settings' schema.
+home = run_command('sh', '-c', 'printf %s "$HOME"', check: false).stdout()
+if home != '' and get_option('prefix').startswith(home + '/')
+  data_conf.set('HOME_INSTALL', ' ' + ' '.join([
+    get_option('prefix') / get_option('libexecdir'),
+    get_option('prefix') / get_option('datadir') / 'glib-2.0' / 'schemas',
+  ]))
+else
+  data_conf.set('HOME_INSTALL', '')
+endif
 
 # Packages put user units in /usr/lib/systemd/user. systemd doesn't look in
 # <prefix>/lib/systemd/user for other prefixes, such as ~/.local, but does

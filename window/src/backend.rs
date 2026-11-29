@@ -197,8 +197,17 @@ async fn session(events: &Sender<Event>, commands: &Receiver<Command>) -> Result
                     if transfer.is_some() {
                         continue;
                     }
-                    let paths: Vec<&str> = files.iter().map(String::as_str).collect();
-                    match daemon.send(&paths, &receiver).await {
+                    let opened = match tuxdrop_common::client::open_files(&files) {
+                        Ok(opened) => opened,
+                        Err(message) => {
+                            let _ = events.send(Event::NotSent(message)).await;
+                            continue;
+                        }
+                    };
+                    let sent = daemon
+                        .send(&tuxdrop_common::client::send_args(&opened), &receiver)
+                        .await;
+                    match sent {
                         Ok(id) => {
                             transfer = Some(id);
                             Event::Waiting

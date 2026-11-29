@@ -134,10 +134,20 @@ impl Daemon {
         self.browsing.peers()
     }
 
-    /// Sends `files`, absolute paths, to `receiver`, an id from
-    /// `PeerFound`. Returns the transfer's id at once; the outcome comes
-    /// with `SendDone`, `SendDeclined` or `SendFailed`.
-    async fn send(&self, files: Vec<String>, receiver: &str) -> Result<u64, Error> {
+    /// Sends `files`, each the name the receiver sees and a file the
+    /// client opened for reading, to `receiver`, an id from `PeerFound`.
+    /// Returns the transfer's id at once; the outcome comes with
+    /// `SendDone`, `SendDeclined` or `SendFailed`. The daemon can't open
+    /// files itself: its sandbox hides the home folder.
+    async fn send(
+        &self,
+        files: Vec<(String, zbus::zvariant::OwnedFd)>,
+        receiver: &str,
+    ) -> Result<u64, Error> {
+        let files = files
+            .into_iter()
+            .map(|(name, fd)| (name, std::os::fd::OwnedFd::from(fd)))
+            .collect();
         Ok(self.sending.send(files, receiver).await?)
     }
 
