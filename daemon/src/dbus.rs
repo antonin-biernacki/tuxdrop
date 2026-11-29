@@ -71,7 +71,6 @@ impl From<StartError> for Error {
 impl From<BrowseError> for Error {
     fn from(e: BrowseError) -> Self {
         match e {
-            BrowseError::Busy(m) => Error::Busy(m),
             BrowseError::Radio(e) => e.into(),
             BrowseError::Bluetooth(e) => Error::NoBluetooth(e.to_string()),
             BrowseError::Failed(m) => Error::Failed(m),
@@ -107,11 +106,17 @@ impl Daemon {
         self.visibility.stop("asked to stop").await;
     }
 
-    /// Looks for nearby receivers for `seconds`, 0 meaning to stop. When
-    /// already browsing, the end only moves later. Receivers found earlier are
-    /// forgotten, with `PeerLost`, when a new browse starts.
-    async fn browse(&self, seconds: u32) -> Result<(), Error> {
-        self.browsing.browse(seconds).await?;
+    /// Looks for nearby receivers for `seconds`, 0 meaning that the caller
+    /// is done. Each caller has its own end, and browsing lasts until the
+    /// latest one. Receivers found earlier are forgotten, with `PeerLost`,
+    /// when a new browse starts.
+    async fn browse(
+        &self,
+        #[zbus(header)] header: zbus::message::Header<'_>,
+        seconds: u32,
+    ) -> Result<(), Error> {
+        let client = header.sender().map(|s| s.to_string()).unwrap_or_default();
+        self.browsing.browse(&client, seconds).await?;
         Ok(())
     }
 
