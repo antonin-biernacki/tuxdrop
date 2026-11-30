@@ -32,7 +32,7 @@ sudo meson install -C build
 
 To receive, turn on the TuxDrop toggle in Quick Settings. The computer is then listed on nearby iPhones, under GNOME's device name or the name set in the settings, for 10 minutes or until turned off, as picked in the toggle's menu. Each incoming request shows a notification with Decline and Accept, and received files go to `~/TuxDrop`, or to the folder set in the settings ("TuxDrop Settings" at the bottom of the menu). When visibility can't work, the toggle's menu says why.
 
-To send, right-click files or folders in Files (Nautilus) and pick "Send with TuxDrop". A window lists the devices nearby as they answer: click one, then the window shows whether it was accepted and sent. Nautilus loads the entry once restarted, for example with `nautilus -q`.
+To send, right-click files in Files (Nautilus) and pick "Send with TuxDrop". A window lists the devices nearby as they answer: click one, then the window shows whether it was accepted and sent. Nautilus loads the entry once restarted, for example with `nautilus -q`.
 
 From the terminal:
 

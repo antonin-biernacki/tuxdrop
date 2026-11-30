@@ -16,10 +16,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Changed
 
+- Folders can't be sent for now: the Nautilus entry, the window and `tuxdrop send` say so. A folder's descriptor would give the daemon its parents.
 - Renamed from OwlyPost to TuxDrop: commands, D-Bus name `io.github.antonin_biernacki.TuxDrop`, extension `tuxdrop@antonin-biernacki.github.io`, download folder `~/TuxDrop`. Received files stay in `~/OwlyPost`, which is no longer used.
 
 ### Security
 
+- The daemon no longer sees the home folder, but for its state, its settings and the receive folder. To send, clients open the files and give them to the daemon open: `Send` now takes `a(sh)`, a name and a file descriptor for each file, instead of paths.
 - The daemon reaches D-Bus only through `xdg-dbus-proxy`, which lets through the calls it makes and nothing else, and no longer sees the other sockets of the session. A bug in the code that parses data from nearby devices could otherwise have used the session bus to run commands outside the daemon's sandbox. `xdg-dbus-proxy` is a new dependency.
 
 ### Fixed

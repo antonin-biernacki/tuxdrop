@@ -1,6 +1,11 @@
 //! A client of the session daemon, for the programs that send files.
 
+use std::fs::File;
+use std::os::fd::AsFd;
+use std::path::Path;
+
 use zbus::proxy;
+use zbus::zvariant::Fd;
 
 // The names have to be literals here. A test checks them against the
 // identifiers after a rename.
@@ -27,9 +32,10 @@ pub trait Daemon {
     /// sends no `PeerFound` again for them.
     fn peers(&self) -> zbus::Result<Vec<(String, String, String)>>;
 
-    /// Sends `files`, absolute paths, to `receiver`, an id from
-    /// `PeerFound`. Returns the transfer's id.
-    fn send(&self, files: &[&str], receiver: &str) -> zbus::Result<u64>;
+    /// Sends `files`, each a name and a file opened for reading (see
+    /// `open_files`), to `receiver`, an id from `PeerFound`. Returns the
+    /// transfer's id.
+    fn send(&self, files: &[(&str, Fd<'_>)], receiver: &str) -> zbus::Result<u64>;
 
     /// Cancels transfer `id`, which ends with `SendFailed`.
     fn cancel(&self, id: u64) -> zbus::Result<()>;
@@ -145,6 +151,44 @@ pub fn not_running(e: &zbus::Error) -> bool {
     )
 }
 
+/// The files to send, opened here: the daemon can't open them itself, its
+/// sandbox hides the home folder. Each comes with the name the receiver
+/// sees. Folders are refused: a folder's descriptor would let the daemon
+/// reach its parents.
+pub fn open_files(paths: &[impl AsRef<Path>]) -> Result<Vec<(String, File)>, String> {
+    paths
+        .iter()
+        .map(|path| {
+            let path = path.as_ref();
+            let name = path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .ok_or_else(|| format!("{} has a name that can't be sent.", path.display()))?;
+            let file = File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+            let meta = file
+                .metadata()
+                .map_err(|e| format!("{}: {e}", path.display()))?;
+            if meta.is_dir() {
+                return Err(format!(
+                    "{name} is a folder. Folders can't be sent yet: send the files in it."
+                ));
+            }
+            if !meta.is_file() {
+                return Err(format!("{name} is not a file."));
+            }
+            Ok((name.to_owned(), file))
+        })
+        .collect()
+}
+
+/// `open_files` as `Send` takes them.
+pub fn send_args(files: &[(String, File)]) -> Vec<(&str, Fd<'_>)> {
+    files
+        .iter()
+        .map(|(name, file)| (name.as_str(), Fd::from(file.as_fd())))
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -172,5 +216,21 @@ mod tests {
         assert_eq!(Kind::from_model("iMac21,1"), Kind::Computer);
         assert_eq!(Kind::from_model(""), Kind::Other);
         assert_eq!(Kind::from_model("Watch6,1"), Kind::Other);
+    }
+
+    #[test]
+    fn files_are_opened_and_folders_refused() {
+        let dir = std::env::temp_dir().join(format!("tuxdrop-open-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("photo.jpg");
+        std::fs::write(&file, b"x").unwrap();
+        let opened = open_files(&[&file]).unwrap();
+        assert_eq!(opened[0].0, "photo.jpg");
+        assert_eq!(send_args(&opened)[0].0, "photo.jpg");
+        let e = open_files(&[&dir]).unwrap_err();
+        assert!(e.contains("Folders can't be sent yet"), "{e}");
+        assert!(open_files(&[dir.join("missing")]).is_err());
+        assert!(open_files(&[Path::new("/dev/null")]).is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

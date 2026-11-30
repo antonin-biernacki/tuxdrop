@@ -154,8 +154,16 @@ async fn send(
         Ok(streams) => streams,
         Err(e) => return daemon::failed(&e),
     };
-    let paths: Vec<&str> = files.iter().map(String::as_str).collect();
-    let sent = daemon.send(&paths, &peer.id).await;
+    let opened = match tuxdrop_common::client::open_files(files) {
+        Ok(opened) => opened,
+        Err(message) => {
+            let _ = daemon.browse(0).await;
+            return fail(Outcome::Failed, &message);
+        }
+    };
+    let sent = daemon
+        .send(&tuxdrop_common::client::send_args(&opened), &peer.id)
+        .await;
     // The transfer doesn't need browsing.
     let _ = daemon.browse(0).await;
     let id = match sent {
@@ -233,13 +241,20 @@ async fn send(
     }
 }
 
-/// The paths the daemon wants: absolute and in UTF-8.
+/// The files to send, absolute and in UTF-8, and not folders, which can't
+/// be sent yet. They are opened when sending.
 fn absolute(files: Vec<PathBuf>) -> Result<Vec<String>, String> {
     files
         .into_iter()
         .map(|file| {
             if !file.exists() {
                 return Err(format!("{}: no such file or folder.", file.display()));
+            }
+            if file.is_dir() {
+                return Err(format!(
+                    "{} is a folder. Folders can't be sent yet: send the files in it.",
+                    file.display()
+                ));
             }
             let path =
                 std::path::absolute(&file).map_err(|e| format!("{}: {e}", file.display()))?;
@@ -273,6 +288,12 @@ mod tests {
         let dir = std::env::current_dir().unwrap();
         let files = absolute(vec![PathBuf::from("Cargo.toml")]).unwrap();
         assert_eq!(files, [dir.join("Cargo.toml").to_str().unwrap()]);
+    }
+
+    #[test]
+    fn folders_are_refused() {
+        let e = absolute(vec![PathBuf::from("src")]).unwrap_err();
+        assert!(e.contains("Folders can't be sent yet"), "{e}");
     }
 
     #[test]

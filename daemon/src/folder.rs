@@ -4,8 +4,9 @@
 //! checked and opened before the daemon starts, outside the sandbox:
 //! `tuxdrop-daemon --prepare`, run by `tuxdrop-prepare.service`, resolves
 //! the folder set and points `$XDG_RUNTIME_DIR/tuxdrop/folder` at it. The
-//! daemon's unit makes the target of that link writable
-//! (`ReadWritePaths=`), and the daemon can't move the link. When the setting
+//! daemon's unit mounts the target of that link at
+//! `$XDG_RUNTIME_DIR/tuxdrop-receive` (`BindPaths=`), the only folder it can
+//! write to, and the daemon can't move the link. When the setting
 //! changes, the daemon restarts once idle, so that this runs again.
 
 use std::io;
@@ -18,6 +19,9 @@ use tuxdrop_common::DOWNLOAD_DIR;
 const RUNTIME_DIR: &str = "tuxdrop";
 /// The link to the folder.
 const LINK: &str = "folder";
+/// Under `$XDG_RUNTIME_DIR`: where the daemon's unit mounts the folder,
+/// the home folder being hidden from the daemon.
+const MOUNT: &str = "tuxdrop-receive";
 /// The setting the folder was resolved from.
 const SETTING: &str = "folder-setting";
 /// Why the setting was not used, when it was not.
@@ -70,6 +74,17 @@ pub fn load() -> Result<Folder, String> {
         setting: String::new(),
         problem: None,
     }))
+}
+
+impl Folder {
+    /// Where the daemon writes into the folder: its mount in the sandbox,
+    /// else the folder itself, as when the daemon runs by hand.
+    pub fn written(&self) -> PathBuf {
+        std::env::var_os("XDG_RUNTIME_DIR")
+            .map(|d| PathBuf::from(d).join(MOUNT))
+            .filter(|mount| mount.is_dir())
+            .unwrap_or_else(|| self.path.clone())
+    }
 }
 
 /// The folder for `setting`, created if needed, or `~/TuxDrop` with the

@@ -156,7 +156,8 @@ fn choose_files(
     );
 }
 
-/// The paths the daemon wants: local, absolute and in UTF-8.
+/// The paths of the files to send: local, in UTF-8, and not folders, which
+/// can't be sent yet. The files are opened when sending.
 fn local_paths(files: &[gio::File]) -> Result<Vec<String>, String> {
     files
         .iter()
@@ -167,6 +168,12 @@ fn local_paths(files: &[gio::File]) -> Result<Vec<String>, String> {
                     file.uri()
                 )
             })?;
+            if path.is_dir() {
+                let name = path.file_name().unwrap_or_default().to_string_lossy();
+                return Err(format!(
+                    "{name} is a folder. Folders can't be sent yet: send the files in it."
+                ));
+            }
             path.into_os_string().into_string().map_err(|path| {
                 format!("{} has a name that can't be sent.", path.to_string_lossy())
             })
