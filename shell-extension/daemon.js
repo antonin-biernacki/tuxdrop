@@ -45,6 +45,7 @@ const DaemonXml = `
       <arg type="t" name="id"/>
       <arg type="s" name="reason"/>
     </signal>
+    <property name="Version" type="s" access="read"/>
     <property name="State" type="s" access="read"/>
     <property name="VisibleUntil" type="t" access="read"/>
     <property name="Browsing" type="b" access="read"/>

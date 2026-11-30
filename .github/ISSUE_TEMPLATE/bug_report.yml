@@ -1,0 +1,35 @@
+name: Bug report
+description: Something doesn't work as it should.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Other device
+      description: The device you sent to or received from, if any.
+      placeholder: iPhone 12, iOS 26.1 / Mac / another computer with TuxDrop
+    validations:
+      required: false
+  - type: textarea
+    id: debug
+    attributes:
+      label: Debug info
+      description: In the settings window, About, Debug Information: the copy button.
+      render: text
+    validations:
+      required: false
+  - type: textarea
+    id: log
+    attributes:
+      label: Daemon log
+      description: "The lines around the problem from `journalctl --user -u tuxdrop-daemon`. Check that they hold nothing you want to keep private, such as file names."
+      render: text
+    validations:
+      required: false

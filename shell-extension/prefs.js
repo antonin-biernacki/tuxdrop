@@ -12,11 +12,70 @@ import Gtk from 'gi://Gtk';
 import {ExtensionPreferences, gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import {COMPATIBLE_ADAPTERS, blockers} from './compat.js';
-import {DBUS_NAME, DOWNLOAD_DIR} from './config.js';
+import {DBUS_NAME, DOWNLOAD_DIR, VERSION} from './config.js';
 import {connect} from './daemon.js';
 
 Gio._promisify(Gio.DBusConnection.prototype, 'call');
 Gio._promisify(Gtk.FileDialog.prototype, 'select_folder');
+Gio._promisify(Gio.Subprocess.prototype, 'communicate_utf8_async');
+
+/** owly's project page. */
+const OWLY_URL = 'https://github.com/t4t5/owly';
+
+/**
+ * owly's version, from its command: owlyd doesn't say it on D-Bus.
+ *
+ * @returns {Promise<string>} for example "0.4.3", or "unknown"
+ */
+async function owlyVersion() {
+    try {
+        const proc = Gio.Subprocess.new(['owly', '--version'],
+            Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE);
+        const [out] = await proc.communicate_utf8_async(null, null);
+        const version = out?.trim().replace(/^owly\s+/, '');
+        if (proc.get_successful() && version)
+            return version;
+    } catch (e) {
+        console.debug(`no owly version: ${e.message}`);
+    }
+    return 'unknown';
+}
+
+/**
+ * GNOME Shell's version, from GNOME Shell itself: the preferences run in
+ * the Extensions app.
+ *
+ * @returns {Promise<string>} for example "51.1", or "unknown"
+ */
+async function shellVersion() {
+    try {
+        const reply = await Gio.DBus.session.call(
+            'org.gnome.Shell', '/org/gnome/Shell',
+            'org.freedesktop.DBus.Properties', 'Get',
+            new GLib.Variant('(ss)', ['org.gnome.Shell', 'ShellVersion']),
+            new GLib.VariantType('(v)'), Gio.DBusCallFlags.NONE, -1, null);
+        const [version] = reply.recursiveUnpack();
+        if (version)
+            return version;
+    } catch (e) {
+        console.debug(`no GNOME Shell version: ${e.message}`);
+    }
+    return 'unknown';
+}
+
+/**
+ * The kernel's version, which matters for Wi-Fi drivers.
+ *
+ * @returns {string} for example "7.3.4-300.fc45.x86_64"
+ */
+function kernelVersion() {
+    try {
+        const [, bytes] = GLib.file_get_contents('/proc/sys/kernel/osrelease');
+        return new TextDecoder().decode(bytes).trim();
+    } catch {
+        return 'unknown';
+    }
+}
 
 /** The name nearby devices show, at most one mDNS label. */
 const NAME_MAX_BYTES = 63;
@@ -118,6 +177,7 @@ export default class TuxDropPreferences extends ExtensionPreferences {
         });
         card.add(this._cardGroup());
         window.add(card);
+        window.add(this._aboutPage());
 
         // Created after the window is filled, so that it shows at once.
         this._cancellable = new Gio.Cancellable();
@@ -337,6 +397,112 @@ export default class TuxDropPreferences extends ExtensionPreferences {
             : '';
     }
 
+    _aboutPage() {
+        const url = this.metadata.url;
+        const page = new Adw.PreferencesPage({
+            title: _('About'),
+            icon_name: 'help-about-symbolic',
+        });
+
+        const header = new Adw.PreferencesGroup();
+        const box = new Gtk.Box({
+            orientation: Gtk.Orientation.VERTICAL,
+            spacing: 6,
+            margin_bottom: 12,
+        });
+        box.append(new Gtk.Image({icon_name: 'mail-send-receive-symbolic', pixel_size: 96}));
+        const name = new Gtk.Label({label: 'TuxDrop'});
+        name.add_css_class('title-1');
+        box.append(name);
+        const version = new Gtk.Label({label: VERSION});
+        version.add_css_class('dim-label');
+        box.append(version);
+        const description = new Gtk.Label({
+            label: _('Send and receive files with Apple devices, on top of owly.'),
+            wrap: true,
+            justify: Gtk.Justification.CENTER,
+        });
+        box.append(description);
+        header.add(box);
+        page.add(header);
+
+        const project = new Adw.PreferencesGroup();
+        project.add(this._linkRow(_('Source Code on GitHub'), url));
+        project.add(this._linkRow(_('Report an Issue'),
+            `${url}/issues/new?template=bug_report.yml`));
+        const debug = new Adw.ActionRow({
+            title: _('Debug Information'),
+            subtitle: _('Versions and Wi-Fi card, to paste in an issue. Nothing personal.'),
+        });
+        const copy = new Gtk.Button({
+            icon_name: 'edit-copy-symbolic',
+            tooltip_text: _('Copy'),
+            valign: Gtk.Align.CENTER,
+        });
+        copy.add_css_class('flat');
+        copy.connect('clicked', () => this._copyDebugInfo());
+        debug.add_suffix(copy);
+        debug.activatable_widget = copy;
+        project.add(debug);
+        page.add(project);
+
+        const credits = new Adw.PreferencesGroup({title: _('Credits')});
+        credits.add(this._linkRow(_('Based on owly'), OWLY_URL));
+        credits.add(this._linkRow(_('Contributors'), `${url}/graphs/contributors`));
+        credits.add(this._linkRow(_('MIT License'), `${url}/blob/main/LICENSE`));
+        page.add(credits);
+        return page;
+    }
+
+    _linkRow(title, uri) {
+        const row = new Adw.ActionRow({title, activatable: true});
+        row.add_suffix(new Gtk.Image({icon_name: 'adw-external-link-symbolic'}));
+        row.connect('activated', () => this._openUri(uri));
+        return row;
+    }
+
+    async _copyDebugInfo() {
+        const text = await this._debugInfo();
+        this._window.get_clipboard().set(text);
+        this._toast(_('Debug information copied'));
+    }
+
+    /**
+     * What a bug report needs, to copy into it. Nothing personal: no device
+     * name, host name or path.
+     *
+     * @returns {Promise<string>} one line per item
+     */
+    async _debugInfo() {
+        const running = Boolean(this._daemon?.g_name_owner);
+        const card = running
+            ? this._daemon.get_cached_property('Card')?.recursiveUnpack() ?? {}
+            : {};
+        const cardLine = card.driver
+            ? [
+                card.driver,
+                card.device && `(${card.device})`,
+                card.status,
+                card.mode,
+                card.channel && `channel ${card.channel}`,
+            ].filter(p => p).join(', ')
+            : 'none reported';
+        const daemonLine = running
+            ? `${this._daemon.Version ?? '?'}, ${this._daemon.State ?? '?'}, ` +
+              `compatibility ${this._daemon.Compatibility ?? '?'}`
+            : 'not running';
+        // In English, whatever the language: it goes into an issue.
+        return [
+            `TuxDrop extension: ${VERSION}`,
+            `TuxDrop daemon: ${daemonLine}`,
+            `owly: ${await owlyVersion()}`,
+            `GNOME Shell: ${await shellVersion()}`,
+            `Distribution: ${GLib.get_os_info('PRETTY_NAME') ?? 'unknown'}`,
+            `Kernel: ${kernelVersion()}`,
+            `Wi-Fi card: ${cardLine}`,
+        ].join('\n');
+    }
+
     _cardGroup() {
         const group = new Adw.PreferencesGroup({
             description: _('The card owly uses. It is set in /etc/owly/radio.toml, with the station setting.'),
@@ -354,13 +520,7 @@ export default class TuxDropPreferences extends ExtensionPreferences {
         this._channelRow = row(_('Channel'));
         this._channelsRow = row(_('AirDrop Channels'));
 
-        const adapters = new Adw.ActionRow({
-            title: _('Compatible Adapters'),
-            activatable: true,
-        });
-        adapters.add_suffix(new Gtk.Image({icon_name: 'adw-external-link-symbolic'}));
-        adapters.connect('activated', () => this._openUri(COMPATIBLE_ADAPTERS));
-        group.add(adapters);
+        group.add(this._linkRow(_('Compatible Adapters'), COMPATIBLE_ADAPTERS));
 
         this._syncCard();
         return group;
