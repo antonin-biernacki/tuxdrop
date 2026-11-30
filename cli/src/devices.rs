@@ -17,6 +17,9 @@ pub async fn run(yes: bool) -> Outcome {
         Ok(daemon) => daemon,
         Err(outcome) => return outcome,
     };
+    if let Err(outcome) = daemon::bluetooth_ready(&daemon).await {
+        return outcome;
+    }
     if let Err(outcome) =
         daemon::confirm_wifi(&daemon, tuxdrop_common::wifi::WHILE_SENDING, yes).await
     {

@@ -615,12 +615,6 @@ export default class TuxDropPreferences extends ExtensionPreferences {
         });
         this._settings.bind('warn-wifi-off', wifi, 'active', Gio.SettingsBindFlags.DEFAULT);
         group.add(wifi);
-        const bluetooth = new Adw.SwitchRow({
-            title: _('Warn Before Turning On Bluetooth'),
-            subtitle: _('When paired headphones could connect meanwhile'),
-        });
-        this._settings.bind('warn-bluetooth-on', bluetooth, 'active', Gio.SettingsBindFlags.DEFAULT);
-        group.add(bluetooth);
         return group;
     }
 

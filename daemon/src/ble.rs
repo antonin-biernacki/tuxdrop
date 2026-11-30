@@ -14,11 +14,13 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 use owly_airdrop::proto::ble::{APPLE_COMPANY_ID, Advert, INTERVAL_MS};
 use tuxdrop_common::OBJECT_PATH;
+use zbus::fdo::ManagedObjects;
 use zbus::zvariant::{ObjectPath, OwnedObjectPath, OwnedValue, Value};
 
 const BLUEZ: &str = "org.bluez";
 const MANAGER: &str = "org.bluez.LEAdvertisingManager1";
-const ADAPTER: &str = "org.bluez.Adapter1";
+pub const ADAPTER: &str = "org.bluez.Adapter1";
+const DEVICE: &str = "org.bluez.Device1";
 const PROPERTIES: &str = "org.freedesktop.DBus.Properties";
 
 /// Why the advertisement could not start.
@@ -45,7 +47,7 @@ impl fmt::Display for Error {
 /// Advertises an anonymous advert, with a random tag, on the first adapter
 /// BlueZ offers LE advertising on, until the registration is dropped. An
 /// adapter that was off is turned on, and off again once the daemon's last
-/// advert is withdrawn.
+/// advert is withdrawn, unless a device connected to it meanwhile.
 pub async fn advertise() -> Result<Registration, Error> {
     let conn = zbus::Connection::system()
         .await
@@ -97,26 +99,78 @@ fn next_path() -> Result<OwnedObjectPath, Error> {
 }
 
 async fn find_adapter(conn: &zbus::Connection) -> Result<OwnedObjectPath, Error> {
-    let objects = zbus::fdo::ObjectManagerProxy::builder(conn)
-        .destination(BLUEZ)
-        .and_then(|b| b.path("/"))
-        .map_err(|e| Error::NoAdapter(e.to_string()))?
-        .build()
-        .await
-        .map_err(|e| Error::NoAdapter(e.to_string()))?
-        .get_managed_objects()
+    let objects = managed_objects(conn)
         .await
         .map_err(|e| Error::NoAdapter(e.to_string()))?;
-    let mut adapters: Vec<_> = objects
-        .into_iter()
+    first_adapter(&objects).ok_or_else(|| Error::NoAdapter("BlueZ lists none".into()))
+}
+
+/// Everything BlueZ knows: adapters, and the devices each one paired with
+/// or sees.
+pub async fn managed_objects(conn: &zbus::Connection) -> zbus::Result<ManagedObjects> {
+    Ok(zbus::fdo::ObjectManagerProxy::builder(conn)
+        .destination(BLUEZ)?
+        .path("/")?
+        .build()
+        .await?
+        .get_managed_objects()
+        .await?)
+}
+
+/// The adapter the advert goes on: the first one with LE advertising.
+pub fn first_adapter(objects: &ManagedObjects) -> Option<OwnedObjectPath> {
+    objects
+        .iter()
         .filter(|(_, interfaces)| interfaces.keys().any(|i| i.as_str() == MANAGER))
-        .map(|(path, _)| path)
-        .collect();
-    adapters.sort_by(|a, b| a.as_str().cmp(b.as_str()));
-    adapters
-        .into_iter()
-        .next()
-        .ok_or_else(|| Error::NoAdapter("BlueZ lists none".into()))
+        .map(|(path, _)| path.clone())
+        .min_by(|a, b| a.as_str().cmp(b.as_str()))
+}
+
+/// A property of an object BlueZ lists, if it has it.
+pub fn property<'a>(
+    objects: &'a ManagedObjects,
+    path: &OwnedObjectPath,
+    interface: &str,
+    name: &str,
+) -> Option<&'a OwnedValue> {
+    objects
+        .get(path)?
+        .iter()
+        .find(|(i, _)| i.as_str() == interface)?
+        .1
+        .get(name)
+}
+
+/// The devices BlueZ lists on `adapter`, with their properties.
+pub fn devices<'a>(
+    objects: &'a ManagedObjects,
+    adapter: &'a OwnedObjectPath,
+) -> impl Iterator<Item = &'a HashMap<String, OwnedValue>> {
+    objects.values().filter_map(move |interfaces| {
+        let (_, device) = interfaces.iter().find(|(i, _)| i.as_str() == DEVICE)?;
+        let on = device
+            .get("Adapter")
+            .and_then(|v| ObjectPath::try_from(v.clone()).ok())
+            .is_some_and(|p| p.as_str() == adapter.as_str());
+        on.then_some(device)
+    })
+}
+
+/// A boolean property, false when missing.
+pub fn flag(properties: &HashMap<String, OwnedValue>, name: &str) -> bool {
+    properties
+        .get(name)
+        .and_then(|v| bool::try_from(v).ok())
+        .unwrap_or(false)
+}
+
+/// Whether a device is connected to `adapter`, such as headphones that
+/// connected again once Bluetooth was on.
+async fn something_connected(conn: &zbus::Connection, adapter: &OwnedObjectPath) -> bool {
+    match managed_objects(conn).await {
+        Ok(objects) => devices(&objects, adapter).any(|d| flag(d, "Connected")),
+        Err(_) => false,
+    }
 }
 
 /// The `org.bluez.LEAdvertisement1` object BlueZ reads the advert from.
@@ -222,6 +276,13 @@ async fn power_off(conn: &zbus::Connection) {
     let Some(adapter) = power.turned_on.take() else {
         return;
     };
+    // Turning it off would cut the sound of headphones that connected
+    // meanwhile: Bluetooth stays on, as if the user had turned it on.
+    if something_connected(conn, &adapter).await {
+        power.unblocked = false;
+        tracing::info!("a device connected meanwhile: leaving Bluetooth on");
+        return;
+    }
     if let Err(e) = set_powered(conn, &adapter, false).await {
         tracing::warn!("cannot turn Bluetooth back off: {e}");
     } else {

@@ -5,6 +5,7 @@
 
 include!(concat!(env!("OUT_DIR"), "/ids.rs"));
 
+pub mod bluetooth;
 pub mod client;
 pub mod compat;
 pub mod wifi;

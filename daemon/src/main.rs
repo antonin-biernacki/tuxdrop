@@ -4,6 +4,7 @@
 //! stopped. On the way out, it gives the radio back.
 
 mod ble;
+mod bluetooth;
 mod bookmark;
 mod browse;
 mod compat;
@@ -107,6 +108,7 @@ async fn run() -> Result<ExitCode, String> {
     let sending = send::Sending::new(radio.clone(), browsing.clone(), sent, state_dir()?);
     let compatibility =
         compat::Compatibility::start(notifier(session.clone()), radio.clone()).await;
+    let bluetooth = bluetooth::Bluetooth::start(notifier(session.clone())).await;
     connection
         .object_server()
         .at(
@@ -117,6 +119,7 @@ async fn run() -> Result<ExitCode, String> {
                 browsing: browsing.clone(),
                 sending: sending.clone(),
                 compatibility,
+                bluetooth,
                 folder: folder.clone(),
             },
         )

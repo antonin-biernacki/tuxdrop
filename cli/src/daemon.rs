@@ -79,6 +79,19 @@ pub async fn confirm_wifi(
     }
 }
 
+/// Before looking for devices: stops with one sentence when Bluetooth can't
+/// be used. A daemon that doesn't say counts as usable: browsing then says
+/// what is wrong.
+pub async fn bluetooth_ready(daemon: &DaemonProxy<'_>) -> Result<(), Outcome> {
+    let Ok(state) = daemon.bluetooth().await else {
+        return Ok(());
+    };
+    match tuxdrop_common::bluetooth::blocker(&state) {
+        None => Ok(()),
+        Some(blocker) => Err(fail(Outcome::Failed, &describe(&blocker))),
+    }
+}
+
 /// Says that the daemon stopped, which ends any command that waits on it.
 pub fn stopped() -> Outcome {
     fail(Outcome::Failed, "The TuxDrop service stopped.")

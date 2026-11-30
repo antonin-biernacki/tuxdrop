@@ -23,10 +23,5 @@
       <summary>Warn before turning off Wi-Fi</summary>
       <description>Ask before becoming visible when this turns off the Wi-Fi connection that is up.</description>
     </key>
-    <key name="warn-bluetooth-on" type="b">
-      <default>true</default>
-      <summary>Warn before turning on Bluetooth</summary>
-      <description>Ask before turning on Bluetooth when paired headphones could connect meanwhile.</description>
-    </key>
   </schema>
 </schemalist>

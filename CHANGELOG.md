@@ -9,13 +9,15 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Added
 
-- Settings in GSettings (`io.github.antonin_biernacki.TuxDrop`): the name nearby devices show, the receive folder, and whether to warn before turning off Wi-Fi or turning on Bluetooth. The daemon checks every value it reads, and uses the default instead of a bad one.
+- Settings in GSettings (`io.github.antonin_biernacki.TuxDrop`): the name nearby devices show, the receive folder, and whether to warn before turning off Wi-Fi. The daemon checks every value it reads, and uses the default instead of a bad one.
 - The receive folder can be any folder in the home folder that isn't hidden. The daemon can write only to that folder, and restarts to use a new one once idle. A folder that can't be used is replaced by `~/TuxDrop`, with a notification that says why.
-- Settings window, the extension's preferences, opened from "TuxDrop Settings" at the bottom of the Quick Settings menu or from the Extensions app. General: the name, with the reason shown below it at once when it can't be used, and the receive folder, picked with the folder chooser. Notifications: the two warnings. Wi-Fi Card: the card owly uses, whether owly tested it, its mode and channels, and the same state as the menu, read only.
+- Settings window, the extension's preferences, opened from "TuxDrop Settings" at the bottom of the Quick Settings menu or from the Extensions app. General: the name, with the reason shown below it at once when it can't be used, and the receive folder, picked with the folder chooser. Notifications: the Wi-Fi warning. Wi-Fi Card: the card owly uses, whether owly tested it, its mode and channels, and the same state as the menu, read only.
 - Daemon: property `Card`, what owlyd reports about the card it uses.
 - About page in the settings window: version, links to the source code, the issue form, owly, the contributors and the license, and debug information to copy into a bug report.
 - The receive folder is bookmarked in the sidebar of Files, and the bookmark follows the folder chosen. "Show in the Files Sidebar", in the settings window, turns it off; removing the bookmark in Files turns the switch off.
 - Before taking the radio turns off the Wi-Fi connection that is up, TuxDrop asks: a dialog from the Quick Settings toggle and from the send window (and so Nautilus), with "Don't ask again", and "Continue? [y/N]" in the terminal for `tuxdrop send`, `devices` and `visible`, which take `--yes` not to ask. The settings window brings the question back.
+- Bluetooth is checked before looking for devices: without Bluetooth, or with Bluetooth blocked by a switch or a key, the send window and `tuxdrop send` and `devices` say so in one sentence, with a link to the troubleshooting guide. When it is only off, it is turned on without asking, as before.
+- Daemon: property `Bluetooth`.
 - Bug report form for GitHub issues, with the `bug` label. Only the description is required; blank issues stay possible.
 
 ### Changed
@@ -26,6 +28,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Fixed
 
+- Bluetooth stays on after sending when a device connected to it meanwhile, such as headphones, instead of cutting their sound.
 - Compatibility follows the card owly uses connecting to a Wi-Fi network or leaving it while another card stays connected. "Turns Wi-Fi off" and its warning were wrong until the daemon restarted.
 
 ### Security

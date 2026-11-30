@@ -108,6 +108,12 @@ async fn session(events: &Sender<Event>, commands: &Receiver<Command>) -> Result
         }
         Err(e) => return Err(failed(&e)),
     }
+    // An older daemon doesn't say: browsing then says what is wrong.
+    if let Ok(state) = daemon.bluetooth().await
+        && let Some(blocker) = tuxdrop_common::bluetooth::blocker(&state)
+    {
+        return Err(Event::Blocked(blocker));
+    }
     if tuxdrop_common::wifi::turns_off(&daemon)
         .await
         .map_err(|e| failed(&e))?
