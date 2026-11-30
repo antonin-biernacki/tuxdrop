@@ -13,6 +13,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - The receive folder can be any folder in the home folder that isn't hidden. The daemon can write only to that folder, and restarts to use a new one once idle. A folder that can't be used is replaced by `~/TuxDrop`, with a notification that says why.
 - Settings window, the extension's preferences, opened from "TuxDrop Settings" at the bottom of the Quick Settings menu or from the Extensions app. General: the name, with the reason shown below it at once when it can't be used, and the receive folder, picked with the folder chooser. Notifications: the two warnings. Wi-Fi Card: the card owly uses, whether owly tested it, its mode and channels, and the same state as the menu, read only.
 - Daemon: property `Card`, what owlyd reports about the card it uses.
+- About page in the settings window: version, links to the source code, the issue form, owly, the contributors and the license, and debug information to copy into a bug report.
+- Bug report form for GitHub issues, with the `bug` label. Only the description is required; blank issues stay possible.
 
 ### Changed
 
