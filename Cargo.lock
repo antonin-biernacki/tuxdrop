@@ -1995,6 +1995,7 @@ dependencies = [
 name = "tuxdrop-common"
 version = "0.4.0"
 dependencies = [
+ "gio",
  "zbus",
 ]
 

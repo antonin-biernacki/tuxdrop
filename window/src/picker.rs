@@ -230,6 +230,7 @@ impl Picker {
             Event::Found(peer) => self.found(peer),
             Event::Lost(id) => self.lost(&id),
             Event::Blocked(blocker) => self.blocked(&blocker),
+            Event::TurnsWifiOff => self.confirm_wifi(),
             Event::Failed(message) => self.show_problem(&message, None),
             // Already shown when the receiver was clicked.
             Event::Waiting => {}
@@ -391,6 +392,40 @@ impl Picker {
                     .set_description(Some(&format!("No device yet. {CHECK_DEVICE}")));
             }
         });
+    }
+
+    /// Asks before looking for devices turns off Wi-Fi, unless the user
+    /// said not to. Cancel closes the window.
+    fn confirm_wifi(self: &Rc<Self>) {
+        if !tuxdrop_common::wifi::asks() {
+            let _ = self.commands.try_send(Command::TurnOffWifi);
+            return;
+        }
+        let dialog = adw::AlertDialog::new(
+            Some("Turn Off Wi-Fi?"),
+            Some(tuxdrop_common::wifi::WHILE_SENDING),
+        );
+        let dont_ask = gtk::CheckButton::with_label("Don't ask again");
+        // Below the text, on the left, as in the Quick Settings dialog.
+        dont_ask.set_halign(gtk::Align::Start);
+        dialog.set_extra_child(Some(&dont_ask));
+        dialog.add_responses(&[("cancel", "Cancel"), ("turn-off", "Turn Off Wi-Fi")]);
+        dialog.set_response_appearance("turn-off", adw::ResponseAppearance::Suggested);
+        dialog.set_default_response(Some("turn-off"));
+        dialog.set_close_response("cancel");
+        let weak = Rc::downgrade(self);
+        dialog.connect_response(None, move |_, response| {
+            let Some(picker) = weak.upgrade() else { return };
+            if response == "turn-off" {
+                if dont_ask.is_active() {
+                    tuxdrop_common::wifi::stop_asking();
+                }
+                let _ = picker.commands.try_send(Command::TurnOffWifi);
+            } else {
+                picker.window.close();
+            }
+        });
+        dialog.present(Some(&self.window));
     }
 
     /// Closing during a transfer asks first, since it cancels it.

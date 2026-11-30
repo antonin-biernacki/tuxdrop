@@ -13,6 +13,7 @@ import {gettext as _, ngettext} from 'resource:///org/gnome/shell/extensions/ext
 import {COMPATIBLE_ADAPTERS, blockers} from './compat.js';
 import {DOWNLOAD_DIR} from './config.js';
 import {errorMessage} from './daemon.js';
+import {WifiDialog} from './wifiDialog.js';
 
 const ICON = 'mail-send-receive-symbolic';
 
@@ -29,13 +30,14 @@ const PERIODS = [
 
 const VisibilityToggle = GObject.registerClass(
 class VisibilityToggle extends QuickMenuToggle {
-    _init(daemon, url, openPreferences) {
+    _init(daemon, settings, url, openPreferences) {
         super._init({
             title: _('TuxDrop'),
             iconName: ICON,
             toggleMode: false,
         });
         this._daemon = daemon;
+        this._settings = settings;
         this._helpUrl = `${url}/blob/main/docs/troubleshooting.md`;
         // The period a click on the toggle uses: the last one picked.
         this._period = TEN_MINUTES;
@@ -111,7 +113,33 @@ class VisibilityToggle extends QuickMenuToggle {
         this._setVisible(seconds);
     }
 
-    async _setVisible(seconds) {
+    /**
+     * Becomes visible for `seconds`, after asking when that turns off the
+     * Wi-Fi connection that is up and the user didn't say not to ask.
+     *
+     * @param {number} seconds how long, 0 meaning until turned off
+     */
+    _setVisible(seconds) {
+        const asks = this.state === 'off' && this._daemon.TurnsWifiOff &&
+            this._settings.get_boolean('warn-wifi-off');
+        if (!asks) {
+            this._becomeVisible(seconds);
+            return;
+        }
+        Main.panel.closeQuickSettings();
+        this._dialog?.close();
+        this._dialog = new WifiDialog(askAgain => {
+            if (!askAgain)
+                this._settings.set_boolean('warn-wifi-off', false);
+            this._becomeVisible(seconds);
+        });
+        this._dialog.connect('destroy', () => {
+            this._dialog = null;
+        });
+        this._dialog.open();
+    }
+
+    async _becomeVisible(seconds) {
         try {
             await this._daemon.SetVisibleAsync(seconds);
         } catch (e) {
@@ -215,6 +243,7 @@ class VisibilityToggle extends QuickMenuToggle {
     }
 
     destroy() {
+        this._dialog?.close();
         if (this._ticker) {
             GLib.source_remove(this._ticker);
             this._ticker = 0;
@@ -225,12 +254,12 @@ class VisibilityToggle extends QuickMenuToggle {
 
 export const VisibilityIndicator = GObject.registerClass(
 class VisibilityIndicator extends SystemIndicator {
-    _init(daemon, url, openPreferences) {
+    _init(daemon, settings, url, openPreferences) {
         super._init();
         this._daemon = daemon;
         this._icon = this._addIndicator();
         this._icon.iconName = ICON;
-        this.quickSettingsItems.push(new VisibilityToggle(daemon, url, openPreferences));
+        this.quickSettingsItems.push(new VisibilityToggle(daemon, settings, url, openPreferences));
 
         this._daemon.connectObject(
             'g-properties-changed', () => this._sync(),

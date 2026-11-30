@@ -42,6 +42,9 @@ impl Peer {
 pub enum Event {
     /// The radio can't be used.
     Blocked(Blocker),
+    /// Looking for devices turns off the Wi-Fi connection that is up: to
+    /// confirm with `Command::TurnOffWifi`, or close the window.
+    TurnsWifiOff,
     /// Something failed for good: the daemon's message.
     Failed(String),
     Found(Peer),
@@ -68,6 +71,8 @@ pub enum Command {
     Cancel,
     /// Start again after a failure.
     Retry,
+    /// Go on after `Event::TurnsWifiOff`.
+    TurnOffWifi,
     /// The window closes: cancel the transfer that runs, stop browsing.
     Close,
 }
@@ -102,6 +107,19 @@ async fn session(events: &Sender<Event>, commands: &Receiver<Command>) -> Result
             }
         }
         Err(e) => return Err(failed(&e)),
+    }
+    if tuxdrop_common::wifi::turns_off(&daemon)
+        .await
+        .map_err(|e| failed(&e))?
+    {
+        let _ = events.send(Event::TurnsWifiOff).await;
+        loop {
+            match commands.recv().await {
+                Ok(Command::TurnOffWifi) => break,
+                Ok(Command::Close) | Err(_) => return Ok(()),
+                Ok(_) => {}
+            }
+        }
     }
 
     // Browsing goes on while sending, until the window closes: the list
@@ -226,7 +244,7 @@ async fn session(events: &Sender<Event>, commands: &Receiver<Command>) -> Result
                     }
                     continue;
                 }
-                Ok(Command::Retry) => continue,
+                Ok(Command::Retry | Command::TurnOffWifi) => continue,
                 Ok(Command::Close) | Err(_) => break Ok(()),
             },
         };

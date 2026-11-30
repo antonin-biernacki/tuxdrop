@@ -6,6 +6,7 @@ import Gio from 'gi://Gio';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
+import {DBUS_NAME} from './config.js';
 import {connect} from './daemon.js';
 import {Notifier} from './notifications.js';
 import {VisibilityIndicator} from './visibility.js';
@@ -52,7 +53,7 @@ export default class TuxDropExtension extends Extension {
         if (cancellable.is_cancelled())
             return;
         this._notifier = new Notifier(daemon);
-        this._indicator = new VisibilityIndicator(daemon, this.metadata.url,
+        this._indicator = new VisibilityIndicator(daemon, this.getSettings(DBUS_NAME), this.metadata.url,
             () => this.openPreferences());
         const quickSettings = Main.panel.statusArea.quickSettings;
         quickSettings.addExternalIndicator(this._indicator);
