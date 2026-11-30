@@ -13,6 +13,11 @@
       <summary>Receive folder</summary>
       <description>Absolute path of the folder received files go to. Empty: ~/@DOWNLOAD_DIR@. It must be in the home folder and not hidden. The daemon restarts to use a new folder once it is idle.</description>
     </key>
+    <key name="sidebar-bookmark" type="b">
+      <default>true</default>
+      <summary>Show the receive folder in the Files sidebar</summary>
+      <description>Bookmark the receive folder in GTK's bookmarks, and move the bookmark when the folder changes. Turned off when the user removes the bookmark.</description>
+    </key>
     <key name="warn-wifi-off" type="b">
       <default>true</default>
       <summary>Warn before turning off Wi-Fi</summary>

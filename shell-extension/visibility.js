@@ -63,7 +63,7 @@ class VisibilityToggle extends QuickMenuToggle {
             return {period: period.seconds, item};
         });
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-        this.menu.addAction(_('Open the TuxDrop Folder'), () => this._openFolder());
+        this.menu.addAction(_('Open the Receive Folder'), () => this._openFolder());
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
         this.menu.addAction(_('TuxDrop Settings'), () => {
             Main.panel.closeQuickSettings();
@@ -128,7 +128,9 @@ class VisibilityToggle extends QuickMenuToggle {
     }
 
     _openFolder() {
-        const folder = GLib.build_filenamev([GLib.get_home_dir(), DOWNLOAD_DIR]);
+        // The folder the daemon uses, which may not be the one just set.
+        const folder = this._daemon.ReceiveFolder ||
+            GLib.build_filenamev([GLib.get_home_dir(), DOWNLOAD_DIR]);
         GLib.mkdir_with_parents(folder, 0o755);
         this._openUri(Gio.File.new_for_path(folder).get_uri());
     }

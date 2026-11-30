@@ -39,8 +39,9 @@ pub struct Folder {
 }
 
 /// `tuxdrop-daemon --prepare`: checks the folder set, creates it if needed,
-/// and points the link at it, or at `~/TuxDrop` if it can't be used.
-pub fn prepare() -> Result<(), String> {
+/// and points the link at it, or at `~/TuxDrop` if it can't be used. Then
+/// bookmarks it in the sidebar of Files.
+pub fn prepare(state_dir: &Path) -> Result<(), String> {
     let home = home()?;
     let setting = crate::settings::open()
         .map(|s| s.string("receive-folder").to_string())
@@ -52,6 +53,7 @@ pub fn prepare() -> Result<(), String> {
     let dir = runtime_dir()?;
     write(&dir, &folder).map_err(|e| format!("cannot write to {}: {e}", dir.display()))?;
     tracing::info!("receiving into {}", folder.path.display());
+    crate::bookmark::update(&folder.path, state_dir);
     Ok(())
 }
 
