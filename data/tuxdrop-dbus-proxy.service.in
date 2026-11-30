@@ -25,6 +25,8 @@ ExecStart=@DBUS_PROXY@ \
     --call=org.bluez=org.freedesktop.DBus.Properties.Set@/org/bluez/* \
     --call=org.bluez=org.bluez.LEAdvertisingManager1.RegisterAdvertisement@/org/bluez/* \
     --call=org.bluez=org.bluez.LEAdvertisingManager1.UnregisterAdvertisement@/org/bluez/* \
+    --broadcast=org.bluez=org.freedesktop.DBus.ObjectManager.*@/ \
+    --broadcast=org.bluez=org.freedesktop.DBus.Properties.PropertiesChanged@/org/bluez/* \
     --call=org.freedesktop.hostname1=org.freedesktop.DBus.Properties.Get@/org/freedesktop/hostname1 \
     --call=org.freedesktop.NetworkManager=org.freedesktop.DBus.ObjectManager.GetManagedObjects@/org/freedesktop \
     --call=org.freedesktop.NetworkManager=org.freedesktop.DBus.Properties.Get@/org/freedesktop/NetworkManager/* \

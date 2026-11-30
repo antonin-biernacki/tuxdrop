@@ -7,6 +7,7 @@ use zbus::interface;
 use zbus::object_server::SignalEmitter;
 use zbus::zvariant::{OwnedValue, Value};
 
+use crate::bluetooth::Bluetooth;
 use crate::browse::{self, BrowseError, Browsing};
 use crate::compat::Compatibility;
 use crate::folder::Folder;
@@ -22,6 +23,7 @@ pub struct Daemon {
     pub browsing: Arc<Browsing>,
     pub sending: Arc<Sending>,
     pub compatibility: Arc<Compatibility>,
+    pub bluetooth: Arc<Bluetooth>,
     /// Fixed for the daemon's lifetime: it restarts when the folder
     /// changes.
     pub folder: Folder,
@@ -292,6 +294,14 @@ impl Daemon {
         self.compatibility.report().turns_wifi_off
     }
 
+    /// Where Bluetooth stands for browsing and sending: `ready`, `off`
+    /// (turned on while needed, and off again afterwards), `blocked` (by a
+    /// switch or a key) or `missing` (no adapter, or BlueZ isn't running).
+    #[zbus(property, name = "Bluetooth")]
+    fn bluetooth_state(&self) -> &str {
+        self.bluetooth.state().as_str()
+    }
+
     /// The Wi-Fi card owly uses, from owlyd's report: `interface`,
     /// `driver`, `device` (USB or PCI id), `status` (`tested`...) and
     /// `mode` (`shared`, `exclusive`, `active-monitor`) as strings,
@@ -348,8 +358,8 @@ impl Daemon {
     }
 }
 
-/// Emits `PropertiesChanged` for the properties that follow visibility and
-/// browsing.
+/// Emits `PropertiesChanged` for the properties that follow visibility,
+/// browsing, compatibility and Bluetooth.
 pub async fn emit_changes(emitter: &SignalEmitter<'_>, daemon: &Daemon) {
     let _ = daemon.state_changed(emitter).await;
     let _ = daemon.visible_until_changed(emitter).await;
@@ -358,6 +368,7 @@ pub async fn emit_changes(emitter: &SignalEmitter<'_>, daemon: &Daemon) {
     let _ = daemon.compatibility_reason_changed(emitter).await;
     let _ = daemon.turns_wifi_off_changed(emitter).await;
     let _ = daemon.card_changed(emitter).await;
+    let _ = daemon.bluetooth_changed(emitter).await;
 }
 
 /// What the daemon announces with a signal.

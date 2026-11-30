@@ -72,6 +72,10 @@ pub trait Daemon {
     #[zbus(property)]
     fn turns_wifi_off(&self) -> zbus::Result<bool>;
 
+    /// Where Bluetooth stands: `ready`, `off`, `blocked` or `missing`.
+    #[zbus(property)]
+    fn bluetooth(&self) -> zbus::Result<String>;
+
     /// `off`, `starting` or `visible`.
     #[zbus(property)]
     fn state(&self) -> zbus::Result<String>;

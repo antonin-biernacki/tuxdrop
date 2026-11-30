@@ -1,6 +1,6 @@
 # Troubleshooting
 
-What the TuxDrop toggle says when the computer can't become visible, and what to do. The "Help" entry of the toggle's menu opens the matching section.
+What the TuxDrop toggle says when the computer can't become visible, and what the send window and the `tuxdrop` command say when they can't look for devices, and what to do. The "Help" entry of the toggle's menu, and the "Help" button of the window, open the matching section.
 
 For the exact reason, run `owly doctor` in a terminal, or read the daemon's log:
 
@@ -41,3 +41,18 @@ owly needs a setting or a tool, which only an administrator can add. `owly docto
 - **owly's settings** in `/etc/owly/radio.toml` can't be read: check the file.
 
 See [owly's configuration](https://github.com/t4t5/owly#configuration) for every setting.
+
+## No Bluetooth
+
+Looking for devices and sending need Bluetooth: an iPhone only answers once a Bluetooth advertisement has woken it. Receiving doesn't need it. TuxDrop found no Bluetooth adapter that can advertise, or BlueZ, the Bluetooth service, isn't running.
+
+- Check that the computer has Bluetooth: `bluetoothctl list`.
+- Check that BlueZ runs: `systemctl status bluetooth`.
+- A computer without Bluetooth can use a USB Bluetooth adapter.
+
+## Bluetooth is blocked
+
+A switch, a key or the firmware blocks Bluetooth, and no program can lift it. TuxDrop turns Bluetooth on by itself when it is only off.
+
+- Look for a wireless switch on the computer, or a key with an airplane or a wireless icon.
+- `rfkill list bluetooth` shows "Hard blocked: yes" while it lasts.
