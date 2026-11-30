@@ -6,6 +6,7 @@ extension_conf.set('EXTENSION_UUID', ids['EXTENSION_UUID'])
 extension_conf.set('VERSION', meson.project_version())
 extension_conf.set('DOWNLOAD_DIR', ids['DOWNLOAD_DIR'])
 extension_conf.set('GETTEXT_DOMAIN', meson.project_name())
+extension_conf.set('DAEMON', get_option('prefix') / get_option('libexecdir') / 'tuxdrop-daemon')
 
 foreach name : ['metadata.json', 'config.js']
   configure_file(

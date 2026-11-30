@@ -12,12 +12,13 @@ import Gtk from 'gi://Gtk';
 import {ExtensionPreferences, gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import {COMPATIBLE_ADAPTERS, blockers} from './compat.js';
-import {DBUS_NAME, DOWNLOAD_DIR, VERSION} from './config.js';
+import {DAEMON, DBUS_NAME, DOWNLOAD_DIR, VERSION} from './config.js';
 import {connect} from './daemon.js';
 
 Gio._promisify(Gio.DBusConnection.prototype, 'call');
 Gio._promisify(Gtk.FileDialog.prototype, 'select_folder');
 Gio._promisify(Gio.Subprocess.prototype, 'communicate_utf8_async');
+Gio._promisify(Gio.Subprocess.prototype, 'wait_check_async');
 
 /** owly's project page. */
 const OWLY_URL = 'https://github.com/t4t5/owly';
@@ -187,6 +188,10 @@ export default class TuxDropPreferences extends ExtensionPreferences {
             for (const [object, id] of this._signals)
                 object.disconnect(id);
             this._signals = [];
+            this._bookmarksMonitor?.cancel();
+            if (this._bookmarksTimeout)
+                GLib.source_remove(this._bookmarksTimeout);
+            this._bookmarksTimeout = 0;
             return false;
         });
         this._deviceName = await deviceName();
@@ -273,6 +278,26 @@ export default class TuxDropPreferences extends ExtensionPreferences {
         this._folderHint.add_css_class('dim-label');
         group.add(this._folderHint);
 
+        const bookmark = new Adw.SwitchRow({
+            title: _('Show in the Files Sidebar'),
+        });
+        this._settings.bind('sidebar-bookmark', bookmark, 'active', Gio.SettingsBindFlags.DEFAULT);
+        group.add(bookmark);
+        // The daemon can't write the bookmarks: its program does, outside
+        // its sandbox.
+        this._follow(this._settings, 'changed::sidebar-bookmark', () => this._updateBookmark());
+        // A bookmark removed in Files turns the switch off: checked now,
+        // and when the bookmarks change while the window is open.
+        const bookmarks = Gio.File.new_for_path(
+            GLib.build_filenamev([GLib.get_user_config_dir(), 'gtk-3.0', 'bookmarks']));
+        try {
+            this._bookmarksMonitor = bookmarks.monitor_file(Gio.FileMonitorFlags.WATCH_MOVES, null);
+            this._follow(this._bookmarksMonitor, 'changed', () => this._bookmarksChanged());
+        } catch (e) {
+            console.debug(`not following the bookmarks: ${e.message}`);
+        }
+        this._updateBookmark();
+
         this._follow(this._settings, 'changed::receive-folder', () => this._syncFolder());
         this._syncFolder();
         return group;
@@ -280,6 +305,28 @@ export default class TuxDropPreferences extends ExtensionPreferences {
 
     _follow(object, signal, callback) {
         this._signals.push([object, object.connect(signal, callback)]);
+    }
+
+    _bookmarksChanged() {
+        // Files writes the file in several events: check once they are done.
+        if (this._bookmarksTimeout)
+            GLib.source_remove(this._bookmarksTimeout);
+        this._bookmarksTimeout = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 500, () => {
+            this._bookmarksTimeout = 0;
+            this._updateBookmark();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    async _updateBookmark() {
+        // Written to dconf first, for the program to read it.
+        Gio.Settings.sync();
+        try {
+            const proc = Gio.Subprocess.new([DAEMON, '--bookmark'], Gio.SubprocessFlags.NONE);
+            await proc.wait_check_async(null);
+        } catch (e) {
+            this._toast(_('The sidebar could not be updated: %s').format(e.message));
+        }
     }
 
     _resetButton(tooltip, reset) {

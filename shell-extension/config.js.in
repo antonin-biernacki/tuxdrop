@@ -3,3 +3,6 @@ export const DBUS_NAME = '@APP_ID@';
 export const VERSION = '@VERSION@';
 // The download folder, in the home directory.
 export const DOWNLOAD_DIR = '@DOWNLOAD_DIR@';
+// The daemon's program, which updates the sidebar bookmark when run with
+// --bookmark.
+export const DAEMON = '@DAEMON@';

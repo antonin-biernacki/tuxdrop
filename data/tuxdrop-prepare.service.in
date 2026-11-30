@@ -4,8 +4,8 @@ Documentation=https://github.com/antonin-biernacki/tuxdrop
 
 # Checks the receive folder set, creates it if needed, and points
 # %t/tuxdrop/folder at it, outside the daemon's sandbox: the daemon's unit
-# makes that folder, and only that one, writable. Runs before each start of
-# the daemon.
+# makes that folder, and only that one, writable. Also bookmarks it in the
+# sidebar of Files. Runs before each start of the daemon.
 [Service]
 Type=oneshot
 ExecStart=@DAEMON@ --prepare

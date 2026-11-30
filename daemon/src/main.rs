@@ -4,6 +4,7 @@
 //! stopped. On the way out, it gives the radio back.
 
 mod ble;
+mod bookmark;
 mod browse;
 mod compat;
 mod dbus;
@@ -39,7 +40,14 @@ fn main() -> ExitCode {
     init_logging();
     let result = match std::env::args().nth(1).as_deref() {
         // Run by tuxdrop-prepare.service, outside the sandbox.
-        Some("--prepare") => folder::prepare().map(|()| ExitCode::SUCCESS),
+        Some("--prepare") => state_dir()
+            .and_then(|dir| folder::prepare(&dir))
+            .map(|()| ExitCode::SUCCESS),
+        // Run by the settings window when `sidebar-bookmark` changes.
+        Some("--bookmark") => state_dir().and_then(|dir| {
+            bookmark::update(&folder::load()?.path, &dir);
+            Ok(ExitCode::SUCCESS)
+        }),
         Some(other) => Err(format!("unknown argument {other:?}")),
         None => tokio::runtime::Builder::new_multi_thread()
             .enable_all()
