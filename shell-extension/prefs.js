@@ -201,6 +201,17 @@ export default class TuxDropPreferences extends ExtensionPreferences {
         this._folderRow.add_suffix(choose);
         this._folderRow.activatable_widget = choose;
         group.add(this._folderRow);
+        // Below the row: a new folder waits for the daemon to be idle.
+        this._folderHint = new Gtk.Label({
+            label: _('Used once TuxDrop is no longer visible, searching or sending.'),
+            xalign: 0,
+            wrap: true,
+            margin_top: 6,
+            visible: false,
+        });
+        this._folderHint.add_css_class('caption');
+        this._folderHint.add_css_class('dim-label');
+        group.add(this._folderHint);
 
         this._follow(this._settings, 'changed::receive-folder', () => this._syncFolder());
         this._syncFolder();
@@ -311,7 +322,15 @@ export default class TuxDropPreferences extends ExtensionPreferences {
         this._folderRow.subtitle = GLib.markup_escape_text(shortPath(this._folder()), -1);
         this._folderReset.visible = this._settings.get_string('receive-folder') !== '';
         // The daemon's word on it, which comes after it restarts.
-        const problem = this._daemon?.g_name_owner ? this._daemon.ReceiveFolderProblem : '';
+        const running = Boolean(this._daemon?.g_name_owner);
+        // Only once the daemon is busy: idle, it restarts in 2 s.
+        const busy = running &&
+            (this._daemon.State !== 'off' || this._daemon.Browsing);
+        this._folderHint.visible = busy &&
+            this._settings.get_string('receive-folder') !== this._daemon.ReceiveFolderSetting;
+        const problem = running && !this._folderHint.visible
+            ? this._daemon.ReceiveFolderProblem
+            : '';
         this._folderWarning.visible = Boolean(problem);
         this._folderWarning.tooltip_text = problem
             ? `${problem} ${_('Files go to %s instead.').format(shortPath(this._defaultFolder()))}`

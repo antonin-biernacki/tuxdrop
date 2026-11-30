@@ -26,6 +26,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Fixed
 
+- Visibility asked while the daemon was restarting to use a new receive folder started, then stopped at once. It is now refused with a message to try again in a few seconds, and the settings window says when a new folder waits for TuxDrop to be idle.
 - A program that started the daemon could read `Compatibility` before the daemon's first check, and say that a component is missing. The daemon now checks once before taking its name on the bus.
 
 ## [0.4.0] - 2026-11-28

@@ -6,7 +6,7 @@
 //! dies, owlyd ends the lease when the daemon's bus connection goes away.
 
 use std::future::Future;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use futures_util::StreamExt;
@@ -47,6 +47,9 @@ pub struct Radio {
     generations: AtomicU64,
     /// Whether the daemon holds a lease.
     busy: watch::Sender<bool>,
+    /// Set, under `held`, once the daemon is restarting: no lease is taken
+    /// any more.
+    closed: AtomicBool,
 }
 
 struct Held {
@@ -75,7 +78,20 @@ impl Radio {
             lost: watch::Sender::new(0),
             generations: AtomicU64::new(1),
             busy: watch::Sender::new(false),
+            closed: AtomicBool::new(false),
         })
+    }
+
+    /// Stops taking leases if nobody holds one, so that the daemon can
+    /// restart without a request starting meanwhile. False if a lease is
+    /// held.
+    pub async fn close_if_idle(&self) -> bool {
+        let held = self.held.lock().await;
+        if held.is_some() {
+            return false;
+        }
+        self.closed.store(true, Ordering::Relaxed);
+        true
     }
 
     /// Takes a share of the lease, taking the lease first if nobody holds
@@ -91,6 +107,12 @@ impl Radio {
                 link: h.link.clone(),
                 done: false,
             });
+        }
+        if self.closed.load(Ordering::Relaxed) {
+            return Err(StartError::NotNow(
+                "TuxDrop is restarting to use the new receive folder. Try again in a few seconds."
+                    .into(),
+            ));
         }
         let radio = self.proxy().await?;
         let wifi = wifi::active().await;
