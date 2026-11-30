@@ -1,7 +1,8 @@
 //! Compatibility: whether visibility can work now, from owlyd's `Probe()`.
 //!
-//! Kept up to date when NetworkManager sees a card come or go or its state
-//! change, when owlyd comes or goes, and every minute. While the daemon
+//! Kept up to date when NetworkManager sees a card come or go, its global
+//! state change or a card connect or disconnect, when owlyd comes or goes,
+//! and every minute. While the daemon
 //! holds the radio, the last report stands: the probe would then see the
 //! radio's own changes to Wi-Fi.
 
@@ -249,6 +250,15 @@ async fn events() -> zbus::Result<futures_util::stream::SelectAll<zbus::MessageS
         MatchRule::builder()
             .msg_type(zbus::message::Type::Signal)
             .interface("org.freedesktop.NetworkManager")?
+            .member("StateChanged")?
+            .build(),
+        // A card connecting or disconnecting while another one stays
+        // connected leaves the global state as it was. Every card is
+        // followed, not only owly's: its object path changes each time it
+        // is plugged in, and one probe after the events settle covers them.
+        MatchRule::builder()
+            .msg_type(zbus::message::Type::Signal)
+            .interface("org.freedesktop.NetworkManager.Device")?
             .member("StateChanged")?
             .build(),
         MatchRule::builder()
