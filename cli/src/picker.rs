@@ -7,6 +7,7 @@ use crossterm::event::{Event, EventStream, KeyCode, KeyEventKind, KeyModifiers};
 use crossterm::{cursor, queue, style, terminal};
 use futures_util::StreamExt;
 use tuxdrop_common::client::{DaemonProxy, Kind, PeerFoundStream, PeerLostStream, clean};
+use tuxdrop_common::i18n::gettext;
 
 use crate::send::BROWSE_SECONDS;
 
@@ -16,12 +17,8 @@ const HINT_AFTER: Duration = Duration::from_secs(10);
 /// How often to renew the browse while the user chooses.
 const RENEW_EVERY: Duration = Duration::from_secs(BROWSE_SECONDS as u64 / 2);
 
-const HINT: [&str; 2] = [
-    "No device yet. Check that it is unlocked, with its screen on,",
-    "and that AirDrop is set to Everyone for 10 Minutes.",
-];
-
-/// What a device needs to answer, after saying that none did.
+/// What a device needs to answer, after saying that none did. In English:
+/// translated where it shows.
 pub const CHECK: &str = tuxdrop_common::client::CHECK_DEVICE;
 
 /// A receiver found by browsing. `name` and `kind` are ready to print.
@@ -38,7 +35,7 @@ impl Peer {
         Peer {
             id: id.to_owned(),
             name: if name.is_empty() {
-                "Unnamed device".to_owned()
+                gettext("Unnamed device")
             } else {
                 name
             },
@@ -92,11 +89,15 @@ impl List {
 
     /// The lines to show, without cut to the terminal's width.
     fn lines(&self) -> Vec<String> {
-        let mut lines = vec!["Choose a device and press Enter. Esc cancels.".to_owned()];
+        let mut lines = vec![gettext("Choose a device and press Enter. Esc cancels.")];
         if self.peers.is_empty() {
-            lines.push("  Looking for nearby devices...".to_owned());
+            lines.push(format!("  {}", gettext("Looking for nearby devices...")));
             if self.hint {
-                lines.extend(HINT.iter().map(|l| format!("  {l}")));
+                // On two lines, to fit narrow terminals.
+                let hint = gettext(
+                    "No device yet. Check that it is unlocked, with its screen on,\nand that AirDrop is set to Everyone for 10 Minutes.",
+                );
+                lines.extend(hint.lines().map(|l| format!("  {l}")));
             }
         }
         for (i, peer) in self.peers.iter().enumerate() {
@@ -200,8 +201,11 @@ pub async fn pick(
     draw(&[], drawn)?;
     drop(raw);
     match &chosen {
-        Some(peer) => eprintln!("Sending to {}.", peer.name),
-        None => eprintln!("Cancelled."),
+        Some(peer) => eprintln!(
+            "{}",
+            gettext("Sending to {name}.").replace("{name}", &peer.name)
+        ),
+        None => eprintln!("{}", gettext("Cancelled.")),
     }
     Ok(chosen)
 }

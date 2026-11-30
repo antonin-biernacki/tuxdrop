@@ -36,6 +36,7 @@ custom_target(
     cargo_profile,
     'tuxdrop-daemon',
     '@OUTPUT@',
+    get_option('prefix') / get_option('localedir'),
   ],
   console: true,
   build_always_stale: true,
@@ -55,6 +56,7 @@ custom_target(
     cargo_profile,
     'tuxdrop',
     '@OUTPUT@',
+    get_option('prefix') / get_option('localedir'),
   ],
   console: true,
   build_always_stale: true,
@@ -74,6 +76,7 @@ custom_target(
     cargo_profile,
     'tuxdrop-window',
     '@OUTPUT@',
+    get_option('prefix') / get_option('localedir'),
   ],
   console: true,
   build_always_stale: true,
@@ -82,6 +85,8 @@ custom_target(
   install_dir: get_option('libexecdir'),
 )
 
+i18n = import('i18n')
+subdir('po')
 subdir('data')
 subdir('shell-extension')
 subdir('nautilus')

@@ -38,6 +38,7 @@ const RESTART: u8 = 75;
 const SETTLE: std::time::Duration = std::time::Duration::from_secs(2);
 
 fn main() -> ExitCode {
+    tuxdrop_common::i18n::init();
     init_logging();
     let result = match std::env::args().nth(1).as_deref() {
         // Run by tuxdrop-prepare.service, outside the sandbox.

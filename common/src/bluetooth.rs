@@ -3,6 +3,7 @@
 //! off, the daemon turns it on without asking, since that cuts nothing.
 
 use crate::compat::Blocker;
+use crate::i18n::n_;
 
 const TROUBLESHOOTING: &str = concat!(
     env!("CARGO_PKG_REPOSITORY"),
@@ -15,11 +16,13 @@ const TROUBLESHOOTING: &str = concat!(
 pub fn blocker(state: &str) -> Option<Blocker> {
     let (reason, section) = match state {
         "missing" => (
-            "No Bluetooth found. TuxDrop needs it to look for devices and send.",
+            n_("No Bluetooth found. TuxDrop needs it to look for devices and send."),
             "no-bluetooth",
         ),
         "blocked" => (
-            "Bluetooth is blocked by a switch or a key on this computer. Unblock it to look for devices and send.",
+            n_(
+                "Bluetooth is blocked by a switch or a key on this computer. Unblock it to look for devices and send.",
+            ),
             "bluetooth-is-blocked",
         ),
         _ => return None,

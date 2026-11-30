@@ -14,6 +14,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 use owly_airdrop::proto::ble::{APPLE_COMPANY_ID, Advert, INTERVAL_MS};
 use tuxdrop_common::OBJECT_PATH;
+use tuxdrop_common::i18n::gettext;
 use zbus::fdo::ManagedObjects;
 use zbus::zvariant::{ObjectPath, OwnedObjectPath, OwnedValue, Value};
 
@@ -36,11 +37,18 @@ pub enum Error {
 
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Error::NoAdapter(e) => write!(f, "No Bluetooth adapter to advertise with ({e})."),
-            Error::Off(e) => write!(f, "Bluetooth is off and could not be turned on ({e})."),
-            Error::Failed(e) => write!(f, "Bluetooth advertising failed ({e})."),
-        }
+        let (message, error) = match self {
+            Error::NoAdapter(e) => (
+                gettext("No Bluetooth adapter to advertise with ({error})."),
+                e,
+            ),
+            Error::Off(e) => (
+                gettext("Bluetooth is off and could not be turned on ({error})."),
+                e,
+            ),
+            Error::Failed(e) => (gettext("Bluetooth advertising failed ({error})."), e),
+        };
+        f.write_str(&message.replace("{error}", error))
     }
 }
 

@@ -10,7 +10,8 @@ license = "MIT"
 repository = "https://github.com/antonin-biernacki/tuxdrop"
 
 [workspace.lints.rust]
-unsafe_code = "forbid"
+# Denied, but for setlocale in common/src/i18n.rs.
+unsafe_code = "deny"
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }

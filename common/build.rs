@@ -45,6 +45,12 @@ fn main() {
         format!("/{}", app_id.replace('.', "/"))
     ));
 
+    // Where the translations are installed, given by Meson through
+    // build-aux/cargo-build.sh. A plain `cargo build` uses the system's.
+    println!("cargo::rerun-if-env-changed=TUXDROP_LOCALEDIR");
+    let localedir = env::var("TUXDROP_LOCALEDIR").unwrap_or_else(|_| "/usr/share/locale".into());
+    println!("cargo::rustc-env=TUXDROP_LOCALEDIR={localedir}");
+
     let dest = Path::new(&env::var("OUT_DIR").expect("OUT_DIR is set by cargo")).join("ids.rs");
     fs::write(dest, out).expect("cannot write ids.rs");
 }
