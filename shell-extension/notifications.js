@@ -12,8 +12,8 @@ import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 import {gettext as _, ngettext} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {errorMessage} from './daemon.js';
+import {LOGO} from './icons.js';
 
-const ICON = 'mail-send-receive-symbolic';
 
 /** The longest sender name shown, in characters. */
 const NAME_LENGTH = 64;
@@ -119,7 +119,7 @@ export class Notifier {
 
     get source() {
         if (!this._source) {
-            this._source = new MessageTray.Source({title: _('TuxDrop'), iconName: ICON});
+            this._source = new MessageTray.Source({title: _('TuxDrop'), icon: LOGO});
             this._source.connect('destroy', () => {
                 this._source = null;
             });

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="front" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#a4caee"/>
+      <stop offset="1" stop-color="#99c1f1"/>
+    </linearGradient>
+  </defs>
+  <path fill="#438de6" d="M22 12h20c3.7 0 7 2 8.7 5.4l1.5 3c1.1 2.2 3.4 3.6 5.8 3.6h46c6.6 0 12 5.4 12 12V108c0 5.5-4.5 10-10 10H22c-5.5 0-10-4.5-10-10V22c0-5.5 4.5-10 10-10Z"/>
+  <path fill="#62a0ea" d="M66 36h40c5.5 0 10 4.5 10 10v62c0 5.5-4.5 10-10 10H22c-5.5 0-10-4.5-10-10V54c0-5.5 4.5-10 10-10h28.3c3.3 0 6.4-2.9 8.6-5.1C60.8 37.1 63.2 36 66 36Z"/>
+  <path fill="url(#front)" d="M66 32h40c5.5 0 10 4.5 10 10v64c0 5.5-4.5 10-10 10H22c-5.5 0-10-4.5-10-10V50c0-5.5 4.5-10 10-10h28.3c3.3 0 6.4-2.9 8.6-5.1C60.8 33.1 63.2 32 66 32Z"/>
+  <g fill="#3584e4" transform="translate(44 56) scale(2.5)">
+    <path fill-rule="evenodd" d="M1 8.5A1.5 1.5 0 0 1 2.5 7h2A1.5 1.5 0 0 1 6 8.5v5A1.5 1.5 0 0 1 4.5 15h-2A1.5 1.5 0 0 1 1 13.5ZM2.5 8.5v5h2v-5Z"/>
+    <path fill-rule="evenodd" d="M8 10a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v3H8Zm1.5.5v1h4v-1Z"/>
+    <path d="M7 13.5h9v.5a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1Z"/>
+    <path d="M2.8 3.8C3.9.2 11.1.2 12.2 4.85L10.8 5.15C9.9 1.9 5.1 1.9 4.2 4.2Z"/>
+    <path d="M1.5 3.5h4L3.5 6Z"/>
+    <path d="M9.5 4.5h4L11.5 7Z"/>
+  </g>
+</svg>

@@ -206,3 +206,8 @@ Before each start of the daemon, `tuxdrop-prepare.service` runs `tuxdrop-daemon 
 ## Identifiers
 
 Every public identifier (D-Bus name, application ID, GSettings schema, extension UUID) is derived from `identifiers.env`. Meson reads it at configure time and `common/build.rs` reads it when building the Rust crates.
+
+## Icons
+
+The logo is in `data/icons`: `tuxdrop.svg` in color, `tuxdrop-symbolic.svg` and `tuxdrop-disabled-symbolic.svg` on Adwaita's 16 px grid. Meson installs them in the `hicolor` icon theme as `io.github.antonin_biernacki.TuxDrop.svg`, `-symbolic.svg` and `-disabled-symbolic.svg`, which the send window, its `.desktop` file and its status pages use. The extension ships its own copy and loads it from its folder (`shell-extension/icons.js`), so that it shows even without the theme's: the symbolic icons for the toggle (crossed out while not visible) and the top bar, the color one for notifications and the About page. `tuxdrop-folder.svg` is `~/TuxDrop`'s icon in Files: `tuxdrop-daemon --prepare` sets it as the folder's `metadata::custom-icon-name`, through GIO, only on `~/TuxDrop`, so that a folder the user picked keeps its own. `tuxdrop-sent-symbolic.svg` is the send window's outcome once sent, and `tuxdrop-ten-minutes-symbolic.svg` and `tuxdrop-until-off-symbolic.svg` are the icons of the menu's two periods. The icons are drawn with fills only: GTK's own SVG renderer, which draws symbolic icons, leaves out strokes.
+

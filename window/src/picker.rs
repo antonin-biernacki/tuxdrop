@@ -59,6 +59,14 @@ pub struct Picker {
     search: Cell<u32>,
 }
 
+/// The logo, as the theme's symbolic icons draw it.
+static SYMBOLIC: std::sync::LazyLock<String> =
+    std::sync::LazyLock::new(|| format!("{}-symbolic", tuxdrop_common::APP_ID));
+
+/// A check mark in a circle, once the files are sent.
+static SENT: std::sync::LazyLock<String> =
+    std::sync::LazyLock::new(|| format!("{}-sent-symbolic", tuxdrop_common::APP_ID));
+
 impl Picker {
     pub fn new(
         app: &adw::Application,
@@ -67,7 +75,7 @@ impl Picker {
         commands: Sender<Command>,
     ) -> Rc<Picker> {
         let searching = adw::StatusPage::builder()
-            .icon_name("send-to-symbolic")
+            .icon_name(SYMBOLIC.as_str())
             .title("Looking for Devices")
             .description(LOOKING)
             .child(&spinner())
@@ -127,7 +135,7 @@ impl Picker {
         let cancel = pill("Cancel");
         let transfer_box = column_of(&[spinner().upcast(), cancel.clone().upcast()]);
         let transfer = adw::StatusPage::builder()
-            .icon_name("send-to-symbolic")
+            .icon_name(SYMBOLIC.as_str())
             .child(&transfer_box)
             .build();
 
@@ -257,12 +265,7 @@ impl Picker {
             }
             Event::Done => {
                 let name = self.receiver.borrow().clone();
-                self.show_outcome(
-                    "emblem-ok-symbolic",
-                    "Sent",
-                    &format!("Sent to {name}."),
-                    true,
-                );
+                self.show_outcome(SENT.as_str(), "Sent", &format!("Sent to {name}."), true);
             }
             Event::NotSent(reason) => {
                 if self.cancelling.get() {

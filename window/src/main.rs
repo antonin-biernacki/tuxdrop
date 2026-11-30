@@ -36,6 +36,9 @@ fn main() -> glib::ExitCode {
         .flags(gio::ApplicationFlags::HANDLES_OPEN)
         .build();
 
+    // The logo, for windows whose .desktop file GNOME doesn't match.
+    app.connect_startup(|_| gtk::Window::set_default_icon_name(tuxdrop_common::APP_ID));
+
     let pickers: Pickers = Rc::default();
     {
         let (handle, backends, pickers) = (handle.clone(), backends.clone(), pickers.clone());

@@ -18,6 +18,16 @@ foreach name : ['metadata.json', 'config.js']
 endforeach
 
 install_data(
-  'compat.js', 'daemon.js', 'extension.js', 'notifications.js', 'prefs.js', 'visibility.js', 'wifiDialog.js',
+  'compat.js', 'daemon.js', 'extension.js', 'icons.js', 'notifications.js', 'prefs.js', 'visibility.js',
+  'wifiDialog.js',
   install_dir: extension_dir,
+)
+
+# The logo, also in the icon theme (data/meson.build): the extension keeps
+# its own copy, to show it when installed on its own.
+install_data(
+  '../data/icons/tuxdrop.svg', '../data/icons/tuxdrop-symbolic.svg',
+  '../data/icons/tuxdrop-disabled-symbolic.svg', '../data/icons/tuxdrop-ten-minutes-symbolic.svg',
+  '../data/icons/tuxdrop-until-off-symbolic.svg',
+  install_dir: extension_dir / 'icons',
 )

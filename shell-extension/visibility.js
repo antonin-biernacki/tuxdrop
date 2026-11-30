@@ -13,9 +13,8 @@ import {gettext as _, ngettext} from 'resource:///org/gnome/shell/extensions/ext
 import {COMPATIBLE_ADAPTERS, blockers} from './compat.js';
 import {DOWNLOAD_DIR} from './config.js';
 import {errorMessage} from './daemon.js';
+import {NOT_VISIBLE, TEN_MINUTES_ICON, UNTIL_OFF_ICON, VISIBLE} from './icons.js';
 import {WifiDialog} from './wifiDialog.js';
-
-const ICON = 'mail-send-receive-symbolic';
 
 /** How long "Visible for 10 minutes" lasts, in seconds. */
 const TEN_MINUTES = 600;
@@ -24,8 +23,8 @@ const BLOCKERS = blockers(_);
 
 /** The visibility periods the menu offers, 0 meaning until turned off. */
 const PERIODS = [
-    {seconds: TEN_MINUTES, label: () => _('Visible for 10 Minutes')},
-    {seconds: 0, label: () => _('Visible Until Turned Off')},
+    {seconds: TEN_MINUTES, label: () => _('Visible for 10 Minutes'), icon: TEN_MINUTES_ICON},
+    {seconds: 0, label: () => _('Visible Until Turned Off'), icon: UNTIL_OFF_ICON},
 ];
 
 const VisibilityToggle = GObject.registerClass(
@@ -33,7 +32,7 @@ class VisibilityToggle extends QuickMenuToggle {
     _init(daemon, settings, url, openPreferences) {
         super._init({
             title: _('TuxDrop'),
-            iconName: ICON,
+            gicon: NOT_VISIBLE,
             toggleMode: false,
         });
         this._daemon = daemon;
@@ -43,7 +42,7 @@ class VisibilityToggle extends QuickMenuToggle {
         this._period = TEN_MINUTES;
         this._ticker = 0;
 
-        this.menu.setHeader(ICON, _('TuxDrop'), _('Receive files from nearby Apple devices'));
+        this.menu.setHeader(VISIBLE, _('TuxDrop'), _('Receive files from nearby Apple devices'));
 
         // Why visibility can't be turned on, when it can't.
         this._reasonItem = new PopupMenu.PopupMenuItem('', {reactive: false});
@@ -61,7 +60,7 @@ class VisibilityToggle extends QuickMenuToggle {
         this._reasonSeparator = new PopupMenu.PopupSeparatorMenuItem();
         this.menu.addMenuItem(this._reasonSeparator);
         this._periodItems = PERIODS.map(period => {
-            const item = this.menu.addAction(period.label(), () => this._pick(period.seconds));
+            const item = this.menu.addAction(period.label(), () => this._pick(period.seconds), period.icon);
             return {period: period.seconds, item};
         });
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
@@ -175,6 +174,7 @@ class VisibilityToggle extends QuickMenuToggle {
     _sync() {
         const state = this.state;
         this.checked = state === 'visible' || state === 'starting';
+        this.gicon = this.checked ? VISIBLE : NOT_VISIBLE;
         const blocker = this._blocker;
         // Greyed out, but still opening the menu, which says why.
         if (blocker)
@@ -258,7 +258,7 @@ class VisibilityIndicator extends SystemIndicator {
         super._init();
         this._daemon = daemon;
         this._icon = this._addIndicator();
-        this._icon.iconName = ICON;
+        this._icon.gicon = VISIBLE;
         this.quickSettingsItems.push(new VisibilityToggle(daemon, settings, url, openPreferences));
 
         this._daemon.connectObject(
