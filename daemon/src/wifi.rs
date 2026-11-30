@@ -1,7 +1,7 @@
 //! Giving Wi-Fi back as the user after exclusive mode.
 //!
-//! Adapted from owly's `crates/owly-cli/src/wifi.rs` (MIT, commit 658980a),
-//! until owly offers it in a library.
+//! Adapted from owly's `crates/owly-cli/src/wifi.rs` (MIT), at the commit
+//! `Cargo.toml` pins, until owly offers it in a library.
 //!
 //! owlyd brings the station's connection back up after exclusive mode, but
 //! as root. A password kept in the user's keyring is only handed to that

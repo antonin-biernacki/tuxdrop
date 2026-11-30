@@ -598,6 +598,7 @@ export default class TuxDropPreferences extends ExtensionPreferences {
             'shared': _('Shared: Wi-Fi stays connected'),
             'exclusive': _('Exclusive: Wi-Fi on this card turns off while TuxDrop is visible'),
             'active-monitor': _('Exclusive: Wi-Fi on this card turns off while TuxDrop is visible'),
+            'concurrent': _('Concurrent: Wi-Fi stays connected, TuxDrop uses a channel of its own'),
         };
         show(this._modeRow, card.mode && (modes[card.mode] ?? card.mode));
         show(this._channelRow, card.channel ? String(card.channel) : '');
