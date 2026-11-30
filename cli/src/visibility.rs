@@ -60,14 +60,13 @@ pub async fn status() -> Outcome {
     Outcome::Success
 }
 
-pub async fn visible(seconds: u32) -> Outcome {
+pub async fn visible(seconds: u32, yes: bool) -> Outcome {
     let daemon = match daemon::ready().await {
         Ok(daemon) => daemon,
         Err(outcome) => return outcome,
     };
-    let was_off = matches!(visibility(&daemon).await, Ok(Visibility::Off));
-    if was_off && daemon.turns_wifi_off().await.unwrap_or(false) {
-        eprintln!("{WIFI_OFF}");
+    if let Err(outcome) = daemon::confirm_wifi(&daemon, WIFI_OFF, yes).await {
+        return outcome;
     }
     if let Err(e) = daemon.set_visible(seconds).await {
         return daemon::failed(&e);
@@ -101,7 +100,7 @@ pub async fn stop() -> Outcome {
 }
 
 /// The same sentence as in the Quick Settings menu.
-const WIFI_OFF: &str = "Your Wi-Fi turns off while TuxDrop is visible, and comes back afterwards.";
+const WIFI_OFF: &str = tuxdrop_common::wifi::WHILE_VISIBLE;
 
 enum Visibility {
     Off,

@@ -12,11 +12,16 @@ use crate::picker::{CHECK, Peer};
 /// How long `tuxdrop devices` looks.
 pub const SECONDS: u32 = 10;
 
-pub async fn run() -> Outcome {
+pub async fn run(yes: bool) -> Outcome {
     let daemon = match daemon::ready().await {
         Ok(daemon) => daemon,
         Err(outcome) => return outcome,
     };
+    if let Err(outcome) =
+        daemon::confirm_wifi(&daemon, tuxdrop_common::wifi::WHILE_SENDING, yes).await
+    {
+        return outcome;
+    }
     // Subscribe before browsing, so that no device is missed.
     let mut found = match daemon.receive_peer_found().await {
         Ok(found) => found,

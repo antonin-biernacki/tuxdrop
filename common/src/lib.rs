@@ -7,6 +7,7 @@ include!(concat!(env!("OUT_DIR"), "/ids.rs"));
 
 pub mod client;
 pub mod compat;
+pub mod wifi;
 
 /// Well-known name of the session daemon on the session bus.
 pub const DBUS_NAME: &str = APP_ID;

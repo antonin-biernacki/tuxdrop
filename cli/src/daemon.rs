@@ -46,6 +46,39 @@ pub fn describe(blocker: &Blocker) -> String {
     }
 }
 
+/// Before taking the radio: when that turns off the Wi-Fi connection that
+/// is up, says so, and asks first in a terminal, unless `yes` or the
+/// setting says not to. Never a window: this is the command line. Without a
+/// terminal, as in a script, it only says so.
+pub async fn confirm_wifi(
+    daemon: &DaemonProxy<'_>,
+    sentence: &str,
+    yes: bool,
+) -> Result<(), Outcome> {
+    use std::io::{BufRead, IsTerminal, Write};
+    if !tuxdrop_common::wifi::turns_off(daemon)
+        .await
+        .unwrap_or(false)
+    {
+        return Ok(());
+    }
+    let interactive = std::io::stdin().is_terminal() && std::io::stderr().is_terminal();
+    if yes || !interactive || !tuxdrop_common::wifi::asks() {
+        eprintln!("{sentence}");
+        return Ok(());
+    }
+    eprint!("{sentence}\nContinue? [y/N] ");
+    let _ = std::io::stderr().flush();
+    let mut answer = String::new();
+    let _ = std::io::stdin().lock().read_line(&mut answer);
+    if matches!(answer.trim().to_lowercase().as_str(), "y" | "yes") {
+        Ok(())
+    } else {
+        eprintln!("Cancelled. Use --yes not to be asked, or turn the warning off in the settings.");
+        Err(Outcome::Cancelled)
+    }
+}
+
 /// Says that the daemon stopped, which ends any command that waits on it.
 pub fn stopped() -> Outcome {
     fail(Outcome::Failed, "The TuxDrop service stopped.")

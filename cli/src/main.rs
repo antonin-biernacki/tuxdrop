@@ -38,7 +38,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Send files or folders to a nearby device
+    /// Send files to a nearby device
     #[command(after_help = "\
 Without --to, the devices found are listed as they answer: choose one with
 the arrow keys and Enter. Ctrl-C cancels.
@@ -57,15 +57,22 @@ Exit status:
         /// Send to the device called exactly NAME, case included, without a list
         #[arg(long, value_name = "NAME")]
         to: Option<String>,
-        /// The files and folders to send
+        /// The files to send. Folders can't be sent yet
         #[arg(required = true, value_name = "FILE")]
         files: Vec<PathBuf>,
+        /// Don't ask before turning off Wi-Fi
+        #[arg(short, long)]
+        yes: bool,
     },
     /// List the devices nearby, by the name --to expects
     #[command(after_help = "\
 Looks for 10 seconds. Each device shows once, by its name, then its kind in
 brackets when known. Ctrl-C stops early.")]
-    Devices,
+    Devices {
+        /// Don't ask before turning off Wi-Fi
+        #[arg(short, long)]
+        yes: bool,
+    },
     /// Say whether TuxDrop can work, and whether this computer is visible
     Status,
     /// Become visible to nearby devices, so that they can send here
@@ -80,6 +87,9 @@ when it ends.")]
         /// Stay visible until tuxdrop stop
         #[arg(long, conflicts_with = "duration")]
         until_off: bool,
+        /// Don't ask before turning off Wi-Fi
+        #[arg(short, long)]
+        yes: bool,
     },
     /// Stop being visible
     Stop,
@@ -98,19 +108,20 @@ fn main() -> ExitCode {
         }
     };
     let outcome = match cli.command {
-        Command::Send { to, files } => runtime.block_on(send::run(files, to)),
-        Command::Devices => runtime.block_on(devices::run()),
+        Command::Send { to, files, yes } => runtime.block_on(send::run(files, to, yes)),
+        Command::Devices { yes } => runtime.block_on(devices::run(yes)),
         Command::Status => runtime.block_on(visibility::status()),
         Command::Visible {
             duration,
             until_off,
+            yes,
         } => {
             let seconds = if until_off {
                 0
             } else {
                 duration.unwrap_or(visibility::DEFAULT_SECONDS)
             };
-            runtime.block_on(visibility::visible(seconds))
+            runtime.block_on(visibility::visible(seconds, yes))
         }
         Command::Stop => runtime.block_on(visibility::stop()),
     };

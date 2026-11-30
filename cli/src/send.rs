@@ -22,7 +22,7 @@ const FIND_TIMEOUT: Duration = Duration::from_secs(30);
 /// How long the outcome of a cancel can take before giving up on it.
 const CANCEL_TIMEOUT: Duration = Duration::from_secs(10);
 
-pub async fn run(files: Vec<PathBuf>, to: Option<String>) -> Outcome {
+pub async fn run(files: Vec<PathBuf>, to: Option<String>, yes: bool) -> Outcome {
     let files = match absolute(files) {
         Ok(files) => files,
         Err(message) => return fail(Outcome::Usage, &message),
@@ -39,6 +39,11 @@ pub async fn run(files: Vec<PathBuf>, to: Option<String>) -> Outcome {
         Ok(daemon) => daemon,
         Err(outcome) => return outcome,
     };
+    if let Err(outcome) =
+        daemon::confirm_wifi(&daemon, tuxdrop_common::wifi::WHILE_SENDING, yes).await
+    {
+        return outcome;
+    }
     // Subscribe before browsing, so that no receiver is missed.
     let (mut found, mut lost) = match subscribe_peers(&daemon).await {
         Ok(streams) => streams,

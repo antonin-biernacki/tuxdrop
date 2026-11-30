@@ -19,7 +19,8 @@ class WifiDialog extends ModalDialog.ModalDialog {
         super._init({destroyOnClose: true});
         this.contentLayout.add_child(new Dialog.MessageDialogContent({
             title: _('Turn Off Wi-Fi?'),
-            description: _('This Wi-Fi card leaves your network while TuxDrop is visible. Your connection comes back when TuxDrop stops being visible.'),
+            // The same words as the send window's (common/src/wifi.rs).
+            description: _('Your Wi-Fi turns off while TuxDrop is visible, and comes back afterwards.'),
         }));
         this._dontAsk = new CheckBox(_("Don't ask again"));
         this.contentLayout.add_child(this._dontAsk);

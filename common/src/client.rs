@@ -76,6 +76,10 @@ pub trait Daemon {
     #[zbus(property)]
     fn state(&self) -> zbus::Result<String>;
 
+    /// Whether browsing is starting or running.
+    #[zbus(property)]
+    fn browsing(&self) -> zbus::Result<bool>;
+
     /// When visibility ends, in seconds since the Unix epoch. 0 when off,
     /// or when visible until `Stop`.
     #[zbus(property)]
