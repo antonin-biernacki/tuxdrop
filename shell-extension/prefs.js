@@ -14,6 +14,7 @@ import {ExtensionPreferences, gettext as _} from 'resource:///org/gnome/Shell/Ex
 import {COMPATIBLE_ADAPTERS, blockers} from './compat.js';
 import {DAEMON, DBUS_NAME, DOWNLOAD_DIR, VERSION} from './config.js';
 import {connect} from './daemon.js';
+import {LOGO} from './icons.js';
 
 Gio._promisify(Gio.DBusConnection.prototype, 'call');
 Gio._promisify(Gtk.FileDialog.prototype, 'select_folder');
@@ -457,7 +458,7 @@ export default class TuxDropPreferences extends ExtensionPreferences {
             spacing: 6,
             margin_bottom: 12,
         });
-        box.append(new Gtk.Image({icon_name: 'mail-send-receive-symbolic', pixel_size: 96}));
+        box.append(new Gtk.Image({gicon: LOGO, pixel_size: 96}));
         const name = new Gtk.Label({label: 'TuxDrop'});
         name.add_css_class('title-1');
         box.append(name);

@@ -40,7 +40,7 @@ pub struct Folder {
 
 /// `tuxdrop-daemon --prepare`: checks the folder set, creates it if needed,
 /// and points the link at it, or at `~/TuxDrop` if it can't be used. Then
-/// bookmarks it in the sidebar of Files.
+/// bookmarks it in the sidebar of Files, and gives `~/TuxDrop` its icon.
 pub fn prepare(state_dir: &Path) -> Result<(), String> {
     let home = home()?;
     let setting = crate::settings::open()
@@ -54,7 +54,28 @@ pub fn prepare(state_dir: &Path) -> Result<(), String> {
     write(&dir, &folder).map_err(|e| format!("cannot write to {}: {e}", dir.display()))?;
     tracing::info!("receiving into {}", folder.path.display());
     crate::bookmark::update(&folder.path, state_dir);
+    let default = home.join(DOWNLOAD_DIR);
+    if default.is_dir() {
+        set_folder_icon(&default);
+    }
     Ok(())
+}
+
+/// Gives `~/TuxDrop` TuxDrop's folder icon in Files, as Downloads or Music
+/// have theirs, through GIO's metadata. A folder the user picked keeps its
+/// own icon.
+fn set_folder_icon(path: &Path) {
+    use gio::prelude::*;
+    let name = format!("{}-folder", tuxdrop_common::APP_ID);
+    let result = gio::File::for_path(path).set_attribute_string(
+        "metadata::custom-icon-name",
+        &name,
+        gio::FileQueryInfoFlags::NONE,
+        gio::Cancellable::NONE,
+    );
+    if let Err(e) = result {
+        tracing::debug!("cannot set the icon of {}: {e}", path.display());
+    }
 }
 
 /// The folder `--prepare` chose. Without it, as when the daemon runs by

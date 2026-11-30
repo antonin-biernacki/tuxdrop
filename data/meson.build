@@ -67,6 +67,22 @@ configure_file(
   install_dir: get_option('datadir') / 'dbus-1' / 'services',
 )
 
+# The logo, in the icon theme under the application id, where GNOME finds
+# it for the send window and its .desktop file.
+icon_dir = get_option('datadir') / 'icons' / 'hicolor'
+install_data('icons/tuxdrop.svg', install_dir: icon_dir / 'scalable' / 'apps', rename: ids['APP_ID'] + '.svg')
+install_data(
+  'icons/tuxdrop-symbolic.svg', 'icons/tuxdrop-disabled-symbolic.svg', 'icons/tuxdrop-sent-symbolic.svg',
+  install_dir: icon_dir / 'symbolic' / 'apps',
+  rename: [
+    ids['APP_ID'] + '-symbolic.svg',
+    ids['APP_ID'] + '-disabled-symbolic.svg',
+    ids['APP_ID'] + '-sent-symbolic.svg',
+  ],
+)
+# ~/TuxDrop's icon in Files, set by `tuxdrop-daemon --prepare`.
+install_data('icons/tuxdrop-folder.svg', install_dir: icon_dir / 'scalable' / 'places', rename: ids['APP_ID'] + '-folder.svg')
+
 # The receiver picker. Its name has to be its application id for GNOME to
 # match its window. Hidden from the app grid: it is opened with files.
 desktop_file = configure_file(

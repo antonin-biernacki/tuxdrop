@@ -1,5 +1,7 @@
 # TuxDrop
 
+<img src="data/icons/tuxdrop.svg" width="96" alt="TuxDrop logo: a phone and a laptop, linked by an arc with an arrow at each end">
+
 TuxDrop brings AirDrop-compatible file sharing to the GNOME desktop. It adds a Quick Settings toggle to become visible, a "Send with TuxDrop" entry in Nautilus and notifications to accept incoming files, on top of [owly](https://github.com/t4t5/owly).
 
 **Status: pre-alpha.** Receiving from an iPhone works from the GNOME desktop, with a Quick Settings toggle and notifications. Sending works from Nautilus and from the terminal. Settings are in a window opened from the toggle's menu. There is no translation yet. See the [roadmap](docs/roadmap.md).
