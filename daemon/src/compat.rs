@@ -17,6 +17,7 @@ use zbus::MatchRule;
 use crate::radio::Radio;
 use crate::visibility::Notify;
 use crate::wifi;
+use tuxdrop_common::i18n::gettext;
 
 /// How often the report is refreshed without any event.
 const REFRESH: Duration = Duration::from_secs(60);
@@ -286,9 +287,9 @@ async fn probe() -> Report {
         Ok(json) => json,
         Err(e) => {
             let reason = if api::unreachable(&e) {
-                "owly is not installed, or its owlyd service is not running.".into()
+                gettext("owly is not installed, or its owlyd service is not running.")
             } else {
-                format!("owlyd did not answer: {e}")
+                gettext("owlyd did not answer: {error}").replace("{error}", &e.to_string())
             };
             return Report {
                 state: State::Unavailable,
@@ -303,7 +304,8 @@ async fn probe() -> Report {
         Err(e) => {
             return Report {
                 state: State::Unavailable,
-                reason: format!("owlyd's report can't be read: {e}"),
+                reason: gettext("owlyd's report can't be read: {error}")
+                    .replace("{error}", &e.to_string()),
                 turns_wifi_off: false,
                 card: Card::default(),
             };

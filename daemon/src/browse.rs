@@ -34,6 +34,7 @@ use crate::ble;
 use crate::radio::{Hold, Radio, StartError};
 use crate::receive;
 use crate::visibility::Notify;
+use tuxdrop_common::i18n::gettext;
 
 /// Apple's receivers listen here, and an AWDL peer with no mDNS is tried
 /// here (owly's docs/SPEC.md, MDNS-1 and DISC-5).
@@ -214,9 +215,9 @@ impl Browsing {
                 Ok(started) if inner.stop_starting => Ok(Some((started, None))),
                 Ok(started) if started.1.is_gone() => Ok(Some((
                     started,
-                    Some(BrowseError::Radio(StartError::NoRadio(
-                        "The radio went down.".into(),
-                    ))),
+                    Some(BrowseError::Radio(StartError::NoRadio(gettext(
+                        "The radio went down.",
+                    )))),
                 ))),
                 Ok((sender, hold, advert)) => {
                     tracing::info!(

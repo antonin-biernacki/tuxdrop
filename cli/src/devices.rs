@@ -8,6 +8,7 @@ use futures_util::StreamExt;
 use crate::Outcome;
 use crate::daemon::{self, stopped};
 use crate::picker::{CHECK, Peer};
+use tuxdrop_common::i18n::gettext;
 
 /// How long `tuxdrop devices` looks.
 pub const SECONDS: u32 = 10;
@@ -33,7 +34,11 @@ pub async fn run(yes: bool) -> Outcome {
     if let Err(e) = daemon.browse(SECONDS).await {
         return daemon::failed(&e);
     }
-    eprintln!("Looking for nearby devices for {SECONDS} s...");
+    eprintln!(
+        "{}",
+        gettext("Looking for nearby devices for {seconds} s...")
+            .replace("{seconds}", &SECONDS.to_string())
+    );
 
     // Each device once, even if it is found again under a new name.
     let mut seen = HashSet::new();
@@ -74,7 +79,10 @@ pub async fn run(yes: bool) -> Outcome {
         }
     }
     if seen.is_empty() {
-        eprintln!("No device found. {CHECK}");
+        eprintln!(
+            "{}",
+            gettext("No device found. {check}").replace("{check}", &gettext(CHECK))
+        );
     }
     Outcome::Success
 }

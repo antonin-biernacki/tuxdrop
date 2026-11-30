@@ -15,6 +15,7 @@ use owlyd::api::{self, LinkInfo, RadioProxy};
 use tokio::sync::watch;
 
 use crate::wifi;
+use tuxdrop_common::i18n::gettext;
 
 /// Why the radio could not be taken, mapped to the session API's errors.
 #[derive(Debug)]
@@ -109,10 +110,9 @@ impl Radio {
             });
         }
         if self.closed.load(Ordering::Relaxed) {
-            return Err(StartError::NotNow(
-                "TuxDrop is restarting to use the new receive folder. Try again in a few seconds."
-                    .into(),
-            ));
+            return Err(StartError::NotNow(gettext(
+                "TuxDrop is restarting to use the new receive folder. Try again in a few seconds.",
+            )));
         }
         let radio = self.proxy().await?;
         let wifi = wifi::active().await;
@@ -297,9 +297,10 @@ fn start_error(e: zbus::Error) -> StartError {
         Some(("NotNow", m)) => StartError::NotNow(m),
         Some(("NotAuthorized", m)) => StartError::NotAuthorized(m),
         Some((_, m)) => StartError::NoRadio(m),
-        None if api::unreachable(&e) => {
-            StartError::Unavailable(format!("owlyd can't be reached ({e}). Is owly installed?"))
-        }
+        None if api::unreachable(&e) => StartError::Unavailable(
+            gettext("owlyd can't be reached ({error}). Is owly installed?")
+                .replace("{error}", &e.to_string()),
+        ),
         None => StartError::NoRadio(e.to_string()),
     }
 }

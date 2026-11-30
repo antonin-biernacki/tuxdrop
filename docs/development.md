@@ -4,7 +4,7 @@ How to build TuxDrop, install it in your home directory and try the GNOME Shell 
 
 ## Requirements
 
-- Rust 1.88 or later, Meson 1.4 or later, Ninja, Node.js and npm (to lint the extension).
+- Rust 1.88 or later, Meson 1.4 or later, Ninja, gettext, Node.js and npm (to lint the extension).
 - GTK 4.12 and libadwaita 1.6 or later, with their development files: `sudo dnf install gtk4-devel libadwaita-devel` on Fedora.
 - On Fedora, `mutter-devkit` to run GNOME Shell in a window: `sudo dnf install meson mutter-devkit`.
 - owly installed, with its `owlyd` service.
@@ -29,7 +29,8 @@ This installs:
 | systemd user services | `~/.local/share/systemd/user/`: `tuxdrop-daemon.service`, and `tuxdrop-dbus-proxy.service` and `tuxdrop-prepare.service`, started with it |
 | D-Bus activation file | `~/.local/share/dbus-1/services/` |
 | GSettings schema | `~/.local/share/glib-2.0/schemas/`, compiled by `meson install` |
-| GNOME Shell extension | `~/.local/share/gnome-shell/extensions/tuxdrop@antonin-biernacki.github.io/` |
+| GNOME Shell extension | `~/.local/share/gnome-shell/extensions/tuxdrop@antonin-biernacki.github.io/`, with `locale` linking to the translations |
+| Translations | `~/.local/share/locale/<language>/LC_MESSAGES/tuxdrop.mo` |
 
 The first D-Bus call to the daemon's name starts it. Its logs are in `journalctl --user -u tuxdrop-daemon`. After a change, run `meson install -C build` again, then `systemctl --user restart tuxdrop-daemon` for the daemon.
 
@@ -54,3 +55,24 @@ JavaScript errors show in the terminal that started the nested shell. Before a c
 npm ci
 npm run lint
 ```
+
+## Translations
+
+The texts are written in English in the sources, and translated with gettext in one domain, `tuxdrop`, for every component. `po/` holds one `.po` file per language, listed in `po/LINGUAS`; `po/POTFILES` lists the source files with texts to translate. Meson builds and installs them.
+
+| Component | Marks a text with |
+|---|---|
+| Rust (daemon, window, command) | `gettext("...")` and `ngettext(...)` from `tuxdrop_common::i18n`, and `n_("...")` for a constant, translated with `gettext` where it shows. Values go in named placeholders, `{name}`, replaced after translating |
+| GNOME Shell extension | `_('...')` and `ngettext(...)` from GNOME Shell, with `%s` and `%d` |
+| Nautilus extension | `_('...')` |
+
+The command's help is set in `cli/src/main.rs` (`command`), not in doc comments, so that it can be translated. clap's own error messages stay in English.
+
+After changing texts, update the template, then each translation, and fill in what is new or marked `fuzzy`:
+
+```bash
+meson compile -C build tuxdrop-pot
+meson compile -C build tuxdrop-update-po
+```
+
+To add a language, add its code to `po/LINGUAS` and create its file from the template with `msginit -i po/tuxdrop.pot -o po/<language>.po -l <language>`. `meson test` checks each translation with `msgfmt --check`. To see the interface in a language, the daemon and GNOME Shell take it from the session: log out and in again after changing it.

@@ -17,13 +17,23 @@ const TROUBLESHOOTING: &str = concat!(
     "/blob/main/docs/troubleshooting.md"
 );
 
+use crate::i18n::{gettext, n_};
+
 /// Why the radio can't be used, and where to read more.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Blocker {
+    /// In English: `Blocker::message` translates it.
     pub reason: &'static str,
     /// A page that helps: a section of `docs/troubleshooting.md`, or the
     /// list of compatible adapters.
     pub help: Option<String>,
+}
+
+impl Blocker {
+    /// The reason, translated.
+    pub fn message(&self) -> String {
+        gettext(self.reason)
+    }
 }
 
 /// What blocks the radio for `state`, a `Compatibility` word or
@@ -34,26 +44,34 @@ pub fn blocker(state: &str) -> Option<Blocker> {
     let adapters = || Some(COMPATIBLE_ADAPTERS.to_owned());
     let (reason, help) = match state {
         NOT_RUNNING => (
-            "The TuxDrop service isn't running. Try reinstalling TuxDrop.",
+            n_("The TuxDrop service isn't running. Try reinstalling TuxDrop."),
             section("the-service-isnt-running"),
         ),
         "unavailable" => (
-            "A component TuxDrop needs is missing. Try reinstalling TuxDrop.",
+            n_("A component TuxDrop needs is missing. Try reinstalling TuxDrop."),
             section("a-component-is-missing"),
         ),
         "no-card" => (
-            "No Wi-Fi card found. TuxDrop needs a compatible one.",
+            n_("No Wi-Fi card found. TuxDrop needs a compatible one."),
             adapters(),
         ),
-        "card-unplugged" => ("The Wi-Fi card set up for TuxDrop isn't plugged in.", None),
-        "card-unsupported" => ("This Wi-Fi card doesn't work with TuxDrop yet.", adapters()),
-        "wifi-disconnected" => ("Connect to a Wi-Fi network to use TuxDrop.", None),
+        "card-unplugged" => (
+            n_("The Wi-Fi card set up for TuxDrop isn't plugged in."),
+            None,
+        ),
+        "card-unsupported" => (
+            n_("This Wi-Fi card doesn't work with TuxDrop yet."),
+            adapters(),
+        ),
+        "wifi-disconnected" => (n_("Connect to a Wi-Fi network to use TuxDrop."), None),
         "wrong-network" => (
-            "TuxDrop can't work on this Wi-Fi network. Try another network, or use a compatible USB Wi-Fi adapter.",
+            n_(
+                "TuxDrop can't work on this Wi-Fi network. Try another network, or use a compatible USB Wi-Fi adapter.",
+            ),
             section("not-on-this-network"),
         ),
         "needs-setup" => (
-            "TuxDrop needs a little setup on this computer.",
+            n_("TuxDrop needs a little setup on this computer."),
             section("needs-setup"),
         ),
         _ => return None,

@@ -15,6 +15,7 @@ use crate::radio::StartError;
 use crate::receive::{Inbox, Notice};
 use crate::send::{self, SendError, Sending};
 use crate::visibility::Visibility;
+use tuxdrop_common::i18n::gettext;
 
 /// The object served at `tuxdrop_common::OBJECT_PATH`.
 pub struct Daemon {
@@ -71,7 +72,7 @@ impl From<StartError> for Error {
             StartError::NoRadio(m) => Error::NoRadio(m),
             StartError::NotAuthorized(m) => Error::NotAuthorized(m),
             StartError::Unavailable(m) => Error::Unavailable(m),
-            StartError::Cancelled => Error::Failed("Stopped while starting.".into()),
+            StartError::Cancelled => Error::Failed(gettext("Stopped while starting.")),
         }
     }
 }
@@ -158,9 +159,9 @@ impl Daemon {
         if self.sending.cancel(id) {
             Ok(())
         } else {
-            Err(Error::UnknownTransfer(format!(
-                "No transfer {id} is running."
-            )))
+            Err(Error::UnknownTransfer(
+                gettext("No transfer {id} is running.").replace("{id}", &id.to_string()),
+            ))
         }
     }
 
@@ -170,9 +171,10 @@ impl Daemon {
             tracing::info!(id, accept, "answered");
             Ok(())
         } else {
-            Err(Error::UnknownRequest(format!(
-                "No request {id} is waiting for an answer."
-            )))
+            Err(Error::UnknownRequest(
+                gettext("No request {id} is waiting for an answer.")
+                    .replace("{id}", &id.to_string()),
+            ))
         }
     }
 

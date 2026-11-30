@@ -20,6 +20,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - `~/TuxDrop` has its own folder icon in Files, as Downloads or Music do. The menu's two periods have icons, a clock and an infinity sign, and the send window shows a check mark in a circle once the files are sent.
 - Bluetooth is checked before looking for devices: without Bluetooth, or with Bluetooth blocked by a switch or a key, the send window and `tuxdrop send` and `devices` say so in one sentence, with a link to the troubleshooting guide. When it is only off, it is turned on without asking, as before.
 - Daemon: property `Bluetooth`.
+- French translation, with gettext, of every component: the Quick Settings toggle and its notifications, the settings window, the send window, the Nautilus entry, the `tuxdrop` command and its help, and the daemon's messages. The interface follows the session's language, and other languages can be added in `po/`.
 - Bug report form for GitHub issues, with the `bug` label. Only the description is required; blank issues stay possible.
 
 ### Changed

@@ -6,12 +6,14 @@ dbus_proxy = find_program('xdg-dbus-proxy', required: false)
 data_conf.set('DBUS_PROXY', dbus_proxy.found() ? dbus_proxy.full_path() : '/usr/bin/xdg-dbus-proxy')
 data_conf.set('DAEMON', get_option('prefix') / get_option('libexecdir') / 'tuxdrop-daemon')
 # The daemon's sandbox hides the home folder. Installed there, as in
-# ~/.local, it still needs its program and the settings' schema.
+# ~/.local, it still needs its program, the settings' schema and the
+# translations.
 home = run_command('sh', '-c', 'printf %s "$HOME"', check: false).stdout()
 if home != '' and get_option('prefix').startswith(home + '/')
   data_conf.set('HOME_INSTALL', ' ' + ' '.join([
     get_option('prefix') / get_option('libexecdir'),
     get_option('prefix') / get_option('datadir') / 'glib-2.0' / 'schemas',
+    get_option('prefix') / get_option('localedir'),
   ]))
 else
   data_conf.set('HOME_INSTALL', '')
@@ -85,10 +87,17 @@ install_data('icons/tuxdrop-folder.svg', install_dir: icon_dir / 'scalable' / 'p
 
 # The receiver picker. Its name has to be its application id for GNOME to
 # match its window. Hidden from the app grid: it is opened with files.
-desktop_file = configure_file(
+desktop_in = configure_file(
   input: 'window.desktop.in',
-  output: window_id + '.desktop',
+  output: window_id + '.desktop.in',
   configuration: data_conf,
+)
+desktop_file = i18n.merge_file(
+  input: desktop_in,
+  output: window_id + '.desktop',
+  type: 'desktop',
+  po_dir: meson.project_source_root() / 'po',
+  install: true,
   install_dir: get_option('datadir') / 'applications',
 )
 

@@ -5,17 +5,20 @@ use gio::prelude::*;
 
 use crate::APP_ID;
 use crate::client::DaemonProxy;
+use crate::i18n::n_;
 
 /// The setting that asks before.
 const KEY: &str = "warn-wifi-off";
 
-/// While visible, as the Quick Settings menu says it.
+/// While visible, as the Quick Settings menu says it. In English: translate
+/// it where it shows.
 pub const WHILE_VISIBLE: &str =
-    "Your Wi-Fi turns off while TuxDrop is visible, and comes back afterwards.";
+    n_("Your Wi-Fi turns off while TuxDrop is visible, and comes back afterwards.");
 
 /// While looking for devices and sending.
-pub const WHILE_SENDING: &str =
-    "Your Wi-Fi turns off while TuxDrop looks for devices and sends, and comes back afterwards.";
+pub const WHILE_SENDING: &str = n_(
+    "Your Wi-Fi turns off while TuxDrop looks for devices and sends, and comes back afterwards.",
+);
 
 /// Whether taking the radio now turns off the Wi-Fi connection that is up:
 /// the card leaves it, and nothing holds the radio yet.

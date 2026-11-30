@@ -3,6 +3,7 @@
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use tuxdrop_common::client::DaemonProxy;
+use tuxdrop_common::i18n::{gettext, ngettext};
 
 use crate::Outcome;
 use crate::daemon::{self, fail};
@@ -14,7 +15,10 @@ pub const DEFAULT_SECONDS: u32 = 600;
 /// The visibility period: a number followed by `s`, `m` or `h`, such as
 /// `90s`, `10m` or `1h`.
 pub fn parse_duration(text: &str) -> Result<u32, String> {
-    let invalid = || format!("{text:?} is not a duration: use for example 90s, 10m or 1h.");
+    let invalid = || {
+        gettext("{text} is not a duration: use for example 90s, 10m or 1h.")
+            .replace("{text}", &format!("{text:?}"))
+    };
     let unit = text.chars().last().ok_or_else(invalid)?;
     let factor: u64 = match unit {
         's' => 1,
@@ -25,7 +29,9 @@ pub fn parse_duration(text: &str) -> Result<u32, String> {
     let number: u64 = text[..text.len() - 1].parse().map_err(|_| invalid())?;
     let seconds = number.checked_mul(factor).ok_or_else(invalid)?;
     if seconds == 0 {
-        return Err("The duration can't be 0: use --until-off to stay visible.".into());
+        return Err(gettext(
+            "The duration can't be 0: use --until-off to stay visible.",
+        ));
     }
     u32::try_from(seconds).map_err(|_| invalid())
 }
@@ -45,16 +51,16 @@ pub async fn status() -> Outcome {
     }
     match visibility(&daemon).await {
         Ok(Visibility::Off) => {
-            println!("TuxDrop is ready, and not visible.");
+            println!("{}", gettext("TuxDrop is ready, and not visible."));
             if daemon.turns_wifi_off().await.unwrap_or(false) {
-                println!("{WIFI_OFF}");
+                println!("{}", gettext(WIFI_OFF));
             }
         }
-        Ok(Visibility::Starting) => println!("TuxDrop is becoming visible."),
-        Ok(Visibility::Until(None)) => println!("TuxDrop is visible until turned off."),
-        Ok(Visibility::Until(Some(left))) => {
-            println!("TuxDrop is visible, {}.", time_left(left));
+        Ok(Visibility::Starting) => println!("{}", gettext("TuxDrop is becoming visible.")),
+        Ok(Visibility::Until(None)) => {
+            println!("{}", gettext("TuxDrop is visible until turned off."));
         }
+        Ok(Visibility::Until(Some(left))) => println!("{}", visible_for(left)),
         Err(e) => return daemon::failed(&e),
     }
     Outcome::Success
@@ -72,12 +78,12 @@ pub async fn visible(seconds: u32, yes: bool) -> Outcome {
         return daemon::failed(&e);
     }
     if seconds == 0 {
-        println!("TuxDrop is visible until turned off. Run tuxdrop stop to stop.");
-    } else {
         println!(
-            "TuxDrop is visible, {}.",
-            time_left(Duration::from_secs(seconds.into()))
+            "{}",
+            gettext("TuxDrop is visible until turned off. Run tuxdrop stop to stop.")
         );
+    } else {
+        println!("{}", visible_for(Duration::from_secs(seconds.into())));
     }
     Outcome::Success
 }
@@ -92,14 +98,14 @@ pub async fn stop() -> Outcome {
         return daemon::failed(&e);
     }
     match was {
-        Ok(Visibility::Off) => println!("TuxDrop wasn't visible."),
-        Ok(_) => println!("TuxDrop is no longer visible."),
+        Ok(Visibility::Off) => println!("{}", gettext("TuxDrop wasn't visible.")),
+        Ok(_) => println!("{}", gettext("TuxDrop is no longer visible.")),
         Err(e) => return fail(Outcome::Failed, &tuxdrop_common::client::error_message(&e)),
     }
     Outcome::Success
 }
 
-/// The same sentence as in the Quick Settings menu.
+/// The same sentence as in the Quick Settings menu, in English.
 const WIFI_OFF: &str = tuxdrop_common::wifi::WHILE_VISIBLE;
 
 enum Visibility {
@@ -125,16 +131,19 @@ async fn visibility(daemon: &DaemonProxy<'_>) -> zbus::Result<Visibility> {
     })
 }
 
+/// "TuxDrop is visible, 7 minutes left."
+fn visible_for(left: Duration) -> String {
+    gettext("TuxDrop is visible, {time_left}.").replace("{time_left}", &time_left(left))
+}
+
 /// As the Quick Settings toggle says it: "7 minutes left".
 fn time_left(left: Duration) -> String {
     let seconds = left.as_secs();
     if seconds < 60 {
-        return "less than a minute left".into();
+        return gettext("less than a minute left");
     }
-    match seconds.div_ceil(60) {
-        1 => "1 minute left".into(),
-        minutes => format!("{minutes} minutes left"),
-    }
+    let minutes = u32::try_from(seconds.div_ceil(60)).unwrap_or(u32::MAX);
+    ngettext("{n} minute left", "{n} minutes left", minutes).replace("{n}", &minutes.to_string())
 }
 
 #[cfg(test)]

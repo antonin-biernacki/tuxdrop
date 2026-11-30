@@ -8,6 +8,7 @@ include!(concat!(env!("OUT_DIR"), "/ids.rs"));
 pub mod bluetooth;
 pub mod client;
 pub mod compat;
+pub mod i18n;
 pub mod wifi;
 
 /// Well-known name of the session daemon on the session bus.

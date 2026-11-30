@@ -7,6 +7,8 @@ use std::path::Path;
 use zbus::proxy;
 use zbus::zvariant::Fd;
 
+use crate::i18n::{gettext, n_};
+
 // The names have to be literals here. A test checks them against the
 // identifiers after a rename.
 /// The session daemon's API, as documented in `docs/architecture.md`. Only
@@ -124,8 +126,11 @@ impl Kind {
     }
 }
 
-/// What a device needs to answer, to say after none did.
-pub const CHECK_DEVICE: &str = "Check that the device is unlocked, with its screen on, and that AirDrop is set to Everyone for 10 Minutes.";
+/// What a device needs to answer, to say after none did. In English:
+/// translate it where it shows.
+pub const CHECK_DEVICE: &str = n_(
+    "Check that the device is unlocked, with its screen on, and that AirDrop is set to Everyone for 10 Minutes.",
+);
 
 /// `text` from another device, safe to show: control characters, which
 /// could drive a terminal, are dropped, and so are spaces around it.
@@ -168,21 +173,22 @@ pub fn open_files(paths: &[impl AsRef<Path>]) -> Result<Vec<(String, File)>, Str
         .iter()
         .map(|path| {
             let path = path.as_ref();
-            let name = path
-                .file_name()
-                .and_then(|n| n.to_str())
-                .ok_or_else(|| format!("{} has a name that can't be sent.", path.display()))?;
+            let name = path.file_name().and_then(|n| n.to_str()).ok_or_else(|| {
+                gettext("{file} has a name that can't be sent.")
+                    .replace("{file}", &path.display().to_string())
+            })?;
             let file = File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
             let meta = file
                 .metadata()
                 .map_err(|e| format!("{}: {e}", path.display()))?;
             if meta.is_dir() {
-                return Err(format!(
-                    "{name} is a folder. Folders can't be sent yet: send the files in it."
-                ));
+                return Err(gettext(
+                    "{name} is a folder. Folders can't be sent yet: send the files in it.",
+                )
+                .replace("{name}", name));
             }
             if !meta.is_file() {
-                return Err(format!("{name} is not a file."));
+                return Err(gettext("{name} is not a file.").replace("{name}", name));
             }
             Ok((name.to_owned(), file))
         })

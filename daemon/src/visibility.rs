@@ -10,6 +10,7 @@ use tokio::task::AbortHandle;
 
 use crate::radio::{Hold, Radio, StartError};
 use crate::receive::{Receiving, Session};
+use tuxdrop_common::i18n::gettext;
 
 /// How long the mDNS goodbye has to leave before the radio is given back.
 const GOODBYE_DELAY: Duration = Duration::from_secs(1);
@@ -101,7 +102,7 @@ impl Visibility {
         {
             let mut inner = self.inner.lock().unwrap();
             if inner.starting {
-                return Err(StartError::Busy("Visibility is already starting.".into()));
+                return Err(StartError::Busy(gettext("Visibility is already starting.")));
             }
             if let Some(visible) = inner.visible.as_mut() {
                 self.set_timer(visible, seconds);
@@ -125,7 +126,7 @@ impl Visibility {
                 Err(e) => Err(e),
                 Ok(visible) if visible.hold.is_gone() => Ok(Some((
                     visible,
-                    StartError::NoRadio("The radio went down.".into()),
+                    StartError::NoRadio(gettext("The radio went down.")),
                 ))),
                 Ok(visible) if inner.stop_starting => Ok(Some((visible, StartError::Cancelled))),
                 Ok(mut visible) => {
@@ -218,7 +219,9 @@ impl Visibility {
         let session = match self.receiving.start(&hold.link).await {
             Ok(session) => session,
             Err(e) => {
-                let message = format!("Cannot receive on {}: {e}", hold.link.interface);
+                let message = gettext("Cannot receive on {interface}: {error}")
+                    .replace("{interface}", &hold.link.interface)
+                    .replace("{error}", &e.to_string());
                 hold.release().await;
                 return Err(StartError::NoRadio(message));
             }

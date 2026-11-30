@@ -8,6 +8,7 @@ use tokio::signal::unix::{Signal, SignalKind, signal};
 
 use futures_util::StreamExt;
 use tuxdrop_common::client::{DaemonProxy, PeerFoundStream, PeerLostStream};
+use tuxdrop_common::i18n::gettext;
 
 use crate::Outcome;
 use crate::daemon::{self, fail, stopped};
@@ -31,7 +32,7 @@ pub async fn run(files: Vec<PathBuf>, to: Option<String>, yes: bool) -> Outcome 
     if to.is_none() && !interactive {
         return fail(
             Outcome::Usage,
-            "No terminal to choose a device in: use --to NAME.",
+            &gettext("No terminal to choose a device in: use --to NAME."),
         );
     }
 
@@ -111,7 +112,10 @@ async fn find(
     if let Some((id, announced, model)) = known.iter().find(|p| matches_name(&p.1, name)) {
         return Ok(Peer::new(id, announced, model));
     }
-    eprintln!("Looking for {}...", tuxdrop_common::client::clean(name));
+    eprintln!(
+        "{}",
+        gettext("Looking for {name}...").replace("{name}", &tuxdrop_common::client::clean(name))
+    );
     let search = async {
         while let Some(signal) = found.next().await {
             let Ok(args) = signal.args() else { continue };
@@ -127,7 +131,9 @@ async fn find(
             Err(_) => {
                 Err(fail(
                     Outcome::NotFound,
-                    &format!("No device called {} was found. {}", tuxdrop_common::client::clean(name), picker::CHECK),
+                    &gettext("No device called {name} was found. {check}")
+                        .replace("{name}", &tuxdrop_common::client::clean(name))
+                        .replace("{check}", &gettext(picker::CHECK)),
                 ))
             }
         },
@@ -180,7 +186,10 @@ async fn send(
     };
 
     let name = &peer.name;
-    eprintln!("Waiting for {name} to accept...");
+    eprintln!(
+        "{}",
+        gettext("Waiting for {name} to accept...").replace("{name}", name)
+    );
     let mut cancelling = false;
     let cancel_timeout = tokio::time::sleep(Duration::MAX);
     tokio::pin!(cancel_timeout);
@@ -189,7 +198,7 @@ async fn send(
             signal = accepted.next() => match signal {
                 Some(s) if s.args().is_ok_and(|a| a.id == id) => {
                     if !cancelling {
-                        eprintln!("Sending to {name}...");
+                        eprintln!("{}", gettext("Sending to {name}...").replace("{name}", name));
                     }
                 }
                 Some(_) => {}
@@ -197,7 +206,7 @@ async fn send(
             },
             signal = declined.next() => match signal {
                 Some(s) if s.args().is_ok_and(|a| a.id == id) => {
-                    eprintln!("{name} declined.");
+                    eprintln!("{}", gettext("{name} declined.").replace("{name}", name));
                     return Outcome::Declined;
                 }
                 Some(_) => {}
@@ -205,7 +214,7 @@ async fn send(
             },
             signal = done.next() => match signal {
                 Some(s) if s.args().is_ok_and(|a| a.id == id) => {
-                    eprintln!("Sent to {name}.");
+                    eprintln!("{}", gettext("Sent to {name}.").replace("{name}", name));
                     return Outcome::Success;
                 }
                 Some(_) => {}
@@ -218,12 +227,13 @@ async fn send(
                         continue;
                     }
                     if cancelling {
-                        eprintln!("Cancelled.");
+                        eprintln!("{}", gettext("Cancelled."));
                         return Outcome::Cancelled;
                     }
                     return fail(
                         Outcome::Failed,
-                        &format!("Not sent: {}", tuxdrop_common::client::clean(args.reason)),
+                        &gettext("Not sent: {reason}")
+                            .replace("{reason}", &tuxdrop_common::client::clean(args.reason)),
                     );
                 }
                 None => return stopped(),
@@ -234,7 +244,7 @@ async fn send(
                     return Outcome::Cancelled;
                 }
                 cancelling = true;
-                eprintln!("Cancelling...");
+                eprintln!("{}", gettext("Cancelling..."));
                 if let Err(e) = daemon.cancel(id).await {
                     // Most likely the transfer ended meanwhile: its
                     // outcome is on its way.
@@ -256,19 +266,21 @@ fn absolute(files: Vec<PathBuf>) -> Result<Vec<String>, String> {
         .into_iter()
         .map(|file| {
             if !file.exists() {
-                return Err(format!("{}: no such file or folder.", file.display()));
+                return Err(gettext("{file}: no such file or folder.")
+                    .replace("{file}", &file.display().to_string()));
             }
             if file.is_dir() {
-                return Err(format!(
-                    "{} is a folder. Folders can't be sent yet: send the files in it.",
-                    file.display()
-                ));
+                return Err(gettext(
+                    "{name} is a folder. Folders can't be sent yet: send the files in it.",
+                )
+                .replace("{name}", &file.display().to_string()));
             }
             let path =
                 std::path::absolute(&file).map_err(|e| format!("{}: {e}", file.display()))?;
-            path.into_os_string()
-                .into_string()
-                .map_err(|_| format!("{}: the name is not valid UTF-8.", file.display()))
+            path.into_os_string().into_string().map_err(|_| {
+                gettext("{file}: the name is not valid UTF-8.")
+                    .replace("{file}", &file.display().to_string())
+            })
         })
         .collect()
 }

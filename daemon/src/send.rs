@@ -22,6 +22,7 @@ use tokio::task::JoinHandle;
 use crate::ble;
 use crate::browse::{self, Browsing, Peer};
 use crate::radio::{Hold, Radio, StartError};
+use tuxdrop_common::i18n::gettext;
 
 /// How long a receiver has to answer `/Discover` before sending. An iPhone
 /// opens its port some seconds after the advertisement reached it.
@@ -126,7 +127,10 @@ impl Sending {
         receiver: &str,
     ) -> Result<u64, SendError> {
         let peer = self.browsing.peer(receiver).ok_or_else(|| {
-            SendError::UnknownPeer(format!("No receiver {receiver:?} was found: browse first."))
+            SendError::UnknownPeer(
+                gettext("No receiver {id} was found: browse first.")
+                    .replace("{id}", &format!("{receiver:?}")),
+            )
         })?;
         let files = stage(files)?;
         let advert = ble::advertise().await.map_err(SendError::Bluetooth)?;
@@ -285,16 +289,16 @@ async fn knock(sender: &Sender, addr: SocketAddrV6) -> Result<(), String> {
     loop {
         match tokio::time::timeout_at(deadline, sender.discover(addr)).await {
             Ok(Ok(Some(_))) => return Ok(()),
-            Ok(Ok(None)) => return Err("The receiver does not list this computer.".into()),
+            Ok(Ok(None)) => return Err(gettext("The receiver does not list this computer.")),
             Ok(Err(e)) if tokio::time::Instant::now() < deadline => {
                 tracing::debug!("waiting for the receiver to open its port: {e}");
                 tokio::time::sleep(KNOCK_PAUSE).await;
             }
             Ok(Err(_)) | Err(_) => {
-                return Err(format!(
-                    "The receiver did not answer within {} s: is it unlocked, with AirDrop on?",
-                    KNOCK_TIMEOUT.as_secs()
-                ));
+                return Err(gettext(
+                    "The receiver did not answer within {seconds} s: is it unlocked, with AirDrop on?",
+                )
+                .replace("{seconds}", &KNOCK_TIMEOUT.as_secs().to_string()));
             }
         }
     }
@@ -309,8 +313,10 @@ async fn knock(sender: &Sender, addr: SocketAddrV6) -> Result<(), String> {
 /// `..`, which the sandbox hides.
 fn stage(files: Vec<(String, OwnedFd)>) -> Result<Staged, SendError> {
     let invalid = |m: String| SendError::InvalidFiles(m);
+    // A file's name, quoted, in a message.
+    let with = |m: &str, name: &str| gettext(m).replace("{name}", &format!("{name:?}"));
     if files.is_empty() {
-        return Err(invalid("No file to send.".into()));
+        return Err(invalid(gettext("No file to send.")));
     }
     let mut names = HashSet::new();
     let mut opened = Vec::with_capacity(files.len());
@@ -321,26 +327,28 @@ fn stage(files: Vec<(String, OwnedFd)>) -> Result<Staged, SendError> {
             || name.contains('/')
             || name.chars().any(char::is_control)
         {
-            return Err(invalid(format!("{name:?} is not a file name.")));
+            return Err(invalid(with("{name} is not a file name.", &name)));
         }
         if !names.insert(name.clone()) {
-            return Err(invalid(format!("Two files are called {name:?}.")));
+            return Err(invalid(with("Two files are called {name}.", &name)));
         }
         let file = File::from(fd);
         let meta = file
             .metadata()
             .map_err(|e| invalid(format!("{name:?}: {e}")))?;
         if meta.is_dir() {
-            return Err(invalid(format!(
-                "{name:?} is a folder. Folders can't be sent yet."
+            return Err(invalid(with(
+                "{name} is a folder. Folders can't be sent yet.",
+                &name,
             )));
         }
         if !meta.is_file() {
-            return Err(invalid(format!("{name:?} is not a file.")));
+            return Err(invalid(with("{name} is not a file.", &name)));
         }
         // Fails on a file opened for writing only, or with O_PATH.
-        file.read_at(&mut [0], 0)
-            .map_err(|e| invalid(format!("{name:?} can't be read: {e}")))?;
+        file.read_at(&mut [0], 0).map_err(|e| {
+            invalid(with("{name} can't be read: {error}", &name).replace("{error}", &e.to_string()))
+        })?;
         opened.push((name, file));
     }
     let failed = |e: std::io::Error| SendError::Failed(format!("cannot stage the files: {e}"));

@@ -11,13 +11,15 @@ use async_channel::Sender;
 use gtk::{gio, glib};
 use tuxdrop_common::client::{CHECK_DEVICE, Kind};
 use tuxdrop_common::compat::Blocker;
+use tuxdrop_common::i18n::{gettext, n_};
 
 use crate::backend::{Command, Event, Peer};
 
 /// When to remind what the device needs, if none answered.
 const HINT_AFTER: Duration = Duration::from_secs(10);
 
-const LOOKING: &str = "Looking for nearby devices. Keep the device unlocked and close by.";
+/// In English: translated where it shows.
+const LOOKING: &str = n_("Looking for nearby devices. Keep the device unlocked and close by.");
 
 /// Where the window is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -76,8 +78,8 @@ impl Picker {
     ) -> Rc<Picker> {
         let searching = adw::StatusPage::builder()
             .icon_name(SYMBOLIC.as_str())
-            .title("Looking for Devices")
-            .description(LOOKING)
+            .title(gettext("Looking for Devices"))
+            .description(gettext(LOOKING))
             .child(&spinner())
             .build();
 
@@ -92,7 +94,7 @@ impl Picker {
         more.append(&spinner());
         more.append(
             &gtk::Label::builder()
-                .label("Looking for more devices")
+                .label(gettext("Looking for more devices"))
                 .css_classes(["dim-label"])
                 .build(),
         );
@@ -106,7 +108,7 @@ impl Picker {
             .build();
         column.append(
             &gtk::Label::builder()
-                .label("Choose a Device")
+                .label(gettext("Choose a Device"))
                 .halign(gtk::Align::Start)
                 .css_classes(["heading"])
                 .build(),
@@ -122,26 +124,26 @@ impl Picker {
             .child(&clamp)
             .build();
 
-        let retry = pill("Try Again");
+        let retry = pill(&gettext("Try Again"));
         retry.add_css_class("suggested-action");
-        let help = pill("Help");
+        let help = pill(&gettext("Help"));
         let problem_box = column_of(&[retry.clone().upcast(), help.clone().upcast()]);
         let problem = adw::StatusPage::builder()
             .icon_name("dialog-warning-symbolic")
-            .title("Can't Send")
+            .title(gettext("Can't Send"))
             .child(&problem_box)
             .build();
 
-        let cancel = pill("Cancel");
+        let cancel = pill(&gettext("Cancel"));
         let transfer_box = column_of(&[spinner().upcast(), cancel.clone().upcast()]);
         let transfer = adw::StatusPage::builder()
             .icon_name(SYMBOLIC.as_str())
             .child(&transfer_box)
             .build();
 
-        let again = pill("Choose a Device");
+        let again = pill(&gettext("Choose a Device"));
         again.add_css_class("suggested-action");
-        let close = pill("Close");
+        let close = pill(&gettext("Close"));
         let outcome_box = column_of(&[again.clone().upcast(), close.clone().upcast()]);
         let outcome = adw::StatusPage::builder().child(&outcome_box).build();
 
@@ -154,7 +156,7 @@ impl Picker {
         stack.add_named(&transfer, Some("transfer"));
         stack.add_named(&outcome, Some("outcome"));
 
-        let title = adw::WindowTitle::new("Send with TuxDrop", subtitle);
+        let title = adw::WindowTitle::new(&gettext("Send with TuxDrop"), subtitle);
         let header = adw::HeaderBar::builder().title_widget(&title).build();
         let content = adw::ToolbarView::new();
         content.add_top_bar(&header);
@@ -162,7 +164,7 @@ impl Picker {
 
         let window = adw::ApplicationWindow::builder()
             .application(app)
-            .title("Send with TuxDrop")
+            .title(gettext("Send with TuxDrop"))
             .default_width(420)
             .default_height(520)
             .content(&content)
@@ -247,8 +249,9 @@ impl Picker {
                     return;
                 }
                 self.stage.set(Stage::Sending);
-                self.transfer
-                    .set_title(&format!("Sending to {}", self.receiver.borrow()));
+                self.transfer.set_title(
+                    &gettext("Sending to {name}").replace("{name}", &self.receiver.borrow()),
+                );
                 // A cancel asked meanwhile is still under way.
                 if !self.cancelling.get() {
                     self.transfer.set_description(None);
@@ -258,20 +261,30 @@ impl Picker {
                 let name = self.receiver.borrow().clone();
                 self.show_outcome(
                     "action-unavailable-symbolic",
-                    "Declined",
-                    &format!("{name} declined, or didn't answer in time."),
+                    &gettext("Declined"),
+                    &gettext("{name} declined, or didn't answer in time.").replace("{name}", &name),
                     false,
                 );
             }
             Event::Done => {
                 let name = self.receiver.borrow().clone();
-                self.show_outcome(SENT.as_str(), "Sent", &format!("Sent to {name}."), true);
+                self.show_outcome(
+                    SENT.as_str(),
+                    &gettext("Sent"),
+                    &gettext("Sent to {name}.").replace("{name}", &name),
+                    true,
+                );
             }
             Event::NotSent(reason) => {
                 if self.cancelling.get() {
-                    self.show_outcome("process-stop-symbolic", "Cancelled", "", false);
+                    self.show_outcome("process-stop-symbolic", &gettext("Cancelled"), "", false);
                 } else {
-                    self.show_outcome("dialog-warning-symbolic", "Not Sent", &reason, false);
+                    self.show_outcome(
+                        "dialog-warning-symbolic",
+                        &gettext("Not Sent"),
+                        &reason,
+                        false,
+                    );
                 }
             }
         }
@@ -326,9 +339,10 @@ impl Picker {
             files: self.files.borrow().clone(),
             receiver: id.to_owned(),
         });
-        self.transfer.set_title(&format!("Waiting for {name}"));
         self.transfer
-            .set_description(Some("The device has to accept the files."));
+            .set_title(&gettext("Waiting for {name}").replace("{name}", name));
+        self.transfer
+            .set_description(Some(&gettext("The device has to accept the files.")));
         self.cancel.set_sensitive(true);
         self.stack.set_visible_child_name("transfer");
     }
@@ -353,7 +367,8 @@ impl Picker {
         }
         self.cancelling.set(true);
         self.cancel.set_sensitive(false);
-        self.transfer.set_description(Some("Cancelling..."));
+        self.transfer
+            .set_description(Some(&gettext("Cancelling...")));
         let _ = self.commands.try_send(Command::Cancel);
     }
 
@@ -375,7 +390,7 @@ impl Picker {
             self.list.remove(&row);
         }
         self.stage.set(Stage::Picking);
-        self.searching.set_description(Some(LOOKING));
+        self.searching.set_description(Some(&gettext(LOOKING)));
         self.stack.set_visible_child_name("searching");
         self.remind_later();
         let _ = self.commands.try_send(Command::Retry);
@@ -390,9 +405,9 @@ impl Picker {
             if let Some(picker) = weak.upgrade()
                 && picker.search.get() == search
             {
-                picker
-                    .searching
-                    .set_description(Some(&format!("No device yet. {CHECK_DEVICE}")));
+                let hint =
+                    gettext("No device yet. {check}").replace("{check}", &gettext(CHECK_DEVICE));
+                picker.searching.set_description(Some(&hint));
             }
         });
     }
@@ -405,14 +420,17 @@ impl Picker {
             return;
         }
         let dialog = adw::AlertDialog::new(
-            Some("Turn Off Wi-Fi?"),
-            Some(tuxdrop_common::wifi::WHILE_SENDING),
+            Some(&gettext("Turn Off Wi-Fi?")),
+            Some(&gettext(tuxdrop_common::wifi::WHILE_SENDING)),
         );
-        let dont_ask = gtk::CheckButton::with_label("Don't ask again");
+        let dont_ask = gtk::CheckButton::with_label(&gettext("Don't ask again"));
         // Below the text, on the left, as in the Quick Settings dialog.
         dont_ask.set_halign(gtk::Align::Start);
         dialog.set_extra_child(Some(&dont_ask));
-        dialog.add_responses(&[("cancel", "Cancel"), ("turn-off", "Turn Off Wi-Fi")]);
+        dialog.add_responses(&[
+            ("cancel", &gettext("Cancel")),
+            ("turn-off", &gettext("Turn Off Wi-Fi")),
+        ]);
         dialog.set_response_appearance("turn-off", adw::ResponseAppearance::Suggested);
         dialog.set_default_response(Some("turn-off"));
         dialog.set_close_response("cancel");
@@ -436,10 +454,13 @@ impl Picker {
         let running = matches!(self.stage.get(), Stage::Waiting | Stage::Sending);
         if running && !self.closing.get() {
             let dialog = adw::AlertDialog::new(
-                Some("Cancel Sending?"),
-                Some("Closing the window stops the transfer."),
+                Some(&gettext("Cancel Sending?")),
+                Some(&gettext("Closing the window stops the transfer.")),
             );
-            dialog.add_responses(&[("keep", "Keep Sending"), ("cancel", "Cancel Sending")]);
+            dialog.add_responses(&[
+                ("keep", &gettext("Keep Sending")),
+                ("cancel", &gettext("Cancel Sending")),
+            ]);
             dialog.set_response_appearance("cancel", adw::ResponseAppearance::Destructive);
             dialog.set_default_response(Some("keep"));
             dialog.set_close_response("keep");
@@ -469,16 +490,16 @@ impl Picker {
                 .then(|| glib::markup_escape_text(description))
                 .as_deref(),
         );
-        self.again.set_label(if sent {
-            "Send to Another Device"
+        self.again.set_label(&if sent {
+            gettext("Send to Another Device")
         } else {
-            "Choose a Device"
+            gettext("Choose a Device")
         });
         self.stack.set_visible_child_name("outcome");
     }
 
     fn blocked(&self, blocker: &Blocker) {
-        self.show_problem(blocker.reason, blocker.help.clone());
+        self.show_problem(&blocker.message(), blocker.help.clone());
     }
 
     fn show_problem(&self, message: &str, help: Option<String>) {

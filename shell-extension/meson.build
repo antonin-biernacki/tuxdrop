@@ -31,3 +31,14 @@ install_data(
   '../data/icons/tuxdrop-until-off-symbolic.svg',
   install_dir: extension_dir / 'icons',
 )
+
+# GNOME Shell looks for the translations of an extension in its locale/
+# folder, else in its own prefix. Installed elsewhere, as in ~/.local, the
+# folder links to ours.
+if get_option('prefix') != '/usr'
+  install_symlink(
+    'locale',
+    pointing_to: get_option('prefix') / get_option('localedir'),
+    install_dir: extension_dir,
+  )
+endif

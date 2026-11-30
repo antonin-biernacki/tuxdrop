@@ -7,6 +7,7 @@ use async_channel::{Receiver, Sender};
 use futures_util::StreamExt;
 use tuxdrop_common::client::{DaemonProxy, Kind, clean, error_message, not_running};
 use tuxdrop_common::compat::{self, Blocker};
+use tuxdrop_common::i18n::gettext;
 
 /// How long each `Browse` lasts. It is renewed while the window is open.
 const BROWSE_SECONDS: u32 = 60;
@@ -28,7 +29,7 @@ impl Peer {
         Peer {
             id: id.to_owned(),
             name: if name.is_empty() {
-                "Unnamed device".to_owned()
+                gettext("Unnamed device")
             } else {
                 name
             },
@@ -273,7 +274,7 @@ fn failed(e: &zbus::Error) -> Event {
 }
 
 fn stopped() -> Event {
-    Event::Failed("The TuxDrop service stopped.".into())
+    Event::Failed(gettext("The TuxDrop service stopped."))
 }
 
 #[cfg(test)]

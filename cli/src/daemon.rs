@@ -2,6 +2,7 @@
 
 use tuxdrop_common::client::{DaemonProxy, error_message, not_running};
 use tuxdrop_common::compat::{self, Blocker};
+use tuxdrop_common::i18n::gettext;
 
 use crate::Outcome;
 
@@ -41,15 +42,19 @@ pub async fn ready() -> Result<DaemonProxy<'static>, Outcome> {
 /// The reason, and where to read more on the next line.
 pub fn describe(blocker: &Blocker) -> String {
     match &blocker.help {
-        Some(help) => format!("{}\nSee {help}", blocker.reason),
-        None => blocker.reason.to_owned(),
+        Some(help) => format!(
+            "{}\n{}",
+            blocker.message(),
+            gettext("See {url}").replace("{url}", help)
+        ),
+        None => blocker.message(),
     }
 }
 
 /// Before taking the radio: when that turns off the Wi-Fi connection that
 /// is up, says so, and asks first in a terminal, unless `yes` or the
 /// setting says not to. Never a window: this is the command line. Without a
-/// terminal, as in a script, it only says so.
+/// terminal, as in a script, it only says so. `sentence` is in English.
 pub async fn confirm_wifi(
     daemon: &DaemonProxy<'_>,
     sentence: &str,
@@ -63,20 +68,35 @@ pub async fn confirm_wifi(
         return Ok(());
     }
     let interactive = std::io::stdin().is_terminal() && std::io::stderr().is_terminal();
+    let sentence = gettext(sentence);
     if yes || !interactive || !tuxdrop_common::wifi::asks() {
         eprintln!("{sentence}");
         return Ok(());
     }
-    eprint!("{sentence}\nContinue? [y/N] ");
+    eprint!("{sentence}\n{} ", gettext("Continue? [y/N]"));
     let _ = std::io::stderr().flush();
     let mut answer = String::new();
     let _ = std::io::stdin().lock().read_line(&mut answer);
-    if matches!(answer.trim().to_lowercase().as_str(), "y" | "yes") {
+    if yes_answer(&answer) {
         Ok(())
     } else {
-        eprintln!("Cancelled. Use --yes not to be asked, or turn the warning off in the settings.");
+        eprintln!(
+            "{}",
+            gettext(
+                "Cancelled. Use --yes not to be asked, or turn the warning off in the settings."
+            )
+        );
         Err(Outcome::Cancelled)
     }
+}
+
+/// Whether `answer` says yes: "y" or "yes", or the translated words.
+fn yes_answer(answer: &str) -> bool {
+    let answer = answer.trim().to_lowercase();
+    // TRANSLATORS: the answers to "Continue? [y/N]" that mean yes, separated
+    // by "|". "y" and "yes" are always understood.
+    let words = gettext("y|yes");
+    ["y", "yes"].contains(&answer.as_str()) || words.split('|').any(|w| w == answer)
 }
 
 /// Before looking for devices: stops with one sentence when Bluetooth can't
@@ -94,7 +114,7 @@ pub async fn bluetooth_ready(daemon: &DaemonProxy<'_>) -> Result<(), Outcome> {
 
 /// Says that the daemon stopped, which ends any command that waits on it.
 pub fn stopped() -> Outcome {
-    fail(Outcome::Failed, "The TuxDrop service stopped.")
+    fail(Outcome::Failed, &gettext("The TuxDrop service stopped."))
 }
 
 /// Says what the daemon answered.

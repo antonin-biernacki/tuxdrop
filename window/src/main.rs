@@ -13,6 +13,7 @@ use adw::prelude::*;
 use gtk::{gio, glib};
 use tokio::task::JoinHandle;
 use tuxdrop_common::WINDOW_ID;
+use tuxdrop_common::i18n::{gettext, ngettext};
 
 use crate::picker::Picker;
 
@@ -23,6 +24,7 @@ type Pickers = Rc<RefCell<Vec<Rc<Picker>>>>;
 const CLOSE_TIMEOUT: Duration = Duration::from_secs(2);
 
 fn main() -> glib::ExitCode {
+    tuxdrop_common::i18n::init();
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(1)
         .enable_all()
@@ -89,7 +91,10 @@ fn open(
             .basename()
             .map(|name| name.to_string_lossy().into_owned())
             .unwrap_or_default(),
-        files => format!("{} items", files.len()),
+        files => {
+            let n = u32::try_from(files.len()).unwrap_or(u32::MAX);
+            ngettext("{n} item", "{n} items", n).replace("{n}", &n.to_string())
+        }
     };
     // The open window takes the new files, unless it is sending: then a
     // second window sends them.
@@ -139,8 +144,8 @@ fn choose_files(
 ) {
     let hold = app.hold();
     let dialog = gtk::FileDialog::builder()
-        .title("Choose Files to Send")
-        .accept_label("Choose")
+        .title(gettext("Choose Files to Send"))
+        .accept_label(gettext("Choose"))
         .build();
     let app = app.clone();
     dialog.open_multiple(
@@ -166,19 +171,19 @@ fn local_paths(files: &[gio::File]) -> Result<Vec<String>, String> {
         .iter()
         .map(|file| {
             let path = file.path().ok_or_else(|| {
-                format!(
-                    "{} is not on this computer. Only local files can be sent.",
-                    file.uri()
-                )
+                gettext("{file} is not on this computer. Only local files can be sent.")
+                    .replace("{file}", &file.uri())
             })?;
             if path.is_dir() {
                 let name = path.file_name().unwrap_or_default().to_string_lossy();
-                return Err(format!(
-                    "{name} is a folder. Folders can't be sent yet: send the files in it."
-                ));
+                return Err(gettext(
+                    "{name} is a folder. Folders can't be sent yet: send the files in it.",
+                )
+                .replace("{name}", &name));
             }
             path.into_os_string().into_string().map_err(|path| {
-                format!("{} has a name that can't be sent.", path.to_string_lossy())
+                gettext("{file} has a name that can't be sent.")
+                    .replace("{file}", &path.to_string_lossy())
             })
         })
         .collect()
@@ -188,7 +193,7 @@ fn local_paths(files: &[gio::File]) -> Result<Vec<String>, String> {
 fn refuse(app: &adw::Application, message: &str) {
     let page = adw::StatusPage::builder()
         .icon_name("dialog-warning-symbolic")
-        .title("Can't Send")
+        .title(gettext("Can't Send"))
         .description(glib::markup_escape_text(message))
         .build();
     let content = adw::ToolbarView::new();
@@ -196,7 +201,7 @@ fn refuse(app: &adw::Application, message: &str) {
     content.set_content(Some(&page));
     adw::ApplicationWindow::builder()
         .application(app)
-        .title("Send with TuxDrop")
+        .title(gettext("Send with TuxDrop"))
         .default_width(420)
         .default_height(360)
         .content(&content)
