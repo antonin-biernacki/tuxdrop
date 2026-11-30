@@ -1169,7 +1169,7 @@ dependencies = [
 [[package]]
 name = "owly-airdrop"
 version = "0.4.3"
-source = "git+https://github.com/t4t5/owly?rev=658980a647696bdc45ac92e106f83fd9234517fe#658980a647696bdc45ac92e106f83fd9234517fe"
+source = "git+https://github.com/t4t5/owly?rev=c237b2e2cee653ef192d7e4d2a4b2e13a0d5a26c#c237b2e2cee653ef192d7e4d2a4b2e13a0d5a26c"
 dependencies = [
  "flate2",
  "getrandom 0.3.4",
@@ -1187,7 +1187,7 @@ dependencies = [
 [[package]]
 name = "owly-awdl"
 version = "0.4.3"
-source = "git+https://github.com/t4t5/owly?rev=658980a647696bdc45ac92e106f83fd9234517fe#658980a647696bdc45ac92e106f83fd9234517fe"
+source = "git+https://github.com/t4t5/owly?rev=c237b2e2cee653ef192d7e4d2a4b2e13a0d5a26c#c237b2e2cee653ef192d7e4d2a4b2e13a0d5a26c"
 dependencies = [
  "tokio",
  "tracing",
@@ -1196,7 +1196,7 @@ dependencies = [
 [[package]]
 name = "owly-radio"
 version = "0.4.3"
-source = "git+https://github.com/t4t5/owly?rev=658980a647696bdc45ac92e106f83fd9234517fe#658980a647696bdc45ac92e106f83fd9234517fe"
+source = "git+https://github.com/t4t5/owly?rev=c237b2e2cee653ef192d7e4d2a4b2e13a0d5a26c#c237b2e2cee653ef192d7e4d2a4b2e13a0d5a26c"
 dependencies = [
  "crc32fast",
  "nix",
@@ -1211,7 +1211,7 @@ dependencies = [
 [[package]]
 name = "owlyd"
 version = "0.4.3"
-source = "git+https://github.com/t4t5/owly?rev=658980a647696bdc45ac92e106f83fd9234517fe#658980a647696bdc45ac92e106f83fd9234517fe"
+source = "git+https://github.com/t4t5/owly?rev=c237b2e2cee653ef192d7e4d2a4b2e13a0d5a26c#c237b2e2cee653ef192d7e4d2a4b2e13a0d5a26c"
 dependencies = [
  "futures-util",
  "nix",

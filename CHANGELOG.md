@@ -22,24 +22,23 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Changed
 
+- owly updated to c237b2e. A declined request is answered with 401 instead of 403, which iPhones show at once.
 - "Open the TuxDrop Folder" in the Quick Settings menu is now "Open the Receive Folder", and opens the folder in use.
 - Folders can't be sent for now: the Nautilus entry, the window and `tuxdrop send` say so. A folder's descriptor would give the daemon its parents.
 - Renamed from OwlyPost to TuxDrop: commands, D-Bus name `io.github.antonin_biernacki.TuxDrop`, extension `tuxdrop@antonin-biernacki.github.io`, download folder `~/TuxDrop`. Received files stay in `~/OwlyPost`, which is no longer used.
 
 ### Fixed
 
+- A card in owly's concurrent mode, which keeps Wi-Fi connected, no longer counts as turning Wi-Fi off.
 - Bluetooth stays on after sending when a device connected to it meanwhile, such as headphones, instead of cutting their sound.
 - Compatibility follows the card owly uses connecting to a Wi-Fi network or leaving it while another card stays connected. "Turns Wi-Fi off" and its warning were wrong until the daemon restarted.
+- Visibility asked while the daemon was restarting to use a new receive folder started, then stopped at once. It is now refused with a message to try again in a few seconds, and the settings window says when a new folder waits for TuxDrop to be idle.
+- A program that started the daemon could read `Compatibility` before the daemon's first check, and say that a component is missing. The daemon now checks once before taking its name on the bus.
 
 ### Security
 
 - The daemon no longer sees the home folder, but for its state, its settings and the receive folder. To send, clients open the files and give them to the daemon open: `Send` now takes `a(sh)`, a name and a file descriptor for each file, instead of paths.
 - The daemon reaches D-Bus only through `xdg-dbus-proxy`, which lets through the calls it makes and nothing else, and no longer sees the other sockets of the session. A bug in the code that parses data from nearby devices could otherwise have used the session bus to run commands outside the daemon's sandbox. `xdg-dbus-proxy` is a new dependency.
-
-### Fixed
-
-- Visibility asked while the daemon was restarting to use a new receive folder started, then stopped at once. It is now refused with a message to try again in a few seconds, and the settings window says when a new folder waits for TuxDrop to be idle.
-- A program that started the daemon could read `Compatibility` before the daemon's first check, and say that a component is missing. The daemon now checks once before taking its name on the bus.
 
 ## [0.4.0] - 2026-11-28
 

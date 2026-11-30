@@ -108,7 +108,7 @@ Name and object path come from `identifiers.env`: name `io.github.antonin_bierna
 | `CompatibilityReason` | Property, `s` | Why not, in owly's own words, for logs and `owly doctor`. Empty when ready. The extension words each state itself |
 | `TurnsWifiOff` | Property, `b` | Whether becoming visible turns off the Wi-Fi connection that is up now |
 | `Bluetooth` | Property, `s` | Where Bluetooth stands for browsing and sending: `ready`, `off` (turned on while needed, and off again afterwards), `blocked` (by a switch, a key or the firmware) or `missing` (no adapter with LE advertising, or BlueZ isn't running) |
-| `Card` | Property, `a{sv}` | The card owly uses, from owlyd's report: `interface`, `driver`, `device` (USB or PCI id), `status` (`tested`...), `mode` (`shared`, `exclusive` or `active-monitor`), `channel` (`u`) and `channels` (`au`, the AirDrop channels it can transmit on). Keys owlyd doesn't report are left out |
+| `Card` | Property, `a{sv}` | The card owly uses, from owlyd's report: `interface`, `driver`, `device` (USB or PCI id), `status` (`tested`...), `mode` (`shared`, `exclusive`, `active-monitor` or `concurrent`), `channel` (`u`) and `channels` (`au`, the AirDrop channels it can transmit on). Keys owlyd doesn't report are left out |
 | `ReceiveFolder` | Property, `s` | The folder received files go to. Fixed while the daemon runs |
 | `ReceiveFolderSetting` | Property, `s` | The `receive-folder` setting the folder in use comes from. Fixed while the daemon runs: when the setting differs, the new folder waits for the daemon to be idle |
 | `ReceiveFolderProblem` | Property, `s` | Why the folder set is not used, in one sentence, for example `/home/me/.ssh is in a hidden folder.` Received files then go to `~/TuxDrop`. Empty when it is used |
@@ -129,7 +129,7 @@ busctl --user call io.github.antonin_biernacki.TuxDrop /io/github/antonin_bierna
 
 ## Compatibility
 
-The daemon reads owlyd's `Probe()` report: the card, its mode, and what stands in the way, most fundamental first. The first item decides the state, with the card's mode, whether its Wi-Fi is connected, and whether the card `/etc/owly/radio.toml` names is plugged in. Its sentence is the reason. Becoming visible turns Wi-Fi off when the card runs in exclusive mode (`exclusive` or `active-monitor`) and carries the Wi-Fi connection that is up. The report is refreshed when NetworkManager sees a device come or go, its global state change or a device connect or disconnect, when owlyd comes or goes, and every minute. While the daemon holds the radio, the last report stands, since the probe would see the radio's own changes to Wi-Fi.
+The daemon reads owlyd's `Probe()` report: the card, its mode, and what stands in the way, most fundamental first. The first item decides the state, with the card's mode, whether its Wi-Fi is connected, and whether the card `/etc/owly/radio.toml` names is plugged in. Its sentence is the reason. Becoming visible turns Wi-Fi off when the card runs in exclusive mode (`exclusive` or `active-monitor`) and carries the Wi-Fi connection that is up. Shared and concurrent modes keep it connected. The report is refreshed when NetworkManager sees a device come or go, its global state change or a device connect or disconnect, when owlyd comes or goes, and every minute. While the daemon holds the radio, the last report stands, since the probe would see the radio's own changes to Wi-Fi.
 
 ## Receiving
 

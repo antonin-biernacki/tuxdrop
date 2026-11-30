@@ -88,7 +88,7 @@ pub struct Card {
     pub device: String,
     /// owly's word for it: `tested`, `untested`...
     pub status: String,
-    /// `shared`, `exclusive` or `active-monitor`.
+    /// `shared`, `exclusive`, `active-monitor` or `concurrent`.
     pub mode: String,
     /// The channel owly uses, 0 when unknown.
     pub channel: u32,
@@ -119,7 +119,7 @@ struct Probe {
     /// False when no card owly could drive was found.
     #[serde(default)]
     hardware: bool,
-    /// `shared`, `exclusive` or `active-monitor`.
+    /// `shared`, `exclusive`, `active-monitor` or `concurrent`.
     mode: Option<String>,
     #[serde(default)]
     missing: Vec<Missing>,
@@ -365,7 +365,9 @@ fn report(probe: &Probe, host: &Host) -> Report {
         .first()
         .map(|m| m.say.clone())
         .unwrap_or_default();
-    let turns_wifi_off = !shared && probe.mode.is_some() && connected(&probe.station);
+    // Shared and concurrent modes keep Wi-Fi connected.
+    let exclusive = matches!(probe.mode.as_deref(), Some("exclusive" | "active-monitor"));
+    let turns_wifi_off = exclusive && connected(&probe.station);
     let text = |s: &Option<String>| s.clone().unwrap_or_default();
     let card = Card {
         interface: text(&probe.station),
@@ -445,6 +447,12 @@ mod tests {
     #[test]
     fn shared_mode_never_turns_wifi_off() {
         let json = READY.replace("active-monitor", "shared");
+        assert!(!report(&parse(&json), &host("wlp4s0f4u1")).turns_wifi_off);
+    }
+
+    #[test]
+    fn concurrent_mode_never_turns_wifi_off() {
+        let json = READY.replace("active-monitor", "concurrent");
         assert!(!report(&parse(&json), &host("wlp4s0f4u1")).turns_wifi_off);
     }
 

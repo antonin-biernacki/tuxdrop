@@ -304,7 +304,7 @@ impl Daemon {
 
     /// The Wi-Fi card owly uses, from owlyd's report: `interface`,
     /// `driver`, `device` (USB or PCI id), `status` (`tested`...) and
-    /// `mode` (`shared`, `exclusive`, `active-monitor`) as strings,
+    /// `mode` (`shared`, `exclusive`, `active-monitor`, `concurrent`) as strings,
     /// `channel` (`u`) and `channels` (`au`, the AirDrop channels it can
     /// transmit on). Keys owlyd doesn't report are left out.
     #[zbus(property)]
