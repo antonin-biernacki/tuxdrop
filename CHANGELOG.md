@@ -15,6 +15,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Daemon: property `Card`, what owlyd reports about the card it uses.
 - About page in the settings window: version, links to the source code, the issue form, owly, the contributors and the license, and debug information to copy into a bug report.
 - The receive folder is bookmarked in the sidebar of Files, and the bookmark follows the folder chosen. "Show in the Files Sidebar", in the settings window, turns it off; removing the bookmark in Files turns the switch off.
+- Before becoming visible turns off the Wi-Fi connection that is up, the Quick Settings toggle asks, with "Don't ask again". The settings window brings the question back.
 - Bug report form for GitHub issues, with the `bug` label. Only the description is required; blank issues stay possible.
 
 ### Changed
