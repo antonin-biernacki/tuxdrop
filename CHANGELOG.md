@@ -24,6 +24,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Folders can't be sent for now: the Nautilus entry, the window and `tuxdrop send` say so. A folder's descriptor would give the daemon its parents.
 - Renamed from OwlyPost to TuxDrop: commands, D-Bus name `io.github.antonin_biernacki.TuxDrop`, extension `tuxdrop@antonin-biernacki.github.io`, download folder `~/TuxDrop`. Received files stay in `~/OwlyPost`, which is no longer used.
 
+### Fixed
+
+- Compatibility follows the card owly uses connecting to a Wi-Fi network or leaving it while another card stays connected. "Turns Wi-Fi off" and its warning were wrong until the daemon restarted.
+
 ### Security
 
 - The daemon no longer sees the home folder, but for its state, its settings and the receive folder. To send, clients open the files and give them to the daemon open: `Send` now takes `a(sh)`, a name and a file descriptor for each file, instead of paths.
