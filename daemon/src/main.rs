@@ -42,12 +42,12 @@ fn main() -> ExitCode {
     init_logging();
     let result = match std::env::args().nth(1).as_deref() {
         // Run by tuxdrop-prepare.service, outside the sandbox.
-        Some("--prepare") => state_dir()
-            .and_then(|dir| folder::prepare(&dir))
+        Some("--prepare") => prepare_state_dir()
+            .and_then(|dir| folder::prepare(&dir, &state_dir()?))
             .map(|()| ExitCode::SUCCESS),
         // Run by the settings window when `sidebar-bookmark` changes.
-        Some("--bookmark") => state_dir().and_then(|dir| {
-            bookmark::update(&folder::load()?.path, &dir);
+        Some("--bookmark") => prepare_state_dir().and_then(|dir| {
+            bookmark::update(&folder::load()?.path, &dir, &state_dir()?);
             Ok(ExitCode::SUCCESS)
         }),
         Some(other) => Err(format!("unknown argument {other:?}")),
@@ -82,6 +82,7 @@ async fn run() -> Result<ExitCode, String> {
     let _ = rustls::crypto::ring::default_provider().install_default();
     let settings = settings::Settings::start();
     let folder = folder::load()?;
+    folder.check_mount()?;
     if let Some(problem) = &folder.problem {
         tracing::warn!("{problem} Receiving into {}.", folder.path.display());
     }
@@ -224,10 +225,19 @@ async fn folder_changed(
 
 /// Where the daemon keeps its TLS identity: `$XDG_STATE_HOME/tuxdrop`.
 fn state_dir() -> Result<PathBuf, String> {
+    xdg_state_home().map(|dir| dir.join("tuxdrop"))
+}
+
+/// Where `--prepare` and `--bookmark` keep theirs, which the daemon's
+/// sandbox hides: `$XDG_STATE_HOME/tuxdrop-prepare`.
+fn prepare_state_dir() -> Result<PathBuf, String> {
+    xdg_state_home().map(|dir| dir.join("tuxdrop-prepare"))
+}
+
+fn xdg_state_home() -> Result<PathBuf, String> {
     std::env::var_os("XDG_STATE_HOME")
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/state")))
-        .map(|dir| dir.join("tuxdrop"))
         .ok_or_else(|| "neither XDG_STATE_HOME nor HOME is set".into())
 }
 

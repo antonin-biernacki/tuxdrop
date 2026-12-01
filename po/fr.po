@@ -655,6 +655,10 @@ msgstr "TuxDrop ne peut pas ouvrir %s"
 msgid "The name cannot contain line breaks or tabs."
 msgstr "Le nom ne peut pas contenir de retours à la ligne ni de tabulations."
 
+#: shell-extension/prefs.js:95
+msgid "The name cannot contain invisible characters."
+msgstr "Le nom ne peut pas contenir de caractères invisibles."
+
 #. TRANSLATORS: accented letters take 2 bytes, emoji 4.
 #: shell-extension/prefs.js:97
 #, javascript-format

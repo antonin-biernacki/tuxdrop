@@ -9,6 +9,7 @@ pub mod bluetooth;
 pub mod client;
 pub mod compat;
 pub mod i18n;
+pub mod text;
 pub mod wifi;
 
 /// Well-known name of the session daemon on the session bus.

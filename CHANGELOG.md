@@ -33,12 +33,6 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Folders can't be sent for now: the Nautilus entry, the window and `tuxdrop send` say so. A folder's descriptor would give the daemon its parents.
 - Renamed from OwlyPost to TuxDrop: commands, D-Bus name `io.github.antonin_biernacki.TuxDrop`, extension `tuxdrop@antonin-biernacki.github.io`, download folder `~/TuxDrop`. Received files stay in `~/OwlyPost`, which is no longer used.
 
-### Security
-
-- The daemon's sandbox hides `/run`: it could reach the system's sockets, such as Docker's, which gives root to a member of the `docker` group. It also sees only its own processes, no camera, microphone or shared memory, can't run files from the folders it writes to, and filters its system calls. Received files are readable by the user only.
-- The D-Bus filter hides `/run` too, and lets the daemon set the properties of a Bluetooth adapter only, not those of a device (such as `Trusted`).
-- `tuxdrop-prepare.service` runs in a sandbox.
-
 ### Fixed
 
 - A card in owly's concurrent mode, which keeps Wi-Fi connected, no longer counts as turning Wi-Fi off.
@@ -51,6 +45,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 - The daemon no longer sees the home folder, but for its state, its settings and the receive folder. To send, clients open the files and give them to the daemon open: `Send` now takes `a(sh)`, a name and a file descriptor for each file, instead of paths.
 - The daemon reaches D-Bus only through `xdg-dbus-proxy`, which lets through the calls it makes and nothing else, and no longer sees the other sockets of the session. A bug in the code that parses data from nearby devices could otherwise have used the session bus to run commands outside the daemon's sandbox. `xdg-dbus-proxy` is a new dependency.
+- The daemon's sandbox hides `/run`: it could reach the system's sockets, such as Docker's, which gives root to a member of the `docker` group. It also sees only its own processes, no camera, microphone or shared memory, can't run files from the folders it writes to, and filters its system calls. Received files are readable by the user only.
+- The D-Bus filter hides `/run` too, and lets the daemon set the properties of a Bluetooth adapter only, not those of a device (such as `Trusted`).
+- `tuxdrop-prepare.service` runs in a sandbox.
+- `tuxdrop-daemon --prepare` and `--bookmark`, which run outside the daemon's sandbox, keep their state in `$XDG_STATE_HOME/tuxdrop-prepare`, out of the daemon's reach, and never write through a link: a compromised daemon could have made them overwrite any file of the user, or change another bookmark.
+- The daemon refuses to start when the folder mounted for it is not the one `--prepare` checked, which a link swapped in between could have changed.
+- A receive folder is created one folder at a time, after checking where its existing part really is: a link in the path could create folders in a hidden folder or outside the home folder. `~/TuxDrop` is checked like any other folder.
+- The name nearby devices show can't contain invisible characters that change how text shows, such as U+202E, and a long value set by another program is cut in the log.
 
 ## [0.4.0] - 2026-11-28
 
