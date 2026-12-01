@@ -49,6 +49,7 @@ const DaemonXml = `
     <property name="State" type="s" access="read"/>
     <property name="VisibleUntil" type="t" access="read"/>
     <property name="Browsing" type="b" access="read"/>
+    <property name="Busy" type="b" access="read"/>
     <property name="Compatibility" type="s" access="read"/>
     <property name="CompatibilityReason" type="s" access="read"/>
     <property name="TurnsWifiOff" type="b" access="read"/>

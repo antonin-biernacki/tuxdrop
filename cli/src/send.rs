@@ -131,9 +131,7 @@ async fn find(
             Err(_) => {
                 Err(fail(
                     Outcome::NotFound,
-                    &gettext("No device called {name} was found. {check}")
-                        .replace("{name}", &tuxdrop_common::client::clean(name))
-                        .replace("{check}", &gettext(picker::CHECK)),
+                    &not_found(name),
                 ))
             }
         },
@@ -198,7 +196,7 @@ async fn send(
             signal = accepted.next() => match signal {
                 Some(s) if s.args().is_ok_and(|a| a.id == id) => {
                     if !cancelling {
-                        eprintln!("{}", gettext("Sending to {name}...").replace("{name}", name));
+                        eprintln!("{}", sending_to(name));
                     }
                 }
                 Some(_) => {}
@@ -206,7 +204,7 @@ async fn send(
             },
             signal = declined.next() => match signal {
                 Some(s) if s.args().is_ok_and(|a| a.id == id) => {
-                    eprintln!("{}", gettext("{name} declined.").replace("{name}", name));
+                    eprintln!("{}", declined_by(name));
                     return Outcome::Declined;
                 }
                 Some(_) => {}
@@ -232,8 +230,7 @@ async fn send(
                     }
                     return fail(
                         Outcome::Failed,
-                        &gettext("Not sent: {reason}")
-                            .replace("{reason}", &tuxdrop_common::client::clean(args.reason)),
+                        &not_sent(args.reason),
                     );
                 }
                 None => return stopped(),
@@ -259,9 +256,32 @@ async fn send(
     }
 }
 
+// The messages said inside `tokio::select!`, which xgettext doesn't read.
+
+fn not_found(name: &str) -> String {
+    gettext("No device called {name} was found. {check}")
+        .replace("{name}", &tuxdrop_common::client::clean(name))
+        .replace("{check}", &gettext(picker::CHECK))
+}
+
+fn sending_to(name: &str) -> String {
+    gettext("Sending to {name}...").replace("{name}", name)
+}
+
+fn declined_by(name: &str) -> String {
+    gettext("{name} declined.").replace("{name}", name)
+}
+
+fn not_sent(reason: &str) -> String {
+    gettext("Not sent: {reason}").replace("{reason}", &tuxdrop_common::client::clean(reason))
+}
+
 /// The files to send, absolute and in UTF-8, and not folders, which can't
 /// be sent yet. They are opened when sending.
 fn absolute(files: Vec<PathBuf>) -> Result<Vec<String>, String> {
+    if files.len() > tuxdrop_common::client::MAX_FILES {
+        return Err(tuxdrop_common::client::too_many(files.len()));
+    }
     files
         .into_iter()
         .map(|file| {
@@ -274,6 +294,11 @@ fn absolute(files: Vec<PathBuf>) -> Result<Vec<String>, String> {
                     "{name} is a folder. Folders can't be sent yet: send the files in it.",
                 )
                 .replace("{name}", &file.display().to_string()));
+            }
+            if !file.is_file() {
+                return Err(
+                    gettext("{name} is not a file.").replace("{name}", &file.display().to_string())
+                );
             }
             let path =
                 std::path::absolute(&file).map_err(|e| format!("{}: {e}", file.display()))?;

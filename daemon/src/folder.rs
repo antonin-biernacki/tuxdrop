@@ -14,6 +14,7 @@ use std::path::{Component, Path, PathBuf};
 
 use gio::prelude::*;
 use tuxdrop_common::DOWNLOAD_DIR;
+use tuxdrop_common::i18n::gettext;
 
 /// Under `$XDG_RUNTIME_DIR`: the directory `tuxdrop-prepare.service` keeps.
 const RUNTIME_DIR: &str = "tuxdrop";
@@ -114,7 +115,14 @@ impl Folder {
 /// reason.
 fn resolve(setting: &str, home: &Path) -> Folder {
     let default = home.join(DOWNLOAD_DIR);
+    let create_default = || {
+        // The daemon's unit fails to start if the folder is missing.
+        if let Err(e) = std::fs::create_dir_all(&default) {
+            tracing::warn!("cannot create {}: {e}", default.display());
+        }
+    };
     let chosen = if setting.is_empty() {
+        create_default();
         Ok(default.clone())
     } else {
         check(setting, home)
@@ -126,13 +134,16 @@ fn resolve(setting: &str, home: &Path) -> Folder {
             problem: None,
         },
         Err(problem) => {
-            if let Err(e) = std::fs::create_dir_all(&default) {
-                tracing::warn!("cannot create {}: {e}", default.display());
-            }
+            create_default();
             Folder {
                 path: default,
                 setting: setting.into(),
-                problem: Some(format!("{setting} {problem}.")),
+                // TRANSLATORS: "~/.config is in a hidden folder."
+                problem: Some(
+                    gettext("{folder} {problem}.")
+                        .replace("{folder}", setting)
+                        .replace("{problem}", &problem),
+                ),
             }
         }
     }
@@ -145,37 +156,39 @@ fn resolve(setting: &str, home: &Path) -> Folder {
 fn check(setting: &str, home: &Path) -> Result<PathBuf, String> {
     let path = Path::new(setting);
     if !path.is_absolute() {
-        return Err("is not an absolute path".into());
+        return Err(gettext("is not an absolute path"));
     }
     check_place(path, home)?;
-    std::fs::create_dir_all(path).map_err(|e| format!("cannot be created: {e}"))?;
+    std::fs::create_dir_all(path)
+        .map_err(|e| gettext("cannot be created: {error}").replace("{error}", &e.to_string()))?;
     // A link could lead anywhere: check where it really is.
     let real = path
         .canonicalize()
-        .map_err(|e| format!("cannot be opened: {e}"))?;
+        .map_err(|e| gettext("cannot be opened: {error}").replace("{error}", &e.to_string()))?;
     let real_home = home.canonicalize().unwrap_or_else(|_| home.into());
     check_place(&real, &real_home)?;
     if !real.is_dir() {
-        return Err("is not a folder".into());
+        return Err(gettext("is not a folder"));
     }
-    writable(&real).map_err(|e| format!("is not writable: {e}"))?;
+    writable(&real)
+        .map_err(|e| gettext("is not writable: {error}").replace("{error}", &e.to_string()))?;
     Ok(real)
 }
 
 fn check_place(path: &Path, home: &Path) -> Result<(), String> {
     let Ok(inside) = path.strip_prefix(home) else {
-        return Err("is not in the home folder".into());
+        return Err(gettext("is not in the home folder"));
     };
     let mut parts = 0;
     for part in inside.components() {
         match part {
             Component::Normal(name) if !name.to_string_lossy().starts_with('.') => parts += 1,
-            Component::Normal(_) => return Err("is in a hidden folder".into()),
-            _ => return Err("is not a plain path".into()),
+            Component::Normal(_) => return Err(gettext("is in a hidden folder")),
+            _ => return Err(gettext("is not a plain path")),
         }
     }
     if parts == 0 {
-        return Err("is the home folder itself".into());
+        return Err(gettext("is the home folder itself"));
     }
     Ok(())
 }
@@ -271,6 +284,16 @@ mod tests {
         let home = home.path().canonicalize().unwrap();
         std::fs::write(home.join("notes.txt"), b"x").unwrap();
         assert!(check(home.join("notes.txt").to_str().unwrap(), &home).is_err());
+    }
+
+    #[test]
+    fn the_default_folder_is_created() {
+        let home = tempfile::tempdir().unwrap();
+        let home = home.path().canonicalize().unwrap();
+        let folder = resolve("", &home);
+        assert_eq!(folder.path, home.join(DOWNLOAD_DIR));
+        assert_eq!(folder.problem, None);
+        assert!(home.join(DOWNLOAD_DIR).is_dir());
     }
 
     #[test]

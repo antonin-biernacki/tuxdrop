@@ -80,6 +80,11 @@ export function describe(files, urls) {
     return ngettext('%d file', '%d files', n).format(n);
 }
 
+// The last reason given for not using the receive folder. Kept outside the
+// notifier, which the lock screen destroys and creates again, so that the
+// same reason is said once a session.
+let lastFolderProblem = '';
+
 export class Notifier {
     constructor(daemon) {
         this._daemon = daemon;
@@ -98,17 +103,17 @@ export class Notifier {
             (proxy, nameOwner, args) => handler(...args)));
         // The daemon checks the receive folder each time it starts, and
         // the proxy reads its properties again then.
-        this._folderProblem = '';
         this._properties = daemon.connect('g-properties-changed',
             () => this._checkFolder());
         this._checkFolder();
     }
 
     _checkFolder() {
-        const problem = this._daemon.ReceiveFolderProblem ?? '';
-        if (problem === this._folderProblem)
+        // Unknown while the daemon restarts: nothing changed yet.
+        const problem = this._daemon.ReceiveFolderProblem;
+        if (problem === null || problem === undefined || problem === lastFolderProblem)
             return;
-        this._folderProblem = problem;
+        lastFolderProblem = problem;
         if (problem) {
             this._notify({
                 title: _('Files go to the TuxDrop folder'),

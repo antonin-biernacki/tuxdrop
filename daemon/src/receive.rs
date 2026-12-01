@@ -128,6 +128,9 @@ pub struct Receiving {
     state_dir: PathBuf,
     /// Gives each visibility period its own range of ids.
     periods: AtomicU64,
+    /// Woken when the receive folder was deleted: the daemon restarts, so
+    /// that `--prepare` creates it again and the unit mounts the new one.
+    pub folder_gone: Arc<tokio::sync::Notify>,
 }
 
 impl Receiving {
@@ -142,7 +145,17 @@ impl Receiving {
             destination,
             state_dir,
             periods: AtomicU64::new(0),
+            folder_gone: Arc::default(),
         }
+    }
+
+    /// Whether the folder mounted for receiving was deleted while the
+    /// daemon ran: the mount keeps the deleted folder, which takes no new
+    /// file. A folder renamed or moved to the trash can't be told apart
+    /// from here, the sandbox hiding the home folder.
+    pub fn folder_deleted(&self) -> bool {
+        use std::os::unix::fs::MetadataExt;
+        std::fs::metadata(&self.destination.written).is_ok_and(|m| m.nlink() == 0)
     }
 
     /// Starts receiving on the lease's link, until the session is dropped.

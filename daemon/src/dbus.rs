@@ -25,6 +25,7 @@ pub struct Daemon {
     pub sending: Arc<Sending>,
     pub compatibility: Arc<Compatibility>,
     pub bluetooth: Arc<Bluetooth>,
+    pub radio: Arc<crate::radio::Radio>,
     /// Fixed for the daemon's lifetime: it restarts when the folder
     /// changes.
     pub folder: Folder,
@@ -277,6 +278,13 @@ impl Daemon {
         self.browsing.active()
     }
 
+    /// Whether the daemon holds the radio: visible, browsing or sending.
+    /// False once Wi-Fi is back.
+    #[zbus(property)]
+    fn busy(&self) -> bool {
+        *self.radio.busy().borrow()
+    }
+
     /// Whether visibility can work now: `ready`, `no-card`, `not-ready`
     /// or `unavailable` (owlyd can't be reached).
     #[zbus(property, name = "Compatibility")]
@@ -366,6 +374,7 @@ pub async fn emit_changes(emitter: &SignalEmitter<'_>, daemon: &Daemon) {
     let _ = daemon.state_changed(emitter).await;
     let _ = daemon.visible_until_changed(emitter).await;
     let _ = daemon.browsing_changed(emitter).await;
+    let _ = daemon.busy_changed(emitter).await;
     let _ = daemon.compatibility_changed(emitter).await;
     let _ = daemon.compatibility_reason_changed(emitter).await;
     let _ = daemon.turns_wifi_off_changed(emitter).await;

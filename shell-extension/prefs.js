@@ -431,9 +431,9 @@ export default class TuxDropPreferences extends ExtensionPreferences {
         this._folderReset.visible = this._settings.get_string('receive-folder') !== '';
         // The daemon's word on it, which comes after it restarts.
         const running = Boolean(this._daemon?.g_name_owner);
-        // Only once the daemon is busy: idle, it restarts in 2 s.
-        const busy = running &&
-            (this._daemon.State !== 'off' || this._daemon.Browsing);
+        // Only once the daemon is busy, sending included: idle, it
+        // restarts in 2 s.
+        const busy = running && Boolean(this._daemon.Busy);
         this._folderHint.visible = busy &&
             this._settings.get_string('receive-folder') !== this._daemon.ReceiveFolderSetting;
         const problem = running && !this._folderHint.visible

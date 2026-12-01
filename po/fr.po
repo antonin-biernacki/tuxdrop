@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tuxdrop\n"
 "Report-Msgid-Bugs-To: https://github.com/antonin-biernacki/tuxdrop/issues\n"
-"POT-Creation-Date: 2026-11-30 16:11-0500\n"
+"POT-Creation-Date: 2026-11-30 19:24-0500\n"
 "PO-Revision-Date: 2026-11-30 16:30-0500\n"
 "Last-Translator: Antonin Biernacki\n"
 "Language-Team: French\n"
@@ -207,22 +207,47 @@ msgstr "Pas de terminal pour choisir un appareil : utilisez --to NAME."
 msgid "Looking for {name}..."
 msgstr "Recherche de {name}..."
 
-#: cli/src/send.rs:191
+#: cli/src/send.rs:189
 #, rust-format
 msgid "Waiting for {name} to accept..."
 msgstr "En attente de l’accord de {name}..."
 
-#: cli/src/send.rs:269
+#: cli/src/send.rs:262
+#, rust-format
+msgid "No device called {name} was found. {check}"
+msgstr "Aucun appareil nommé {name} trouvé. {check}"
+
+#: cli/src/send.rs:268
+#, rust-format
+msgid "Sending to {name}..."
+msgstr "Envoi à {name}..."
+
+#: cli/src/send.rs:272
+#, rust-format
+msgid "{name} declined."
+msgstr "{name} a refusé."
+
+#: cli/src/send.rs:276
+#, rust-format
+msgid "Not sent: {reason}"
+msgstr "Non envoyé : {reason}"
+
+#: cli/src/send.rs:289
 #, rust-format
 msgid "{file}: no such file or folder."
 msgstr "{file} : fichier ou dossier introuvable."
 
-#: cli/src/send.rs:274 common/src/client.rs:186 window/src/main.rs:180
+#: cli/src/send.rs:294 common/src/client.rs:216 window/src/main.rs:183
 #, rust-format
 msgid "{name} is a folder. Folders can't be sent yet: send the files in it."
 msgstr "{name} est un dossier. Les dossiers ne peuvent pas encore être envoyés : envoyez les fichiers qu’il contient."
 
-#: cli/src/send.rs:281
+#: cli/src/send.rs:300 common/src/client.rs:221 window/src/main.rs:189
+#, rust-format
+msgid "{name} is not a file."
+msgstr "{name} n’est pas un fichier."
+
+#: cli/src/send.rs:306
 #, rust-format
 msgid "{file}: the name is not valid UTF-8."
 msgstr "{file} : le nom n’est pas en UTF-8 valide."
@@ -240,36 +265,36 @@ msgstr "La durée ne peut pas être 0 : utilisez --until-off pour rester visibl
 msgid "TuxDrop is ready, and not visible."
 msgstr "TuxDrop est prêt, et n’est pas visible."
 
-#: cli/src/visibility.rs:59
+#: cli/src/visibility.rs:62
 msgid "TuxDrop is becoming visible."
 msgstr "TuxDrop devient visible."
 
-#: cli/src/visibility.rs:61
+#: cli/src/visibility.rs:64
 msgid "TuxDrop is visible until turned off."
 msgstr "TuxDrop est visible jusqu’à ce qu’on l’arrête."
 
-#: cli/src/visibility.rs:83
+#: cli/src/visibility.rs:86
 msgid "TuxDrop is visible until turned off. Run tuxdrop stop to stop."
 msgstr "TuxDrop est visible jusqu’à ce qu’on l’arrête. Lancez tuxdrop stop pour arrêter."
 
-#: cli/src/visibility.rs:101
+#: cli/src/visibility.rs:104
 msgid "TuxDrop wasn't visible."
 msgstr "TuxDrop n’était pas visible."
 
-#: cli/src/visibility.rs:102
+#: cli/src/visibility.rs:105
 msgid "TuxDrop is no longer visible."
 msgstr "TuxDrop n’est plus visible."
 
-#: cli/src/visibility.rs:136
+#: cli/src/visibility.rs:139
 #, rust-format
 msgid "TuxDrop is visible, {time_left}."
 msgstr "TuxDrop est visible, {time_left}."
 
-#: cli/src/visibility.rs:143
+#: cli/src/visibility.rs:146
 msgid "less than a minute left"
 msgstr "moins d’une minute restante"
 
-#: cli/src/visibility.rs:146
+#: cli/src/visibility.rs:149
 #, rust-format
 msgid "{n} minute left"
 msgid_plural "{n} minutes left"
@@ -284,19 +309,19 @@ msgstr "Aucun Bluetooth trouvé. TuxDrop en a besoin pour chercher des appareils
 msgid "Bluetooth is blocked by a switch or a key on this computer. Unblock it to look for devices and send."
 msgstr "Le Bluetooth est bloqué par un interrupteur ou une touche de cet ordinateur. Débloquez-le pour chercher des appareils et envoyer."
 
-#: common/src/client.rs:132
+#: common/src/client.rs:136
 msgid "Check that the device is unlocked, with its screen on, and that AirDrop is set to Everyone for 10 Minutes."
 msgstr "Vérifiez que l’appareil est déverrouillé, écran allumé, et qu’AirDrop est réglé sur « Tout le monde pendant 10 minutes »."
 
-#: common/src/client.rs:177 window/src/main.rs:185
+#: common/src/client.rs:188 window/src/main.rs:192
 #, rust-format
 msgid "{file} has a name that can't be sent."
 msgstr "{file} a un nom qui ne peut pas être envoyé."
 
-#: common/src/client.rs:191
+#: common/src/client.rs:207
 #, rust-format
-msgid "{name} is not a file."
-msgstr "{name} n’est pas un fichier."
+msgid "{count} files are too many to send at once: send at most {max} at a time."
+msgstr "{count} fichiers, c’est trop pour un seul envoi : envoyez-en {max} au plus à la fois."
 
 #: common/src/compat.rs:47 shell-extension/compat.js:22
 msgid "The TuxDrop service isn't running. Try reinstalling TuxDrop."
@@ -358,33 +383,81 @@ msgstr "L’annonce Bluetooth a échoué ({error})."
 msgid "The radio went down."
 msgstr "La radio s’est arrêtée."
 
-#: daemon/src/compat.rs:290
+#: daemon/src/compat.rs:295
+msgid "owlyd did not answer in time."
+msgstr "owlyd n’a pas répondu à temps."
+
+#: daemon/src/compat.rs:305
 msgid "owly is not installed, or its owlyd service is not running."
 msgstr "owly n’est pas installé, ou son service owlyd ne tourne pas."
 
-#: daemon/src/compat.rs:292
+#: daemon/src/compat.rs:307
 #, rust-format
 msgid "owlyd did not answer: {error}"
 msgstr "owlyd n’a pas répondu : {error}"
 
-#: daemon/src/compat.rs:307
+#: daemon/src/compat.rs:322
 #, rust-format
 msgid "owlyd's report can't be read: {error}"
 msgstr "Le rapport d’owlyd est illisible : {error}"
 
-#: daemon/src/dbus.rs:75
+#: daemon/src/dbus.rs:76
 msgid "Stopped while starting."
 msgstr "Arrêté pendant le démarrage."
 
-#: daemon/src/dbus.rs:163
+#: daemon/src/dbus.rs:164
 #, rust-format
 msgid "No transfer {id} is running."
 msgstr "Aucun transfert {id} en cours."
 
-#: daemon/src/dbus.rs:175
+#: daemon/src/dbus.rs:176
 #, rust-format
 msgid "No request {id} is waiting for an answer."
 msgstr "Aucune demande {id} n’attend de réponse."
+
+#: daemon/src/folder.rs:143
+#, rust-format
+msgid "{folder} {problem}."
+msgstr "{folder} {problem}."
+
+#: daemon/src/folder.rs:159
+msgid "is not an absolute path"
+msgstr "n’est pas un chemin absolu"
+
+#: daemon/src/folder.rs:163
+#, rust-format
+msgid "cannot be created: {error}"
+msgstr "ne peut pas être créé : {error}"
+
+#: daemon/src/folder.rs:167
+#, rust-format
+msgid "cannot be opened: {error}"
+msgstr "ne peut pas être ouvert : {error}"
+
+#: daemon/src/folder.rs:171
+msgid "is not a folder"
+msgstr "n’est pas un dossier"
+
+#: daemon/src/folder.rs:174
+#, rust-format
+msgid "is not writable: {error}"
+msgstr "n’est pas accessible en écriture : {error}"
+
+#: daemon/src/folder.rs:180 shell-extension/prefs.js:113
+msgid "is not in the home folder"
+msgstr "n’est pas dans le dossier personnel"
+
+#: daemon/src/folder.rs:186 shell-extension/prefs.js:118
+msgid "is in a hidden folder"
+msgstr "est dans un dossier caché"
+
+#: daemon/src/folder.rs:187
+msgid "is not a plain path"
+msgstr "n’est pas un chemin simple"
+
+#: daemon/src/folder.rs:191 shell-extension/prefs.js:116
+msgid "is the home folder itself"
+msgstr "est le dossier personnel lui-même"
 
 #: daemon/src/radio.rs:114
 msgid "TuxDrop is restarting to use the new receive folder. Try again in a few seconds."
@@ -417,12 +490,16 @@ msgstr "Aucun fichier à envoyer."
 msgid "Visibility is already starting."
 msgstr "La visibilité est déjà en train de démarrer."
 
-#: daemon/src/visibility.rs:222
+#: daemon/src/visibility.rs:221
+msgid "The receive folder was deleted. TuxDrop is restarting to create it again. Try again in a few seconds."
+msgstr "Le dossier de réception a été supprimé. TuxDrop redémarre pour le recréer. Réessayez dans quelques secondes."
+
+#: daemon/src/visibility.rs:228
 #, rust-format
 msgid "Cannot receive on {interface}: {error}"
 msgstr "Impossible de recevoir sur {interface} : {error}"
 
-#: data/window.desktop.in:3 nautilus/tuxdrop.py.in:30 window/src/main.rs:204
+#: data/window.desktop.in:3 nautilus/tuxdrop.py.in:30 window/src/main.rs:211
 #: window/src/picker.rs:159 window/src/picker.rs:167
 msgid "Send with TuxDrop"
 msgstr "Envoyer avec TuxDrop"
@@ -496,80 +573,80 @@ msgid_plural "%d files"
 msgstr[0] "%d fichier"
 msgstr[1] "%d fichiers"
 
-#: shell-extension/notifications.js:114
+#: shell-extension/notifications.js:119
 msgid "Files go to the TuxDrop folder"
 msgstr "Les fichiers vont dans le dossier TuxDrop"
 
-#: shell-extension/notifications.js:122 shell-extension/visibility.js:34
+#: shell-extension/notifications.js:127 shell-extension/visibility.js:34
 #: shell-extension/visibility.js:45
 msgid "TuxDrop"
 msgstr "TuxDrop"
 
-#: shell-extension/notifications.js:145
+#: shell-extension/notifications.js:150
 #, javascript-format
 msgid "Wants to send you %s"
 msgstr "Veut vous envoyer %s"
 
-#: shell-extension/notifications.js:152
+#: shell-extension/notifications.js:157
 msgid "Decline"
 msgstr "Refuser"
 
-#: shell-extension/notifications.js:153
+#: shell-extension/notifications.js:158
 msgid "Accept"
 msgstr "Accepter"
 
-#: shell-extension/notifications.js:171
+#: shell-extension/notifications.js:176
 msgid "This request is no longer waiting"
 msgstr "Cette demande n’attend plus"
 
-#: shell-extension/notifications.js:191
+#: shell-extension/notifications.js:196
 #, javascript-format
 msgid "Received from %s"
 msgstr "Reçu de %s"
 
-#: shell-extension/notifications.js:192
+#: shell-extension/notifications.js:197
 msgid "Files received"
 msgstr "Fichiers reçus"
 
-#: shell-extension/notifications.js:196
+#: shell-extension/notifications.js:201
 msgid "Open Folder"
 msgstr "Ouvrir le dossier"
 
 #. TRANSLATORS: "2 photos in the Pictures folder"
-#: shell-extension/notifications.js:199
+#: shell-extension/notifications.js:204
 #, javascript-format
 msgid "%s in the %s folder"
 msgstr "%s dans le dossier %s"
 
-#: shell-extension/notifications.js:207
+#: shell-extension/notifications.js:212
 #, javascript-format
 msgid "Link from %s"
 msgid_plural "Links from %s"
 msgstr[0] "Lien de %s"
 msgstr[1] "Liens de %s"
 
-#: shell-extension/notifications.js:208
+#: shell-extension/notifications.js:213
 msgid "Link received"
 msgid_plural "Links received"
 msgstr[0] "Lien reçu"
 msgstr[1] "Liens reçus"
 
-#: shell-extension/notifications.js:214
+#: shell-extension/notifications.js:219
 msgid "Open Link"
 msgid_plural "Open Links"
 msgstr[0] "Ouvrir le lien"
 msgstr[1] "Ouvrir les liens"
 
-#: shell-extension/notifications.js:224
+#: shell-extension/notifications.js:229
 #, javascript-format
 msgid "Receiving from %s failed"
 msgstr "La réception depuis %s a échoué"
 
-#: shell-extension/notifications.js:225
+#: shell-extension/notifications.js:230
 msgid "Receiving failed"
 msgstr "La réception a échoué"
 
-#: shell-extension/notifications.js:237 shell-extension/visibility.js:170
+#: shell-extension/notifications.js:242 shell-extension/visibility.js:169
 #, javascript-format
 msgid "TuxDrop cannot open %s"
 msgstr "TuxDrop ne peut pas ouvrir %s"
@@ -583,18 +660,6 @@ msgstr "Le nom ne peut pas contenir de retours à la ligne ni de tabulations."
 #, javascript-format
 msgid "The name is too long: %d bytes, at most %d. Accented letters count twice."
 msgstr "Le nom est trop long : %d octets, %d au plus. Les lettres accentuées comptent double."
-
-#: shell-extension/prefs.js:113
-msgid "is not in the home folder"
-msgstr "n’est pas dans le dossier personnel"
-
-#: shell-extension/prefs.js:116
-msgid "is the home folder itself"
-msgstr "est le dossier personnel lui-même"
-
-#: shell-extension/prefs.js:118
-msgid "is in a hidden folder"
-msgstr "est dans un dossier caché"
 
 #: shell-extension/prefs.js:164
 msgid "General"
@@ -817,31 +882,31 @@ msgstr "Ouvrir le dossier de réception"
 msgid "TuxDrop Settings"
 msgstr "Paramètres de TuxDrop"
 
-#: shell-extension/visibility.js:145
+#: shell-extension/visibility.js:144
 msgid "TuxDrop could not become visible"
 msgstr "TuxDrop n’a pas pu devenir visible"
 
-#: shell-extension/visibility.js:153
+#: shell-extension/visibility.js:152
 msgid "TuxDrop could not stop"
 msgstr "TuxDrop n’a pas pu s’arrêter"
 
-#: shell-extension/visibility.js:219
+#: shell-extension/visibility.js:228
 msgid "Starting..."
 msgstr "Démarrage..."
 
-#: shell-extension/visibility.js:228
+#: shell-extension/visibility.js:237
 msgid "Turns Wi-Fi off"
 msgstr "Coupe le Wi-Fi"
 
-#: shell-extension/visibility.js:237
+#: shell-extension/visibility.js:246
 msgid "Until turned off"
 msgstr "Jusqu’à l’arrêt"
 
-#: shell-extension/visibility.js:240
+#: shell-extension/visibility.js:249
 msgid "Less than a minute left"
 msgstr "Moins d’une minute restante"
 
-#: shell-extension/visibility.js:242
+#: shell-extension/visibility.js:251
 #, javascript-format
 msgid "%d minute left"
 msgid_plural "%d minutes left"
@@ -880,12 +945,12 @@ msgstr "Choisir les fichiers à envoyer"
 msgid "Choose"
 msgstr "Choisir"
 
-#: window/src/main.rs:174
+#: window/src/main.rs:177
 #, rust-format
 msgid "{file} is not on this computer. Only local files can be sent."
 msgstr "{file} n’est pas sur cet ordinateur. Seuls les fichiers locaux peuvent être envoyés."
 
-#: window/src/main.rs:196 window/src/picker.rs:133
+#: window/src/main.rs:203 window/src/picker.rs:133
 msgid "Can't Send"
 msgstr "Envoi impossible"
 
