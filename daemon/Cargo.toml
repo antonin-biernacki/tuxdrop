@@ -24,6 +24,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # The links to the files being sent, in the private /tmp.
 tempfile = "3"
+# The host name, from uname(): /proc/sys is hidden in the sandbox.
+rustix = { version = "1", features = ["system"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "sync", "time"] }
 tracing = "0.1"

@@ -22,9 +22,30 @@ ExecStart=@DBUS_PROXY@ \
     --talk=io.github.t4t5.Owly \
     --call=org.bluez=org.freedesktop.DBus.ObjectManager.GetManagedObjects@/ \
     --call=org.bluez=org.freedesktop.DBus.Properties.Get@/org/bluez/* \
-    --call=org.bluez=org.freedesktop.DBus.Properties.Set@/org/bluez/* \
-    --call=org.bluez=org.bluez.LEAdvertisingManager1.RegisterAdvertisement@/org/bluez/* \
-    --call=org.bluez=org.bluez.LEAdvertisingManager1.UnregisterAdvertisement@/org/bluez/* \
+    --call=org.bluez=org.freedesktop.DBus.Properties.Set@/org/bluez/hci0 \
+    --call=org.bluez=org.freedesktop.DBus.Properties.Set@/org/bluez/hci1 \
+    --call=org.bluez=org.freedesktop.DBus.Properties.Set@/org/bluez/hci2 \
+    --call=org.bluez=org.freedesktop.DBus.Properties.Set@/org/bluez/hci3 \
+    --call=org.bluez=org.freedesktop.DBus.Properties.Set@/org/bluez/hci4 \
+    --call=org.bluez=org.freedesktop.DBus.Properties.Set@/org/bluez/hci5 \
+    --call=org.bluez=org.freedesktop.DBus.Properties.Set@/org/bluez/hci6 \
+    --call=org.bluez=org.freedesktop.DBus.Properties.Set@/org/bluez/hci7 \
+    --call=org.bluez=org.bluez.LEAdvertisingManager1.RegisterAdvertisement@/org/bluez/hci0 \
+    --call=org.bluez=org.bluez.LEAdvertisingManager1.RegisterAdvertisement@/org/bluez/hci1 \
+    --call=org.bluez=org.bluez.LEAdvertisingManager1.RegisterAdvertisement@/org/bluez/hci2 \
+    --call=org.bluez=org.bluez.LEAdvertisingManager1.RegisterAdvertisement@/org/bluez/hci3 \
+    --call=org.bluez=org.bluez.LEAdvertisingManager1.RegisterAdvertisement@/org/bluez/hci4 \
+    --call=org.bluez=org.bluez.LEAdvertisingManager1.RegisterAdvertisement@/org/bluez/hci5 \
+    --call=org.bluez=org.bluez.LEAdvertisingManager1.RegisterAdvertisement@/org/bluez/hci6 \
+    --call=org.bluez=org.bluez.LEAdvertisingManager1.RegisterAdvertisement@/org/bluez/hci7 \
+    --call=org.bluez=org.bluez.LEAdvertisingManager1.UnregisterAdvertisement@/org/bluez/hci0 \
+    --call=org.bluez=org.bluez.LEAdvertisingManager1.UnregisterAdvertisement@/org/bluez/hci1 \
+    --call=org.bluez=org.bluez.LEAdvertisingManager1.UnregisterAdvertisement@/org/bluez/hci2 \
+    --call=org.bluez=org.bluez.LEAdvertisingManager1.UnregisterAdvertisement@/org/bluez/hci3 \
+    --call=org.bluez=org.bluez.LEAdvertisingManager1.UnregisterAdvertisement@/org/bluez/hci4 \
+    --call=org.bluez=org.bluez.LEAdvertisingManager1.UnregisterAdvertisement@/org/bluez/hci5 \
+    --call=org.bluez=org.bluez.LEAdvertisingManager1.UnregisterAdvertisement@/org/bluez/hci6 \
+    --call=org.bluez=org.bluez.LEAdvertisingManager1.UnregisterAdvertisement@/org/bluez/hci7 \
     --broadcast=org.bluez=org.freedesktop.DBus.ObjectManager.*@/ \
     --broadcast=org.bluez=org.freedesktop.DBus.Properties.PropertiesChanged@/org/bluez/* \
     --call=org.freedesktop.hostname1=org.freedesktop.DBus.Properties.Get@/org/freedesktop/hostname1 \
@@ -44,11 +65,34 @@ LockPersonality=yes
 MemoryDenyWriteExecute=yes
 RestrictRealtime=yes
 RestrictSUIDSGID=yes
+RestrictNamespaces=yes
 SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+CapabilityBoundingSet=
 RestrictAddressFamilies=AF_UNIX
+PrivateUsers=yes
 PrivateTmp=yes
+KeyringMode=private
+ProtectHostname=yes
+ProtectClock=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+PrivatePIDs=yes
+ProtectProc=invisible
+ProcSubset=pid
+PrivateDevices=yes
+TemporaryFileSystem=/dev/shm:ro
+UMask=0077
+NoExecPaths=/
+ExecPaths=/usr
 ProtectSystem=strict
-# Hides the home directory and the other sockets of the session; the
-# filter's own directory stays writable.
+# Hides the home directory and every socket but the two buses; the
+# filter's own directory stays writable. (No PrivateNetwork nor PrivateIPC:
+# a user service with ExecStartPost= can't have them.)
 ProtectHome=tmpfs
-BindReadOnlyPaths=%t/bus
+TemporaryFileSystem=/run:ro
+BindReadOnlyPaths=%t/bus /run/dbus/system_bus_socket

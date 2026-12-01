@@ -322,9 +322,8 @@ pub(crate) async fn computer_name() -> String {
     if let Some(name) = pretty_hostname().await {
         return name;
     }
-    std::fs::read_to_string("/proc/sys/kernel/hostname")
-        .map(|s| s.trim().to_owned())
-        .ok()
+    let host = rustix::system::uname();
+    Some(host.nodename().to_string_lossy().trim().to_owned())
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| "Linux".into())
 }

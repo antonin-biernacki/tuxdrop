@@ -192,17 +192,18 @@ The daemon parses data from nearby devices, so a bug there must not give access 
 - The home folder is hidden (`ProtectHome=tmpfs`), but for the state directory, dconf's database (`~/.config/dconf`, read-only) and, when TuxDrop is installed there as in `~/.local`, its programs and settings schema (read-only). The receive folder is mounted at `$XDG_RUNTIME_DIR/tuxdrop-receive`, where the daemon writes; it reports received files under their real path.
 - Files to send come open from the client (`Send`). The daemon links each one, under its name, to `/proc/self/fd/N` in a folder of its private `/tmp`, which owly-airdrop reads, and removes the folder when the transfer ends. Folders are refused: a folder's descriptor leads to its parents through `..`.
 - Only Unix, IPv6 and netlink sockets are allowed.
-- `$XDG_RUNTIME_DIR` is empty but for the filter's sockets, the folder link (read-only), the receive folder's mount and dconf's shared memory: no access to systemd, Wayland, PipeWire or the keyring. The system bus socket is hidden too.
+- `/run` is empty but for the filter's sockets, the folder link (read-only), the receive folder's mount and dconf's shared memory: no access to the system's sockets (Docker's, libvirt's, the smart card's...), nor to systemd, Wayland, PipeWire or the keyring. The system bus socket is hidden too.
+- The daemon sees only its own processes, no device (camera, microphone) and no shared memory of the host. It has no capability, can't create namespaces, and its system calls are limited to those of a service (`@system-service`). Nothing runs from the folders it can write to, and the files it writes are the user's only (`UMask=0077`).
 - The daemon reaches both buses through `xdg-dbus-proxy`, as Flatpak applications do. It runs in its own unit, `tuxdrop-dbus-proxy.service`, started and stopped with the daemon, and lets through only:
 
 | Bus | Allowed |
 |---|---|
 | Session | Owning the daemon's name, and the calls clients make to it; reading and setting the properties of GNOME's Bluetooth block (`org.gnome.SettingsDaemon.Rfkill`); dconf's change signals, without its writes: the daemon can't change its own settings |
-| System | owlyd; BlueZ: listing adapters and devices, reading and setting adapter properties, registering an advertisement, receiving its object and property signals; hostnamed: reading the device name; NetworkManager: reading devices and connections, receiving its signals, and bringing a connection back up |
+| System | owlyd; BlueZ: listing adapters and devices, reading their properties, setting the properties of an adapter (`hci0` to `hci7`) but not of a device, registering an advertisement on an adapter, receiving its object and property signals; hostnamed: reading the device name; NetworkManager: reading devices and connections, receiving its signals, and bringing a connection back up |
 
-Without the filter, any program on the session bus can ask systemd to start a command outside the sandbox.
+Without the filter, any program on the session bus can ask systemd to start a command outside the sandbox. The filter itself is sandboxed the same way, and sees only the two buses.
 
-Before each start of the daemon, `tuxdrop-prepare.service` runs `tuxdrop-daemon --prepare` outside the sandbox. It checks the receive folder set, creates it, and points the link `$XDG_RUNTIME_DIR/tuxdrop/folder` at it. The daemon's unit makes the target of that link writable (`ReadWritePaths=`), and the daemon can read the link but not move it. A separate unit, because systemd can't run an `ExecStartPre=+` step outside the sandbox with `TemporaryFileSystem=`.
+Before each start of the daemon, `tuxdrop-prepare.service` runs `tuxdrop-daemon --prepare` outside the daemon's sandbox. It checks the receive folder set, creates it, and points the link `$XDG_RUNTIME_DIR/tuxdrop/folder` at it. The daemon's unit mounts the target of that link, writable, at `$XDG_RUNTIME_DIR/tuxdrop-receive`, and the daemon can read the link but not move it. A separate unit, because systemd can't run an `ExecStartPre=+` step outside the sandbox with `TemporaryFileSystem=`. It has a lighter sandbox of its own: it can write to the home folder and reach the session bus, but not change the system, see other processes or use the network.
 
 ## Identifiers
 
