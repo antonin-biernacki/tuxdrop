@@ -52,7 +52,10 @@ pub async fn status() -> Outcome {
     match visibility(&daemon).await {
         Ok(Visibility::Off) => {
             println!("{}", gettext("TuxDrop is ready, and not visible."));
-            if daemon.turns_wifi_off().await.unwrap_or(false) {
+            if tuxdrop_common::wifi::turns_off(&daemon)
+                .await
+                .unwrap_or(false)
+            {
                 println!("{}", gettext(WIFI_OFF));
             }
         }

@@ -104,6 +104,7 @@ Name and object path come from `identifiers.env`: name `io.github.antonin_bierna
 | `State` | Property, `s` | `off`, `starting` or `visible` |
 | `VisibleUntil` | Property, `t` | End of visibility in seconds since the Unix epoch. 0 when off, or when visible until `Stop` |
 | `Browsing` | Property, `b` | Whether browsing is starting or running |
+| `Busy` | Property, `b` | Whether the daemon holds the radio: visible, browsing or sending. False once Wi-Fi is back |
 | `Compatibility` | Property, `s` | Whether visibility can work now: `ready`, `unavailable` (owlyd can't be reached), `no-card`, `card-unplugged` (the card owly is set to use is missing), `card-unsupported`, `wifi-disconnected` and `wrong-network` (a card in shared mode, with Wi-Fi off or on a channel AirDrop can't use), or `needs-setup` (a setting or tool that only an administrator can add) |
 | `CompatibilityReason` | Property, `s` | Why not, in owly's own words, for logs and `owly doctor`. Empty when ready. The extension words each state itself |
 | `TurnsWifiOff` | Property, `b` | Whether becoming visible turns off the Wi-Fi connection that is up now |
@@ -113,7 +114,7 @@ Name and object path come from `identifiers.env`: name `io.github.antonin_bierna
 | `ReceiveFolderSetting` | Property, `s` | The `receive-folder` setting the folder in use comes from. Fixed while the daemon runs: when the setting differs, the new folder waits for the daemon to be idle |
 | `ReceiveFolderProblem` | Property, `s` | Why the folder set is not used, in one sentence, for example `/home/me/.ssh is in a hidden folder.` Received files then go to `~/TuxDrop`. Empty when it is used |
 
-`State`, `VisibleUntil`, `Browsing`, `Compatibility`, `CompatibilityReason`, `TurnsWifiOff`, `Card` and `Bluetooth` emit `PropertiesChanged`. Request ids and transfer ids are unique for the daemon's lifetime. Peer ids are the receiver's mDNS instance or its AWDL address. Found receivers stay known after browsing ends, until the next browse. Every string in `IncomingRequest`, and the name and model in `PeerFound`, come from the other device and must be escaped before display.
+`State`, `VisibleUntil`, `Browsing`, `Busy`, `Compatibility`, `CompatibilityReason`, `TurnsWifiOff`, `Card` and `Bluetooth` emit `PropertiesChanged`. Request ids and transfer ids are unique for the daemon's lifetime. Peer ids are the receiver's mDNS instance or its AWDL address. Found receivers stay known after browsing ends, until the next browse. Every string in `IncomingRequest`, and the name and model in `PeerFound`, come from the other device and must be escaped before display.
 
 Errors are under `io.github.antonin_biernacki.TuxDrop.Error`: `Busy` (already starting, or another program holds the radio), `NotNow` (try again later, for example on the wrong Wi-Fi channel), `NoRadio`, `NotAuthorized`, `Unavailable` (owlyd can't be reached), `NoBluetooth` (no adapter, or Bluetooth is off and could not be turned on), `Failed`, `UnknownRequest` (answered, withdrawn or timed out), `UnknownPeer` (not found by browsing), `InvalidFiles` (no file, a relative path, or a file that can't be read), `UnknownTransfer` (not running).
 

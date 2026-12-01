@@ -22,6 +22,11 @@ const REFRESH: Duration = Duration::from_secs(60);
 /// adapter on sends several.
 const SETTLE: Duration = Duration::from_secs(1);
 
+/// How long BlueZ has to answer. The daemon waits for the first answer
+/// before taking its name on the bus, and receiving doesn't need
+/// Bluetooth.
+const READ_TIMEOUT: Duration = Duration::from_secs(5);
+
 /// Where Bluetooth stands, as the `Bluetooth` property says it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum State {
@@ -144,14 +149,18 @@ async fn events() -> zbus::Result<futures_util::stream::SelectAll<zbus::MessageS
 }
 
 async fn read() -> State {
-    let objects = async {
+    let objects = tokio::time::timeout(READ_TIMEOUT, async {
         let conn = zbus::Connection::system().await?;
         ble::managed_objects(&conn).await
-    }
+    })
     .await;
     match objects {
-        Ok(objects) => state(&objects, hard_blocked()),
-        Err(e) => {
+        Ok(Ok(objects)) => state(&objects, hard_blocked()),
+        Err(_) => {
+            tracing::warn!("BlueZ did not answer in time");
+            State::Missing
+        }
+        Ok(Err(e)) => {
             tracing::debug!("BlueZ: {e}");
             State::Missing
         }

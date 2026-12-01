@@ -13,6 +13,7 @@ daemon/src/ble.rs
 daemon/src/browse.rs
 daemon/src/compat.rs
 daemon/src/dbus.rs
+daemon/src/folder.rs
 daemon/src/radio.rs
 daemon/src/send.rs
 daemon/src/visibility.rs

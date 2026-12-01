@@ -20,6 +20,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - `~/TuxDrop` has its own folder icon in Files, as Downloads or Music do. The menu's two periods have icons, a clock and an infinity sign, and the send window shows a check mark in a circle once the files are sent.
 - Bluetooth is checked before looking for devices: without Bluetooth, or with Bluetooth blocked by a switch or a key, the send window and `tuxdrop send` and `devices` say so in one sentence, with a link to the troubleshooting guide. When it is only off, it is turned on without asking, as before.
 - Daemon: property `Bluetooth`.
+- Daemon: property `Busy`, whether it holds the radio: visible, browsing or sending. The Wi-Fi warning and the settings window use it.
+- When the receive folder is deleted while the daemon runs, becoming visible says so, and the daemon restarts to create it again.
 - French translation, with gettext, of every component: the Quick Settings toggle and its notifications, the settings window, the send window, the Nautilus entry, the `tuxdrop` command and its help, and the daemon's messages. The interface follows the session's language, and other languages can be added in `po/`.
 - Bug report form for GitHub issues, with the `bug` label. Only the description is required; blank issues stay possible.
 
@@ -27,6 +29,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 - owly updated to c237b2e. A declined request is answered with 401 instead of 403, which iPhones show at once.
 - "Open the TuxDrop Folder" in the Quick Settings menu is now "Open the Receive Folder", and opens the folder in use.
+- At most 253 files can be sent at once, the most descriptors one D-Bus message carries. Named pipes and other files that aren't regular are refused before being opened.
 - Folders can't be sent for now: the Nautilus entry, the window and `tuxdrop send` say so. A folder's descriptor would give the daemon its parents.
 - Renamed from OwlyPost to TuxDrop: commands, D-Bus name `io.github.antonin_biernacki.TuxDrop`, extension `tuxdrop@antonin-biernacki.github.io`, download folder `~/TuxDrop`. Received files stay in `~/OwlyPost`, which is no longer used.
 

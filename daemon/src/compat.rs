@@ -26,6 +26,10 @@ const REFRESH: Duration = Duration::from_secs(60);
 /// sends several.
 const SETTLE: Duration = Duration::from_secs(1);
 
+/// How long owlyd has to answer `Probe`. The daemon waits for the first
+/// answer before taking its name on the bus.
+const PROBE_TIMEOUT: Duration = Duration::from_secs(10);
+
 /// Where visibility stands before it is tried, as the `Compatibility`
 /// property says it. The extension words each one for the person at the
 /// computer.
@@ -278,11 +282,22 @@ async fn events() -> zbus::Result<futures_util::stream::SelectAll<zbus::MessageS
 }
 
 async fn probe() -> Report {
-    let json = async {
+    let json = tokio::time::timeout(PROBE_TIMEOUT, async {
         let conn = api::connect(None).await?;
         api::radio(&conn).await?.probe().await
-    }
+    })
     .await;
+    let json = match json {
+        Ok(json) => json,
+        Err(_) => {
+            return Report {
+                state: State::Unavailable,
+                reason: gettext("owlyd did not answer in time."),
+                turns_wifi_off: false,
+                card: Card::default(),
+            };
+        }
+    };
     let json = match json {
         Ok(json) => json,
         Err(e) => {

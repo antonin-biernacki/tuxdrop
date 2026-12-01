@@ -119,8 +119,7 @@ class VisibilityToggle extends QuickMenuToggle {
      * @param {number} seconds how long, 0 meaning until turned off
      */
     _setVisible(seconds) {
-        const asks = this.state === 'off' && this._daemon.TurnsWifiOff &&
-            this._settings.get_boolean('warn-wifi-off');
+        const asks = this._turnsWifiOff() && this._settings.get_boolean('warn-wifi-off');
         if (!asks) {
             this._becomeVisible(seconds);
             return;
@@ -186,7 +185,7 @@ class VisibilityToggle extends QuickMenuToggle {
         this._reasonItem.visible = Boolean(blocker);
         this._helpItem.visible = Boolean(this._link);
         this._adaptersItem.visible = Boolean(blocker?.adapters);
-        this._wifiItem.visible = !blocker && Boolean(this._daemon.TurnsWifiOff);
+        this._wifiItem.visible = !blocker && this._turnsWifiOff();
         this._reasonSeparator.visible = this._reasonItem.visible || this._wifiItem.visible;
         for (const {item} of this._periodItems)
             item.setSensitive(!blocker);
@@ -213,6 +212,16 @@ class VisibilityToggle extends QuickMenuToggle {
         }
     }
 
+    /**
+     * Whether becoming visible now turns off the Wi-Fi connection that is
+     * up: not while the daemon holds the radio, Wi-Fi being off already.
+     *
+     * @returns {boolean} whether it does
+     */
+    _turnsWifiOff() {
+        return Boolean(this._daemon.TurnsWifiOff) && !this._daemon.Busy;
+    }
+
     _syncSubtitle() {
         switch (this.state) {
         case 'starting':
@@ -224,7 +233,7 @@ class VisibilityToggle extends QuickMenuToggle {
         default:
             if (this._blocker)
                 this.subtitle = this._blocker.subtitle();
-            else if (this._daemon.TurnsWifiOff)
+            else if (this._turnsWifiOff())
                 this.subtitle = _('Turns Wi-Fi off');
             else
                 this.subtitle = null;

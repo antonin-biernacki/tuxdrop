@@ -121,6 +121,7 @@ async fn run() -> Result<ExitCode, String> {
                 sending: sending.clone(),
                 compatibility,
                 bluetooth,
+                radio: radio.clone(),
                 folder: folder.clone(),
             },
         )
@@ -135,6 +136,16 @@ async fn run() -> Result<ExitCode, String> {
         return Err(format!("{DBUS_NAME} is already owned: another daemon runs"));
     }
     let _ = session.set(connection.clone());
+    // `Busy` follows the radio.
+    {
+        let notify = notifier(session.clone());
+        let mut busy = radio.busy();
+        tokio::spawn(async move {
+            while busy.changed().await.is_ok() {
+                notify();
+            }
+        });
+    }
     forward(connection.clone(), notices_rx);
     forward(connection.clone(), found_rx);
     forward(connection.clone(), sent_rx);
@@ -147,8 +158,8 @@ async fn run() -> Result<ExitCode, String> {
     let status = tokio::select! {
         _ = tokio::signal::ctrl_c() => ExitCode::SUCCESS,
         _ = term.recv() => ExitCode::SUCCESS,
-        () = folder_changed(&settings, &folder, &radio) => {
-            tracing::info!("the receive folder changed: restarting");
+        () = folder_changed(&settings, &radio, &receiving.folder_gone) => {
+            tracing::info!("the receive folder changed or was deleted: restarting");
             ExitCode::from(RESTART)
         }
     };
@@ -161,25 +172,39 @@ async fn run() -> Result<ExitCode, String> {
     Ok(status)
 }
 
-/// Returns once the receive folder set is no longer the one in use, and the
-/// daemon is idle: not visible, not browsing, not sending. The radio is
+/// Returns once the receive folder set changed while the daemon runs, and
+/// the daemon is idle: not visible, not browsing, not sending. The radio is
 /// then closed, so that it stays idle until the daemon exits.
+///
+/// The setting is compared with its value when the daemon started, not
+/// with the one `--prepare` read: run by hand, without `--prepare`, or with
+/// settings read differently in the sandbox, the daemon would otherwise
+/// restart over and over.
+///
+/// Also returns, once idle, when the folder was deleted: `gone` is woken.
 async fn folder_changed(
     settings: &settings::Settings,
-    folder: &folder::Folder,
     radio: &radio::Radio,
+    gone: &tokio::sync::Notify,
 ) {
     let mut set = settings.folder();
+    let start = set.borrow_and_update().clone();
     loop {
-        if set.wait_for(|s| *s != folder.setting).await.is_err() {
-            return std::future::pending().await;
+        let changed = async {
+            if set.wait_for(|s| *s != start).await.is_err() {
+                std::future::pending::<()>().await;
+            }
+        };
+        tokio::select! {
+            () = changed => {}
+            () = gone.notified() => break,
         }
         // Waits for the folder to settle, so that a few changes in a row
         // restart once: systemd stops restarting a unit that does it too
         // often.
         set.mark_unchanged();
         tokio::time::sleep(SETTLE).await;
-        if !set.has_changed().unwrap_or(false) && *set.borrow() != folder.setting {
+        if !set.has_changed().unwrap_or(false) && *set.borrow() != start {
             break;
         }
     }

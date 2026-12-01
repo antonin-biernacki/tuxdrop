@@ -215,6 +215,12 @@ impl Visibility {
     }
 
     async fn start(self: &Arc<Self>) -> Result<Visible, StartError> {
+        if self.receiving.folder_deleted() {
+            self.receiving.folder_gone.notify_one();
+            return Err(StartError::NotNow(gettext(
+                "The receive folder was deleted. TuxDrop is restarting to create it again. Try again in a few seconds.",
+            )));
+        }
         let hold = self.radio.hold().await?;
         let session = match self.receiving.start(&hold.link).await {
             Ok(session) => session,

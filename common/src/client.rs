@@ -86,6 +86,10 @@ pub trait Daemon {
     #[zbus(property)]
     fn browsing(&self) -> zbus::Result<bool>;
 
+    /// Whether the daemon holds the radio: visible, browsing or sending.
+    #[zbus(property)]
+    fn busy(&self) -> zbus::Result<bool>;
+
     /// When visibility ends, in seconds since the Unix epoch. 0 when off,
     /// or when visible until `Stop`.
     #[zbus(property)]
@@ -164,11 +168,18 @@ pub fn not_running(e: &zbus::Error) -> bool {
     )
 }
 
+/// The most files one `Send` takes: each goes as a descriptor, and the
+/// kernel passes at most 253 in a message (`SCM_MAX_FD`).
+pub const MAX_FILES: usize = 253;
+
 /// The files to send, opened here: the daemon can't open them itself, its
 /// sandbox hides the home folder. Each comes with the name the receiver
 /// sees. Folders are refused: a folder's descriptor would let the daemon
 /// reach its parents.
 pub fn open_files(paths: &[impl AsRef<Path>]) -> Result<Vec<(String, File)>, String> {
+    if paths.len() > MAX_FILES {
+        return Err(too_many(paths.len()));
+    }
     paths
         .iter()
         .map(|path| {
@@ -177,22 +188,39 @@ pub fn open_files(paths: &[impl AsRef<Path>]) -> Result<Vec<(String, File)>, Str
                 gettext("{file} has a name that can't be sent.")
                     .replace("{file}", &path.display().to_string())
             })?;
+            // Checked before opening too: opening a named pipe waits for a
+            // writer, forever.
+            let before = std::fs::metadata(path).map_err(|e| format!("{}: {e}", path.display()))?;
+            check_kind(&before, name)?;
             let file = File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
             let meta = file
                 .metadata()
                 .map_err(|e| format!("{}: {e}", path.display()))?;
-            if meta.is_dir() {
-                return Err(gettext(
-                    "{name} is a folder. Folders can't be sent yet: send the files in it.",
-                )
-                .replace("{name}", name));
-            }
-            if !meta.is_file() {
-                return Err(gettext("{name} is not a file.").replace("{name}", name));
-            }
+            check_kind(&meta, name)?;
             Ok((name.to_owned(), file))
         })
         .collect()
+}
+
+/// Says that `count` files are more than one sending takes.
+pub fn too_many(count: usize) -> String {
+    gettext("{count} files are too many to send at once: send at most {max} at a time.")
+        .replace("{count}", &count.to_string())
+        .replace("{max}", &MAX_FILES.to_string())
+}
+
+/// Only regular files can be sent.
+fn check_kind(meta: &std::fs::Metadata, name: &str) -> Result<(), String> {
+    if meta.is_dir() {
+        return Err(gettext(
+            "{name} is a folder. Folders can't be sent yet: send the files in it.",
+        )
+        .replace("{name}", name));
+    }
+    if !meta.is_file() {
+        return Err(gettext("{name} is not a file.").replace("{name}", name));
+    }
+    Ok(())
 }
 
 /// `open_files` as `Send` takes them.
@@ -245,6 +273,18 @@ mod tests {
         assert!(e.contains("Folders can't be sent yet"), "{e}");
         assert!(open_files(&[dir.join("missing")]).is_err());
         assert!(open_files(&[Path::new("/dev/null")]).is_err());
+        let many = vec![file.clone(); MAX_FILES + 1];
+        assert!(open_files(&many).unwrap_err().contains("too many"));
+        // A named pipe without a writer is refused, not waited for.
+        let pipe = dir.join("pipe");
+        if std::process::Command::new("mkfifo")
+            .arg(&pipe)
+            .status()
+            .is_ok_and(|s| s.success())
+        {
+            let e = open_files(&[&pipe]).unwrap_err();
+            assert!(e.contains("is not a file"), "{e}");
+        }
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

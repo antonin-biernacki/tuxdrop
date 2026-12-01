@@ -167,6 +167,9 @@ fn choose_files(
 /// The paths of the files to send: local, in UTF-8, and not folders, which
 /// can't be sent yet. The files are opened when sending.
 fn local_paths(files: &[gio::File]) -> Result<Vec<String>, String> {
+    if files.len() > tuxdrop_common::client::MAX_FILES {
+        return Err(tuxdrop_common::client::too_many(files.len()));
+    }
     files
         .iter()
         .map(|file| {
@@ -180,6 +183,10 @@ fn local_paths(files: &[gio::File]) -> Result<Vec<String>, String> {
                     "{name} is a folder. Folders can't be sent yet: send the files in it.",
                 )
                 .replace("{name}", &name));
+            }
+            if !path.is_file() {
+                let name = path.file_name().unwrap_or_default().to_string_lossy();
+                return Err(gettext("{name} is not a file.").replace("{name}", &name));
             }
             path.into_os_string().into_string().map_err(|path| {
                 gettext("{file} has a name that can't be sent.")

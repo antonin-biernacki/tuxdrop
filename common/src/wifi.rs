@@ -21,11 +21,10 @@ pub const WHILE_SENDING: &str = n_(
 );
 
 /// Whether taking the radio now turns off the Wi-Fi connection that is up:
-/// the card leaves it, and nothing holds the radio yet.
+/// the card leaves it, and nothing holds the radio yet: it is off already
+/// while visible, browsing or sending.
 pub async fn turns_off(daemon: &DaemonProxy<'_>) -> zbus::Result<bool> {
-    Ok(daemon.turns_wifi_off().await?
-        && daemon.state().await? == "off"
-        && !daemon.browsing().await?)
+    Ok(daemon.turns_wifi_off().await? && !daemon.busy().await?)
 }
 
 /// Whether to ask before: the setting, on when it can't be read.
