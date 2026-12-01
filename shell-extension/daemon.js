@@ -1,7 +1,8 @@
 // The session daemon's D-Bus API, as the extension and its preferences use
 // it.
 //
-// The daemon is started by D-Bus activation when the proxy is created.
+// The proxy is created at once, daemon or not, and follows it as it comes and
+// goes. `start` starts it by D-Bus activation.
 
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -67,7 +68,7 @@ const DaemonProxy = Gio.DBusProxy.makeProxyWrapper(DaemonXml);
  *
  * @param {Gio.Cancellable} cancellable cancels the creation
  * @returns {Promise<Gio.DBusProxy>} the proxy, also when the daemon is not
- *   running: its `g-name-owner` then stays null
+ *   running: its `g-name-owner` is then null until it starts
  */
 export function connect(cancellable) {
     return new Promise((resolve, reject) => {
@@ -82,7 +83,31 @@ export function connect(cancellable) {
                     resolve(proxy);
             },
             cancellable,
-            Gio.DBusProxyFlags.NONE);
+            Gio.DBusProxyFlags.DO_NOT_AUTO_START_AT_CONSTRUCTION);
+    });
+}
+
+/**
+ * Starts the daemon by D-Bus activation, if it isn't running. Starting can
+ * take a while at log in, so this doesn't hold anything back: the proxy
+ * picks the daemon up when it appears.
+ *
+ * @param {Gio.Cancellable} cancellable cancels the call
+ * @returns {Promise} resolved once the daemon runs
+ */
+export function start(cancellable) {
+    return new Promise((resolve, reject) => {
+        Gio.DBus.session.call(
+            'org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',
+            'StartServiceByName', new GLib.Variant('(su)', [DBUS_NAME, 0]),
+            null, Gio.DBusCallFlags.NONE, -1, cancellable,
+            (bus, result) => {
+                try {
+                    resolve(bus.call_finish(result));
+                } catch (e) {
+                    reject(e);
+                }
+            });
     });
 }
 

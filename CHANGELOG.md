@@ -40,6 +40,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Compatibility follows the card owly uses connecting to a Wi-Fi network or leaving it while another card stays connected. "Turns Wi-Fi off" and its warning were wrong until the daemon restarted.
 - Visibility asked while the daemon was restarting to use a new receive folder started, then stopped at once. It is now refused with a message to try again in a few seconds, and the settings window says when a new folder waits for TuxDrop to be idle.
 - A program that started the daemon could read `Compatibility` before the daemon's first check, and say that a component is missing. The daemon now checks once before taking its name on the bus.
+- After logging out and back in, the Quick Settings toggle could be missing: the D-Bus filter ignored the request to stop and held the daemon back for over two minutes, and the extension gave up after 25 seconds. The filter is now stopped at once, and the extension shows the toggle without waiting for the daemon, which it starts next.
 
 ### Security
 

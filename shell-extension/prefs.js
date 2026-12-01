@@ -13,7 +13,7 @@ import {ExtensionPreferences, gettext as _} from 'resource:///org/gnome/Shell/Ex
 
 import {COMPATIBLE_ADAPTERS, blockers} from './compat.js';
 import {DAEMON, DBUS_NAME, DOWNLOAD_DIR, VERSION} from './config.js';
-import {connect} from './daemon.js';
+import {connect, start} from './daemon.js';
 import {LOGO} from './icons.js';
 
 Gio._promisify(Gio.DBusConnection.prototype, 'call');
@@ -209,6 +209,10 @@ export default class TuxDropPreferences extends ExtensionPreferences {
         this._follow(this._daemon, 'g-properties-changed', () => this._syncDaemon());
         this._follow(this._daemon, 'notify::g-name-owner', () => this._syncDaemon());
         this._syncDaemon();
+        start(this._cancellable).catch(e => {
+            if (!e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                console.error(`cannot start the daemon: ${e.message}`);
+        });
     }
 
     _nameGroup() {

@@ -7,7 +7,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {DBUS_NAME} from './config.js';
-import {connect} from './daemon.js';
+import {connect, start} from './daemon.js';
 import {Notifier} from './notifications.js';
 import {VisibilityIndicator} from './visibility.js';
 
@@ -58,6 +58,10 @@ export default class TuxDropExtension extends Extension {
         const quickSettings = Main.panel.statusArea.quickSettings;
         quickSettings.addExternalIndicator(this._indicator);
         placeAfterConnections(quickSettings, this._indicator.quickSettingsItems);
+        start(cancellable).catch(e => {
+            if (!e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                console.error(`${this.uuid}: cannot start the daemon: ${e.message}`);
+        });
     }
 
     disable() {
