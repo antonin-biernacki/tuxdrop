@@ -12,8 +12,6 @@ TuxDrop is not affiliated with, authorized or endorsed by Apple Inc. AirDrop and
 
 ### Become visible
 
-![The TuxDrop toggle in Quick Settings](docs/screenshots/quick-settings.png)
-
 ![The TuxDrop menu in Quick Settings](docs/screenshots/quick-settings-menu.png)
 
 The TuxDrop toggle in Quick Settings makes the computer visible to nearby iPhones and iPads, for 10 minutes or until turned off. An icon in the top bar shows it while it lasts. When visibility can't work, for example without a supported Wi-Fi card, the menu says why in one sentence.
@@ -69,14 +67,29 @@ To receive, turn on the TuxDrop toggle in Quick Settings, then send from the iPh
 From the terminal:
 
 ```bash
-tuxdrop send photo.jpg                   # choose the device with the arrow keys and Enter
-tuxdrop send --to "My iPhone" photo.jpg  # for scripts: the exit status tells the outcome
-tuxdrop devices                          # the devices nearby, by the name --to expects
-tuxdrop visible --for 30m                # become visible; tuxdrop stop to stop
+# Send files, choosing the device in a list with the arrow keys and Enter
+tuxdrop send photo.jpg notes.pdf
+# Send to the device with this exact name, without a list (for scripts)
+tuxdrop send --to "My iPhone" photo.jpg
+# List the devices nearby, by the name --to expects
+tuxdrop devices
+# Become visible for 10 minutes, as in Quick Settings
+tuxdrop visible
+# Become visible for 30 minutes (90s, 10m, 1h...)
+tuxdrop visible --for 30m
+# Stay visible until tuxdrop stop
+tuxdrop visible --until-off
+# Stop being visible
+tuxdrop stop
+# Say whether TuxDrop can work, and whether the computer is visible
 tuxdrop status
+# Don't ask before turning off Wi-Fi (send, devices and visible)
+tuxdrop send --yes photo.jpg
+# Help on a command, with the exit statuses of send
+tuxdrop send --help
 ```
 
-`tuxdrop send --help` lists the exit statuses. When something goes wrong, see [troubleshooting](docs/troubleshooting.md). How TuxDrop works, its security and how to work on it are in [docs](docs/).
+When something goes wrong, see [troubleshooting](docs/troubleshooting.md). How TuxDrop works, its security and how to work on it are in [docs](docs/).
 
 ## Limitations
 
@@ -86,7 +99,11 @@ tuxdrop status
 - Photos and videos arrive in the most compatible formats (JPEG, H.264), not as originals (HEIC, HEVC).
 - No transfer progress, and no preview of the photo in the request.
 - Transfers run at about 0.5 to 1 MB/s with a USB adapter.
-- The daemon that handles data from nearby devices is sandboxed, but some risks remain: see [security](docs/security.md).
+- The daemon that handles data from nearby devices is sandboxed, but some risks remain: see [security](docs/security-model.md).
+
+## Contributing
+
+Any contribution is welcome, through issues or pull requests.
 
 ## License
 
