@@ -343,15 +343,15 @@ mod tests {
 
     #[test]
     fn names_match_exactly() {
-        assert!(matches_name("iPhone A12", "iPhone A12"));
-        assert!(!matches_name("iPhone A12", "iphone a12"));
-        assert!(!matches_name("iPhone A12", "iPhone"));
+        assert!(matches_name("My iPhone", "My iPhone"));
+        assert!(!matches_name("My iPhone", "my iphone"));
+        assert!(!matches_name("My iPhone", "My"));
     }
 
     #[test]
     fn names_match_as_devices_shows_them() {
-        assert!(matches_name("iPhone A12 ", "iPhone A12"));
-        assert!(matches_name("iPhone\u{7} A12", "iPhone A12"));
+        assert!(matches_name("My iPhone ", "My iPhone"));
+        assert!(matches_name("My\u{7} iPhone", "My iPhone"));
         assert!(!matches_name("\u{7}", ""));
     }
 

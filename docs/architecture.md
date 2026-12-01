@@ -72,7 +72,7 @@ The daemon leaves out the thumbnail the sender attaches: iPhones send a JPEG 200
 
 ## Why a separate daemon
 
-A GNOME Shell extension runs inside the desktop process. Network code that parses data sent by strangers does not belong there. The daemon also works without the extension, and can be driven with `busctl`.
+A GNOME Shell extension runs inside the desktop process. Network code that parses data sent by strangers does not belong there. The daemon also works without the extension, and can be driven with `busctl`. How the daemon is sandboxed is in [security.md](security.md).
 
 The daemon only talks to `owlyd` through its versioned D-Bus API, `io.github.t4t5.Owly.Radio1` (`Probe`, `Acquire`, `Release`). All use of `owly-airdrop` goes through a thin internal layer, so replacing owly would only touch that layer. The owly dependency is pinned to a commit.
 
@@ -158,14 +158,6 @@ The daemon holds at most one lease from owlyd, shared by visibility, browsing an
 
 In exclusive mode, owlyd brings Wi-Fi back as root, which fails when the Wi-Fi password is in the user's keyring. The daemon notes the Wi-Fi connections that are up before taking the radio and brings them back up as the user afterwards, with `nmcli`. This code is adapted from owly's CLI.
 
-## Security
-
-- Incoming requests need an explicit answer by default. There is no automatic acceptance for everyone.
-- Incoming data is parsed in the session daemon, with the user's rights, never in GNOME Shell and never as root. The daemon runs in a sandbox, described below.
-- Archives are extracted without absolute paths, `..` components or symbolic links, with limits on size and file count (done by `owly-airdrop`).
-- Visibility is limited in time by default, and an icon in the top bar shows it while it is on.
-- No telemetry. Logs stay local and never contain file contents.
-
 ## Settings
 
 The settings are in GSettings, schema `io.github.antonin_biernacki.TuxDrop` (`data/gschema.xml.in`):
@@ -184,28 +176,7 @@ Any program in the session can write GSettings, so the daemon checks every value
 
 The receive folder is bookmarked in the sidebar of Files, in GTK's bookmarks (`~/.config/gtk-3.0/bookmarks`), by `tuxdrop-daemon --prepare` before each start, and by `tuxdrop-daemon --bookmark`, which the settings window runs when `sidebar-bookmark` changes, when it opens, and when the bookmarks change while it is open: the daemon itself can't reach that file. The bookmark TuxDrop added is kept in `$XDG_STATE_HOME/tuxdrop-prepare/bookmark`, which the daemon can't see, so that it can't decide which line is changed: only that line is ever changed, in its place, and it follows the folder. A folder the user bookmarked already is left alone. When the user removes TuxDrop's bookmark, `sidebar-bookmark` turns off, and turning it on adds the bookmark again. Turned off, TuxDrop's line is removed.
 
-The receive folder is checked before the daemon starts, outside its sandbox (see Sandbox). Missing folders are created one at a time, once the real place of the part that exists is checked, so that a link never makes a folder elsewhere. `--prepare` notes the folder's device and inode, and the daemon refuses to start if the folder mounted for it has others: the folder could have been swapped for a link in between. When the setting changes, the daemon waits for it to stay the same for 2 seconds and for itself to be idle (not visible, not browsing, not sending), then exits with status 75, which systemd restarts (`RestartForceExitStatus=75`). It restarts the same way, once idle, when the folder is renamed or moved, to the trash or elsewhere, since the mount would follow it: the sandbox hides the folder's path, but the daemon watches the folder itself with inotify (`IN_MOVE_SELF`). A deleted folder is kept alive by the mount, and the kernel says nothing: the daemon finds it out when becoming visible, says so, and restarts to create it again. From then on it takes the radio no more: visibility, browsing or sending asked meanwhile fail with `NotNow`, saying to try again in a few seconds. Meanwhile, the settings window says under the folder that it is used once TuxDrop is no longer visible, searching or sending.
-
-## Sandbox
-
-The daemon parses data from nearby devices, so a bug there must not give access to the rest of the session. systemd sandboxes it:
-
-- The file system is read-only, except the receive folder, the state directory (`$XDG_STATE_HOME/tuxdrop`) and dconf's shared memory in `$XDG_RUNTIME_DIR/dconf`, which tells GSettings' readers that a value changed. `/tmp` is private.
-- The home folder is hidden (`ProtectHome=tmpfs`), but for the state directory, dconf's database (`~/.config/dconf`, read-only) and, when TuxDrop is installed there as in `~/.local`, its programs and settings schema (read-only). The receive folder is mounted at `$XDG_RUNTIME_DIR/tuxdrop-receive`, where the daemon writes; it reports received files under their real path.
-- Files to send come open from the client (`Send`). The daemon links each one, under its name, to `/proc/self/fd/N` in a folder of its private `/tmp`, which owly-airdrop reads, and removes the folder when the transfer ends. Folders are refused: a folder's descriptor leads to its parents through `..`.
-- Only Unix, IPv6 and netlink sockets are allowed.
-- `/run` is empty but for the filter's sockets, the folder link (read-only), the receive folder's mount and dconf's shared memory: no access to the system's sockets (Docker's, libvirt's, the smart card's...), nor to systemd, Wayland, PipeWire or the keyring. The system bus socket is hidden too.
-- The daemon sees only its own processes, no device (camera, microphone) and no shared memory of the host. It has no capability, can't create namespaces, and its system calls are limited to those of a service (`@system-service`). Nothing runs from the folders it can write to, and the files it writes are the user's only (`UMask=0077`).
-- The daemon reaches both buses through `xdg-dbus-proxy`, as Flatpak applications do. It runs in its own unit, `tuxdrop-dbus-proxy.service`, started and stopped with the daemon, and lets through only:
-
-| Bus | Allowed |
-|---|---|
-| Session | Owning the daemon's name, and the calls clients make to it; reading and setting the properties of GNOME's Bluetooth block (`org.gnome.SettingsDaemon.Rfkill`); dconf's change signals, without its writes: the daemon can't change its own settings |
-| System | owlyd; BlueZ: listing adapters and devices, reading their properties, setting the properties of an adapter (`hci0` to `hci7`) but not of a device, registering an advertisement on an adapter, receiving its object and property signals; hostnamed: reading the device name; NetworkManager: reading devices and connections, receiving its signals, and bringing a connection back up |
-
-Without the filter, any program on the session bus can ask systemd to start a command outside the sandbox. The filter itself is sandboxed the same way, and sees only the two buses.
-
-Before each start of the daemon, `tuxdrop-prepare.service` runs `tuxdrop-daemon --prepare` outside the daemon's sandbox. It checks the receive folder set, creates it, and points the link `$XDG_RUNTIME_DIR/tuxdrop/folder` at it. The daemon's unit mounts the target of that link, writable, at `$XDG_RUNTIME_DIR/tuxdrop-receive`, and the daemon can read the link but not move it. A separate unit, because systemd can't run an `ExecStartPre=+` step outside the sandbox with `TemporaryFileSystem=`. It has a lighter sandbox of its own: it can write to the home folder and reach the session bus, but not change the system, see other processes or use the network.
+The receive folder is checked before the daemon starts, outside its sandbox (see [security.md](security.md#sandbox)). Missing folders are created one at a time, once the real place of the part that exists is checked, so that a link never makes a folder elsewhere. `--prepare` notes the folder's device and inode, and the daemon refuses to start if the folder mounted for it has others: the folder could have been swapped for a link in between. When the setting changes, the daemon waits for it to stay the same for 2 seconds and for itself to be idle (not visible, not browsing, not sending), then exits with status 75, which systemd restarts (`RestartForceExitStatus=75`). It restarts the same way, once idle, when the folder is renamed or moved, to the trash or elsewhere, since the mount would follow it: the sandbox hides the folder's path, but the daemon watches the folder itself with inotify (`IN_MOVE_SELF`). A deleted folder is kept alive by the mount, and the kernel says nothing: the daemon finds it out when becoming visible, says so, and restarts to create it again. From then on it takes the radio no more: visibility, browsing or sending asked meanwhile fail with `NotNow`, saying to try again in a few seconds. Meanwhile, the settings window says under the folder that it is used once TuxDrop is no longer visible, searching or sending.
 
 ## Identifiers
 
