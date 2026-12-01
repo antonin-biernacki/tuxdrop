@@ -55,9 +55,15 @@ pub enum Notice {
     },
 }
 
+/// The most transfers running at once, and for one client.
+const MAX_TRANSFERS: usize = 16;
+const MAX_TRANSFERS_PER_CLIENT: usize = 4;
+
 /// Why a transfer could not start.
 #[derive(Debug)]
 pub enum SendError {
+    /// The caller runs as many transfers as it may.
+    TooMany(String),
     UnknownPeer(String),
     InvalidFiles(String),
     Bluetooth(ble::Error),
@@ -76,6 +82,8 @@ pub struct Sending {
 }
 
 struct Running {
+    /// The D-Bus name of the client that asked for it: only it may cancel.
+    client: String,
     /// Taken by the first `cancel`.
     cancel: Option<oneshot::Sender<()>>,
     task: Option<JoinHandle<()>>,
@@ -123,9 +131,22 @@ impl Sending {
     /// transfer's id at once: its outcome comes as a notice.
     pub async fn send(
         self: &Arc<Self>,
+        client: &str,
         files: Vec<(String, OwnedFd)>,
         receiver: &str,
     ) -> Result<u64, SendError> {
+        // Each transfer keeps its files open until it ends.
+        {
+            let running = self.running.lock().unwrap();
+            if running.len() >= MAX_TRANSFERS
+                || running.values().filter(|r| r.client == client).count()
+                    >= MAX_TRANSFERS_PER_CLIENT
+            {
+                return Err(SendError::TooMany(gettext(
+                    "Too many transfers are running: wait for one to end.",
+                )));
+            }
+        }
         let peer = self.browsing.peer(receiver).ok_or_else(|| {
             SendError::UnknownPeer(
                 gettext("No receiver {id} was found: browse first.")
@@ -163,6 +184,7 @@ impl Sending {
         running.insert(
             id,
             Running {
+                client: client.to_owned(),
                 cancel: Some(cancel),
                 task: Some(task),
             },
@@ -170,13 +192,15 @@ impl Sending {
         Ok(id)
     }
 
-    /// Cancels transfer `id`. False if it is not running.
-    pub fn cancel(&self, id: u64) -> bool {
+    /// Cancels transfer `id`, if `client` started it. False if it is not
+    /// running, or another client's.
+    pub fn cancel(&self, id: u64, client: &str) -> bool {
         let cancel = self
             .running
             .lock()
             .unwrap()
             .get_mut(&id)
+            .filter(|r| r.client == client)
             .and_then(|r| r.cancel.take());
         let Some(cancel) = cancel else {
             return false;
@@ -326,6 +350,7 @@ fn stage(files: Vec<(String, OwnedFd)>) -> Result<Staged, SendError> {
             || name == ".."
             || name.contains('/')
             || name.chars().any(char::is_control)
+            || name.chars().any(tuxdrop_common::text::is_format)
         {
             return Err(invalid(with("{name} is not a file name.", &name)));
         }

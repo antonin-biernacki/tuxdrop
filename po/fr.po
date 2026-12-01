@@ -217,6 +217,10 @@ msgstr "En attente de l’accord de {name}..."
 msgid "No device called {name} was found. {check}"
 msgstr "Aucun appareil nommé {name} trouvé. {check}"
 
+#: cli/src/send.rs:290
+msgid "Several devices are called {name}: run the command without --to to choose one in the list."
+msgstr "Plusieurs appareils s’appellent {name} : lancez la commande sans --to pour en choisir un dans la liste."
+
 #: cli/src/send.rs:268
 #, rust-format
 msgid "Sending to {name}..."
@@ -409,6 +413,10 @@ msgstr "Arrêté pendant le démarrage."
 #, rust-format
 msgid "No transfer {id} is running."
 msgstr "Aucun transfert {id} en cours."
+
+#: daemon/src/send.rs:131
+msgid "Too many transfers are running: wait for one to end."
+msgstr "Trop d’envois sont en cours : attendez qu’un se termine."
 
 #: daemon/src/dbus.rs:176
 #, rust-format

@@ -13,6 +13,8 @@ publish = false
 gettext-rs = { version = "0.9", features = ["gettext-system"] }
 # GSettings, for the warnings the clients ask before.
 gio = "0.22"
+# Opening the files to send without blocking on a named pipe.
+rustix = { version = "1", features = ["fs"] }
 zbus = { version = "5", default-features = false, features = ["tokio"] }
 
 [lints]
