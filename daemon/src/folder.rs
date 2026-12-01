@@ -10,6 +10,8 @@
 //! changes, the daemon restarts once idle, so that this runs again.
 
 use std::io;
+use std::os::unix::fs::MetadataExt;
+use std::os::unix::io::AsRawFd;
 use std::path::{Component, Path, PathBuf};
 
 use gio::prelude::*;
@@ -27,6 +29,8 @@ const MOUNT: &str = "tuxdrop-receive";
 const SETTING: &str = "folder-setting";
 /// Why the setting was not used, when it was not.
 const PROBLEM: &str = "folder-problem";
+/// The folder's device and inode, as checked, which the mount must have.
+const ID: &str = "folder-id";
 
 /// The folder the daemon receives into, for its lifetime.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -37,26 +41,28 @@ pub struct Folder {
     /// Why the setting was not used, as a sentence: the folder is then
     /// `~/TuxDrop`.
     pub problem: Option<String>,
+    /// The device and inode `--prepare` checked, `dev:ino`.
+    pub id: Option<String>,
 }
 
 /// `tuxdrop-daemon --prepare`: checks the folder set, creates it if needed,
 /// and points the link at it, or at `~/TuxDrop` if it can't be used. Then
 /// bookmarks it in the sidebar of Files, and gives `~/TuxDrop` its icon.
-pub fn prepare(state_dir: &Path) -> Result<(), String> {
+pub fn prepare(state_dir: &Path, old_state_dir: &Path) -> Result<(), String> {
     let home = home()?;
     let setting = crate::settings::open()
         .map(|s| s.string("receive-folder").to_string())
         .unwrap_or_default();
-    let folder = resolve(&setting, &home);
+    let folder = resolve(&setting, &home)?;
     if let Some(problem) = &folder.problem {
         tracing::warn!("{problem} Receiving into the default folder.");
     }
     let dir = runtime_dir()?;
     write(&dir, &folder).map_err(|e| format!("cannot write to {}: {e}", dir.display()))?;
     tracing::info!("receiving into {}", folder.path.display());
-    crate::bookmark::update(&folder.path, state_dir);
+    crate::bookmark::update(&folder.path, state_dir, old_state_dir);
     let default = home.join(DOWNLOAD_DIR);
-    if default.is_dir() {
+    if folder.path == default {
         set_folder_icon(&default);
     }
     Ok(())
@@ -87,16 +93,19 @@ pub fn load() -> Result<Folder, String> {
         let path = std::fs::read_link(dir.join(LINK)).ok()?;
         let setting = std::fs::read_to_string(dir.join(SETTING)).unwrap_or_default();
         let problem = std::fs::read_to_string(dir.join(PROBLEM)).ok();
+        let id = std::fs::read_to_string(dir.join(ID)).ok();
         Some(Folder {
             path,
             setting,
             problem,
+            id,
         })
     });
     Ok(prepared.unwrap_or_else(|| Folder {
         path: home.join(DOWNLOAD_DIR),
         setting: String::new(),
         problem: None,
+        id: None,
     }))
 }
 
@@ -109,70 +118,131 @@ impl Folder {
             .filter(|mount| mount.is_dir())
             .unwrap_or_else(|| self.path.clone())
     }
+
+    /// Checks that the folder mounted is the one `--prepare` checked: the
+    /// folder could have been swapped for a link to another one in between,
+    /// as systemd mounts the target of the link when the daemon starts.
+    pub fn check_mount(&self) -> Result<(), String> {
+        let written = self.written();
+        let Some(id) = &self.id else {
+            return Ok(());
+        };
+        if written == self.path {
+            return Ok(());
+        }
+        let meta = std::fs::metadata(&written)
+            .map_err(|e| format!("cannot open {}: {e}", written.display()))?;
+        if id_of(&meta) != *id {
+            return Err(format!(
+                "{} changed after it was checked: starting again",
+                self.path.display()
+            ));
+        }
+        Ok(())
+    }
+}
+
+fn id_of(meta: &std::fs::Metadata) -> String {
+    format!("{}:{}", meta.dev(), meta.ino())
 }
 
 /// The folder for `setting`, created if needed, or `~/TuxDrop` with the
-/// reason.
-fn resolve(setting: &str, home: &Path) -> Folder {
+/// reason. Fails only when `~/TuxDrop` can't be used either.
+fn resolve(setting: &str, home: &Path) -> Result<Folder, String> {
     let default = home.join(DOWNLOAD_DIR);
-    let create_default = || {
-        // The daemon's unit fails to start if the folder is missing.
-        if let Err(e) = std::fs::create_dir_all(&default) {
-            tracing::warn!("cannot create {}: {e}", default.display());
-        }
-    };
-    let chosen = if setting.is_empty() {
-        create_default();
-        Ok(default.clone())
+    let (chosen, problem) = if setting.is_empty() {
+        (check(&default, home), None)
     } else {
-        check(setting, home)
-    };
-    match chosen {
-        Ok(path) => Folder {
-            path,
-            setting: setting.into(),
-            problem: None,
-        },
-        Err(problem) => {
-            create_default();
-            Folder {
-                path: default,
-                setting: setting.into(),
-                // TRANSLATORS: "~/.config is in a hidden folder."
-                problem: Some(
-                    gettext("{folder} {problem}.")
-                        .replace("{folder}", setting)
-                        .replace("{problem}", &problem),
-                ),
-            }
+        match check(setting, home) {
+            Ok(chosen) => (Ok(chosen), None),
+            Err(problem) => (check(&default, home), Some(problem)),
         }
-    }
+    };
+    let (path, id) = chosen.map_err(|e| format!("{} {e}", default.display()))?;
+    Ok(Folder {
+        path,
+        setting: setting.into(),
+        // TRANSLATORS: "~/.config is in a hidden folder."
+        problem: problem.map(|problem| {
+            gettext("{folder} {problem}.")
+                .replace("{folder}", setting)
+                .replace("{problem}", &problem)
+        }),
+        id: Some(id),
+    })
 }
 
 /// A folder in the home directory, not the home directory itself, and not
 /// hidden: never `~/.config` or `~/.ssh`, which the daemon could then
 /// write to. Created if it doesn't exist. Returns its real path, links
-/// resolved.
-fn check(setting: &str, home: &Path) -> Result<PathBuf, String> {
-    let path = Path::new(setting);
+/// resolved, and its id.
+fn check(path: impl AsRef<Path>, home: &Path) -> Result<(PathBuf, String), String> {
+    let path = path.as_ref();
     if !path.is_absolute() {
         return Err(gettext("is not an absolute path"));
     }
     check_place(path, home)?;
-    std::fs::create_dir_all(path)
-        .map_err(|e| gettext("cannot be created: {error}").replace("{error}", &e.to_string()))?;
+    let real_home = home.canonicalize().unwrap_or_else(|_| home.into());
+    create(path, &real_home)?;
     // A link could lead anywhere: check where it really is.
     let real = path
         .canonicalize()
         .map_err(|e| gettext("cannot be opened: {error}").replace("{error}", &e.to_string()))?;
-    let real_home = home.canonicalize().unwrap_or_else(|_| home.into());
     check_place(&real, &real_home)?;
-    if !real.is_dir() {
+    // Then the folder itself, open: what is checked is what is noted.
+    let dir = std::fs::File::open(&real)
+        .map_err(|e| gettext("cannot be opened: {error}").replace("{error}", &e.to_string()))?;
+    let meta = dir
+        .metadata()
+        .map_err(|e| gettext("cannot be opened: {error}").replace("{error}", &e.to_string()))?;
+    if !meta.is_dir() {
         return Err(gettext("is not a folder"));
     }
+    let real = std::fs::read_link(format!("/proc/self/fd/{}", dir.as_raw_fd()))
+        .map_err(|e| gettext("cannot be opened: {error}").replace("{error}", &e.to_string()))?;
+    check_place(&real, &real_home)?;
     writable(&real)
         .map_err(|e| gettext("is not writable: {error}").replace("{error}", &e.to_string()))?;
-    Ok(real)
+    Ok((real, id_of(&meta)))
+}
+
+/// Creates the folders of `path` that are missing, one at a time, in the
+/// real place of the longest part that exists, once that place is checked:
+/// a link in the path never makes a folder elsewhere.
+fn create(path: &Path, real_home: &Path) -> Result<(), String> {
+    let mut existing = path;
+    let mut missing = Vec::new();
+    while !existing.exists() {
+        let (Some(name), Some(parent)) = (existing.file_name(), existing.parent()) else {
+            return Err(gettext("is not a plain path"));
+        };
+        missing.push(name);
+        existing = parent;
+    }
+    if missing.is_empty() {
+        return Ok(());
+    }
+    let cannot =
+        |e: io::Error| gettext("cannot be created: {error}").replace("{error}", &e.to_string());
+    let mut real = existing.canonicalize().map_err(cannot)?;
+    if real != real_home {
+        check_place(&real, real_home)?;
+    }
+    for name in missing.into_iter().rev() {
+        real.push(name);
+        match std::fs::create_dir(&real) {
+            Ok(()) => {}
+            // Made meanwhile: only a folder will do, not a link.
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
+                let meta = std::fs::symlink_metadata(&real).map_err(cannot)?;
+                if !meta.is_dir() {
+                    return Err(cannot(e));
+                }
+            }
+            Err(e) => return Err(cannot(e)),
+        }
+    }
+    Ok(())
 }
 
 fn check_place(path: &Path, home: &Path) -> Result<(), String> {
@@ -211,7 +281,8 @@ fn write(dir: &Path, folder: &Folder) -> io::Result<()> {
     std::os::unix::fs::symlink(&folder.path, &link)?;
     std::fs::rename(&link, dir.join(LINK))?;
     replace(&dir.join(SETTING), Some(&folder.setting))?;
-    replace(&dir.join(PROBLEM), folder.problem.as_deref())
+    replace(&dir.join(PROBLEM), folder.problem.as_deref())?;
+    replace(&dir.join(ID), folder.id.as_deref())
 }
 
 fn replace(path: &Path, text: Option<&str>) -> io::Result<()> {
@@ -247,7 +318,7 @@ mod tests {
         let home = tempfile::tempdir().unwrap();
         let home = home.path().canonicalize().unwrap();
         let ok = home.join("Pictures/AirDrop");
-        assert_eq!(check(ok.to_str().unwrap(), &home), Ok(ok.clone()));
+        assert_eq!(check(&ok, &home).map(|c| c.0), Ok(ok.clone()));
         assert!(ok.is_dir());
         for bad in [
             "relative/path".to_string(),
@@ -273,7 +344,7 @@ mod tests {
         std::fs::create_dir(home.join("Real")).unwrap();
         std::os::unix::fs::symlink(home.join("Real"), home.join("Alias")).unwrap();
         assert_eq!(
-            check(home.join("Alias").to_str().unwrap(), &home),
+            check(home.join("Alias"), &home).map(|c| c.0),
             Ok(home.join("Real"))
         );
     }
@@ -290,7 +361,7 @@ mod tests {
     fn the_default_folder_is_created() {
         let home = tempfile::tempdir().unwrap();
         let home = home.path().canonicalize().unwrap();
-        let folder = resolve("", &home);
+        let folder = resolve("", &home).unwrap();
         assert_eq!(folder.path, home.join(DOWNLOAD_DIR));
         assert_eq!(folder.problem, None);
         assert!(home.join(DOWNLOAD_DIR).is_dir());
@@ -300,7 +371,7 @@ mod tests {
     fn a_bad_setting_falls_back_to_the_default() {
         let home = tempfile::tempdir().unwrap();
         let home = home.path().canonicalize().unwrap();
-        let folder = resolve("/etc", &home);
+        let folder = resolve("/etc", &home).unwrap();
         assert_eq!(folder.path, home.join(DOWNLOAD_DIR));
         assert_eq!(
             folder.problem.as_deref(),
@@ -308,7 +379,7 @@ mod tests {
         );
         assert_eq!(folder.setting, "/etc");
         assert!(home.join(DOWNLOAD_DIR).is_dir());
-        let folder = resolve("", &home);
+        let folder = resolve("", &home).unwrap();
         assert_eq!(folder.path, home.join(DOWNLOAD_DIR));
         assert_eq!(folder.problem, None);
     }
@@ -320,6 +391,7 @@ mod tests {
             path: "/home/someone/Pictures".into(),
             setting: "/home/someone/Pictures".into(),
             problem: None,
+            id: Some("1:2".into()),
         };
         write(dir.path(), &folder).unwrap();
         write(dir.path(), &folder).unwrap();
@@ -336,6 +408,53 @@ mod tests {
         assert_eq!(
             std::fs::read_to_string(dir.path().join(PROBLEM)).unwrap(),
             "is not writable"
+        );
+    }
+
+    #[test]
+    fn a_link_in_the_path_never_makes_a_folder_elsewhere() {
+        let home = tempfile::tempdir().unwrap();
+        let home = home.path().canonicalize().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        std::fs::create_dir(home.join(".ssh")).unwrap();
+        std::os::unix::fs::symlink(home.join(".ssh"), home.join("LinkSsh")).unwrap();
+        std::os::unix::fs::symlink(outside.path(), home.join("LinkOut")).unwrap();
+        // A link to a folder that doesn't exist yet.
+        std::os::unix::fs::symlink(home.join(".ssh/new"), home.join("Dangling")).unwrap();
+        assert!(check(home.join("LinkSsh/authorized_keys"), &home).is_err());
+        assert!(check(home.join("LinkOut/x/y"), &home).is_err());
+        assert!(check(home.join("Dangling/z"), &home).is_err());
+        assert!(!home.join(".ssh/authorized_keys").exists());
+        assert!(!home.join(".ssh/new").exists());
+        assert_eq!(std::fs::read_dir(outside.path()).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn the_default_folder_is_checked_too() {
+        let home = tempfile::tempdir().unwrap();
+        let home = home.path().canonicalize().unwrap();
+        std::fs::create_dir(home.join(".ssh")).unwrap();
+        std::os::unix::fs::symlink(home.join(".ssh"), home.join(DOWNLOAD_DIR)).unwrap();
+        assert!(resolve("", &home).is_err());
+        assert!(resolve("/etc", &home).is_err());
+        // A link to a folder that is fine is followed.
+        std::fs::remove_file(home.join(DOWNLOAD_DIR)).unwrap();
+        std::fs::create_dir(home.join("Pictures")).unwrap();
+        std::os::unix::fs::symlink(home.join("Pictures"), home.join(DOWNLOAD_DIR)).unwrap();
+        assert_eq!(resolve("", &home).unwrap().path, home.join("Pictures"));
+    }
+
+    #[test]
+    fn the_mount_must_be_the_folder_checked() {
+        let home = tempfile::tempdir().unwrap();
+        let home = home.path().canonicalize().unwrap();
+        let folder = resolve("", &home).unwrap();
+        let meta = std::fs::metadata(&folder.path).unwrap();
+        assert_eq!(folder.id, Some(id_of(&meta)));
+        let other = tempfile::tempdir().unwrap();
+        assert_ne!(
+            id_of(&std::fs::metadata(other.path()).unwrap()),
+            id_of(&meta)
         );
     }
 }

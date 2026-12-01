@@ -91,6 +91,8 @@ const NAME_MAX_BYTES = 63;
 function nameProblem(name) {
     if (/\p{Cc}/u.test(name))
         return _('The name cannot contain line breaks or tabs.');
+    if (/[\p{Cf}\p{Zl}\p{Zp}]/u.test(name))
+        return _('The name cannot contain invisible characters.');
     const bytes = new TextEncoder().encode(name).length;
     if (bytes > NAME_MAX_BYTES) {
         // TRANSLATORS: accented letters take 2 bytes, emoji 4.

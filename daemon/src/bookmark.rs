@@ -3,13 +3,18 @@
 //!
 //! Written outside the daemon's sandbox: by `tuxdrop-daemon --prepare`
 //! before each start, and by `tuxdrop-daemon --bookmark`, which the
-//! settings window runs when `sidebar-bookmark` changes. The state
-//! directory keeps the bookmark TuxDrop added, so that it follows the folder
-//! and only that line is ever changed. A bookmark the user removed turns
-//! `sidebar-bookmark` off. The other lines are left as they are.
+//! settings window runs when `sidebar-bookmark` changes. Their own state
+//! directory, `$XDG_STATE_HOME/tuxdrop-prepare`, keeps the bookmark TuxDrop
+//! added, so that it follows the folder and only that line is ever changed.
+//! A bookmark the user removed turns `sidebar-bookmark` off. The other lines
+//! are left as they are.
+//!
+//! The daemon can't see that directory: what it writes must not decide
+//! which line is changed, nor, through a link, which file is written.
 
-use std::io;
-use std::path::Path;
+use std::io::{self, Read, Write};
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+use std::path::{Path, PathBuf};
 
 use gio::prelude::*;
 
@@ -26,9 +31,15 @@ const KEY: &str = "sidebar-bookmark";
 
 /// Bookmarks `folder` if the setting says so, moves the bookmark to it, or
 /// removes it. Failures are only logged: the bookmark is a convenience.
-pub fn update(folder: &Path, state_dir: &Path) {
+///
+/// `old_state_dir` is the daemon's state directory, where 0.5's previews
+/// kept the state: taken over only when it names `folder`.
+pub fn update(folder: &Path, state_dir: &Path, old_state_dir: &Path) {
     let settings = crate::settings::open();
     let wanted = settings.as_ref().is_none_or(|s| s.boolean(KEY));
+    if let Err(e) = take_over(folder, state_dir, old_state_dir) {
+        tracing::debug!("cannot take over the old bookmark state: {e}");
+    }
     match try_update(folder, state_dir, wanted) {
         Ok(true) => {
             tracing::info!("the sidebar bookmark was removed: turning {KEY} off");
@@ -54,11 +65,8 @@ fn try_update(folder: &Path, state_dir: &Path, wanted: bool) -> io::Result<bool>
         Err(e) => return Err(e),
     };
     let state_file = state_dir.join(STATE);
-    let last = std::fs::read_to_string(&state_file).ok();
-    let last = last
-        .as_deref()
-        .map(str::trim)
-        .filter(|l| l.starts_with("file://"));
+    let last = read_state(&state_file);
+    let last = last.as_deref().filter(|l| l.starts_with("file://"));
     let uri = gio::File::for_path(folder).uri();
     let change = edit(&text, last, &uri, wanted);
     if let Some(new_text) = &change.text {
@@ -73,10 +81,63 @@ fn try_update(folder: &Path, state_dir: &Path, wanted: bool) -> io::Result<bool>
     Ok(change.removed)
 }
 
+/// Moves the state from the daemon's state directory, where it was before,
+/// once: only when it is TuxDrop's bookmark of `folder`, so that whatever
+/// the daemon wrote there can't point at another line.
+fn take_over(folder: &Path, state_dir: &Path, old_state_dir: &Path) -> io::Result<()> {
+    let old = old_state_dir.join(STATE);
+    let last = read_state(&old);
+    // Removes the name, never what a link leads to.
+    match std::fs::remove_file(&old) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
+        other => other?,
+    }
+    let new = state_dir.join(STATE);
+    if read_state(&new).is_none()
+        && last.as_deref() == Some(gio::File::for_path(folder).uri().as_str())
+    {
+        std::fs::create_dir_all(state_dir)?;
+        replace(&new, &last.unwrap_or_default())?;
+    }
+    Ok(())
+}
+
+/// The state file's text, without following a link; `None` if missing.
+fn read_state(path: &Path) -> Option<String> {
+    let mut file = std::fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(rustix::fs::OFlags::NOFOLLOW.bits() as i32)
+        .open(path)
+        .ok()?;
+    let mut text = String::new();
+    Read::by_ref(&mut file)
+        .take(4096)
+        .read_to_string(&mut text)
+        .ok()?;
+    Some(text.trim().to_owned())
+}
+
+/// Replaces `path` in one step, through a new file in the same folder: an
+/// existing file or link named like it is never written through. When
+/// `path` is a link, as with dotfiles kept elsewhere, its target is
+/// replaced instead, and keeps its permissions.
 fn replace(path: &Path, text: &str) -> io::Result<()> {
-    let new = path.with_extension("tuxdrop-new");
-    std::fs::write(&new, text)?;
-    std::fs::rename(new, path)
+    let target = match std::fs::symlink_metadata(path) {
+        Ok(meta) if meta.file_type().is_symlink() => path.canonicalize()?,
+        _ => path.to_owned(),
+    };
+    let mode = std::fs::metadata(&target).map(|m| m.permissions().mode() & 0o777);
+    let dir = target
+        .parent()
+        .map_or_else(|| PathBuf::from("/"), Path::to_owned);
+    let mut new = tempfile::NamedTempFile::new_in(dir)?;
+    new.write_all(text.as_bytes())?;
+    if let Ok(mode) = mode {
+        new.as_file()
+            .set_permissions(std::fs::Permissions::from_mode(mode))?;
+    }
+    new.persist(&target).map_err(|e| e.error)?;
+    Ok(())
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -247,5 +308,57 @@ mod tests {
             edit(&both, Some(A), B, true),
             added(&format!("{B}\n"), NONE)
         );
+    }
+
+    #[test]
+    fn written_in_place_of_a_link_never_through_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let victim = dir.path().join("victim");
+        std::fs::write(&victim, "keep").unwrap();
+        // A link named like the temporary file of before.
+        std::os::unix::fs::symlink(&victim, dir.path().join("bookmark.tuxdrop-new")).unwrap();
+        replace(&dir.path().join("bookmark"), A).unwrap();
+        assert_eq!(std::fs::read_to_string(&victim).unwrap(), "keep");
+        assert_eq!(read_state(&dir.path().join("bookmark")).as_deref(), Some(A));
+        // A state file that is a link is not read.
+        std::os::unix::fs::symlink(&victim, dir.path().join("linked")).unwrap();
+        assert_eq!(read_state(&dir.path().join("linked")), None);
+    }
+
+    #[test]
+    fn a_linked_bookmarks_file_keeps_its_link_and_mode() {
+        let dir = tempfile::tempdir().unwrap();
+        let real = dir.path().join("dotfiles-bookmarks");
+        std::fs::write(&real, "old").unwrap();
+        std::fs::set_permissions(&real, std::fs::Permissions::from_mode(0o600)).unwrap();
+        let link = dir.path().join("bookmarks");
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+        replace(&link, "new").unwrap();
+        assert!(
+            std::fs::symlink_metadata(&link)
+                .unwrap()
+                .file_type()
+                .is_symlink()
+        );
+        assert_eq!(std::fs::read_to_string(&real).unwrap(), "new");
+        assert_eq!(
+            std::fs::metadata(&real).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+    }
+
+    #[test]
+    fn the_old_state_is_taken_over_only_for_the_folder() {
+        let old = tempfile::tempdir().unwrap();
+        let new = tempfile::tempdir().unwrap();
+        let folder = Path::new("/home/me/TuxDrop");
+        let uri = gio::File::for_path(folder).uri().to_string();
+        std::fs::write(old.path().join(STATE), "file:///home/me/Documents\n").unwrap();
+        take_over(folder, new.path(), old.path()).unwrap();
+        assert!(!old.path().join(STATE).exists());
+        assert_eq!(read_state(&new.path().join(STATE)), None);
+        std::fs::write(old.path().join(STATE), format!("{uri}\n")).unwrap();
+        take_over(folder, new.path(), old.path()).unwrap();
+        assert_eq!(read_state(&new.path().join(STATE)), Some(uri));
     }
 }

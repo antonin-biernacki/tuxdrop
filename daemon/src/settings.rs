@@ -71,6 +71,7 @@ impl Settings {
         if key.is_none_or(|k| k == "display-name") {
             let raw = gsettings.string("display-name");
             let name = check_name(&raw).unwrap_or_else(|e| {
+                let raw = tuxdrop_common::text::shorten(&raw, 80);
                 tracing::warn!("display-name {raw:?} {e}: using the device's name");
                 None
             });
@@ -114,6 +115,9 @@ fn check_name(raw: &str) -> Result<Option<String>, String> {
     if name.chars().any(char::is_control) {
         return Err("has control characters".into());
     }
+    if name.chars().any(tuxdrop_common::text::is_format) {
+        return Err("has invisible format characters".into());
+    }
     if name.len() > NAME_MAX_BYTES {
         return Err(format!("is longer than {NAME_MAX_BYTES} bytes"));
     }
@@ -131,6 +135,8 @@ mod tests {
         assert!(check_name("two\nlines").is_err());
         assert!(check_name("tab\there").is_err());
         assert!(check_name("\u{1b}[31mred").is_err());
+        assert!(check_name("PC\u{202E}evil").is_err());
+        assert!(check_name("PC\u{2028}two").is_err());
         assert_eq!(check_name(&"a".repeat(63)), Ok(Some("a".repeat(63))));
         assert!(check_name(&"a".repeat(64)).is_err());
         // 2 bytes each in UTF-8.
