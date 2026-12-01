@@ -221,6 +221,11 @@ impl Visibility {
                 "The receive folder was deleted. TuxDrop is restarting to create it again. Try again in a few seconds.",
             )));
         }
+        if self.receiving.folder_moved() {
+            return Err(StartError::NotNow(gettext(
+                "The receive folder was renamed or moved. TuxDrop is restarting to use the folder set. Try again in a few seconds.",
+            )));
+        }
         let hold = self.radio.hold().await?;
         let session = match self.receiving.start(&hold.link).await {
             Ok(session) => session,

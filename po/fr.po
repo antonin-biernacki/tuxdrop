@@ -494,6 +494,10 @@ msgstr "La visibilité est déjà en train de démarrer."
 msgid "The receive folder was deleted. TuxDrop is restarting to create it again. Try again in a few seconds."
 msgstr "Le dossier de réception a été supprimé. TuxDrop redémarre pour le recréer. Réessayez dans quelques secondes."
 
+#: daemon/src/visibility.rs:227
+msgid "The receive folder was renamed or moved. TuxDrop is restarting to use the folder set. Try again in a few seconds."
+msgstr "Le dossier de réception a été renommé ou déplacé. TuxDrop redémarre pour utiliser le dossier choisi. Réessayez dans quelques secondes."
+
 #: daemon/src/visibility.rs:228
 #, rust-format
 msgid "Cannot receive on {interface}: {error}"

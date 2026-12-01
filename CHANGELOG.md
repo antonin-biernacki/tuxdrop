@@ -21,7 +21,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Bluetooth is checked before looking for devices: without Bluetooth, or with Bluetooth blocked by a switch or a key, the send window and `tuxdrop send` and `devices` say so in one sentence, with a link to the troubleshooting guide. When it is only off, it is turned on without asking, as before.
 - Daemon: property `Bluetooth`.
 - Daemon: property `Busy`, whether it holds the radio: visible, browsing or sending. The Wi-Fi warning and the settings window use it.
-- When the receive folder is deleted while the daemon runs, becoming visible says so, and the daemon restarts to create it again.
+- When the receive folder is deleted while the daemon runs, becoming visible says so, and the daemon restarts to create it again. When it is renamed or moved to the trash, the daemon restarts at once, or once idle, to use the folder set again: received files went to the folder's new place.
 - French translation, with gettext, of every component: the Quick Settings toggle and its notifications, the settings window, the send window, the Nautilus entry, the `tuxdrop` command and its help, and the daemon's messages. The interface follows the session's language, and other languages can be added in `po/`.
 - Bug report form for GitHub issues, with the `bug` label. Only the description is required; blank issues stay possible.
 
