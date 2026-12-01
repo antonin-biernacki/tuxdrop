@@ -13,6 +13,7 @@ ExecStart=@DAEMON@
 Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=%t/tuxdrop-bus/session
 Environment=DBUS_SYSTEM_BUS_ADDRESS=unix:path=%t/tuxdrop-bus/system
 Restart=on-failure
+RestartSec=2
 # Asks to be started again when the receive folder changed.
 RestartForceExitStatus=75
 SuccessExitStatus=75
@@ -23,17 +24,43 @@ LockPersonality=yes
 MemoryDenyWriteExecute=yes
 RestrictRealtime=yes
 RestrictSUIDSGID=yes
+RestrictNamespaces=yes
 SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+CapabilityBoundingSet=
 RestrictAddressFamilies=AF_UNIX AF_INET6 AF_NETLINK
+PrivateUsers=yes
 PrivateTmp=yes
+PrivateIPC=yes
+KeyringMode=private
+ProtectHostname=yes
+ProtectClock=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+# Its own processes only.
+PrivatePIDs=yes
+ProtectProc=invisible
+ProcSubset=pid
+# No camera, sound or other device, nor the host's shared memory.
+PrivateDevices=yes
+TemporaryFileSystem=/dev/shm:ro
+# Received files are the user's only.
+UMask=0077
+# Each file descriptor of a transfer stays open until it ends.
+LimitNOFILE=16384
 
-# No direct way to the buses, nor to the other sockets of the session
-# (systemd's, Wayland's, PipeWire's): only the filter's.
+# No socket of the system (Docker's, libvirt's...) nor of the session
+# (systemd's, Wayland's, PipeWire's), and no direct way to the buses: only
+# the filter's.
+TemporaryFileSystem=/run:ro
 TemporaryFileSystem=%t:ro
 BindReadOnlyPaths=%t/tuxdrop-bus %t/tuxdrop
 # dconf's shared memory, for the settings' changes.
 BindPaths=-%t/dconf
-InaccessiblePaths=-/run/dbus
 
 # Files: read-only everywhere, and the home folder hidden, but for the
 # state directory ($XDG_STATE_HOME/tuxdrop), which holds the TLS identity,
@@ -46,3 +73,5 @@ BindReadOnlyPaths=-%E/dconf@HOME_INSTALL@
 # tuxdrop-prepare.service checks and creates the receive folder first, and
 # links it: systemd follows the link. The daemon finds it there.
 BindPaths=%t/tuxdrop/folder:%t/tuxdrop-receive
+# Nothing runs from where it can write.
+NoExecPaths=/tmp /var/tmp %t/tuxdrop-receive -%t/dconf %S/tuxdrop

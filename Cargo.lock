@@ -2106,6 +2106,7 @@ dependencies = [
  "owly-airdrop",
  "owly-awdl",
  "owlyd",
+ "rustix",
  "rustls",
  "serde",
  "serde_json",

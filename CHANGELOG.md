@@ -33,6 +33,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Folders can't be sent for now: the Nautilus entry, the window and `tuxdrop send` say so. A folder's descriptor would give the daemon its parents.
 - Renamed from OwlyPost to TuxDrop: commands, D-Bus name `io.github.antonin_biernacki.TuxDrop`, extension `tuxdrop@antonin-biernacki.github.io`, download folder `~/TuxDrop`. Received files stay in `~/OwlyPost`, which is no longer used.
 
+### Security
+
+- The daemon's sandbox hides `/run`: it could reach the system's sockets, such as Docker's, which gives root to a member of the `docker` group. It also sees only its own processes, no camera, microphone or shared memory, can't run files from the folders it writes to, and filters its system calls. Received files are readable by the user only.
+- The D-Bus filter hides `/run` too, and lets the daemon set the properties of a Bluetooth adapter only, not those of a device (such as `Trusted`).
+- `tuxdrop-prepare.service` runs in a sandbox.
+
 ### Fixed
 
 - A card in owly's concurrent mode, which keeps Wi-Fi connected, no longer counts as turning Wi-Fi off.
