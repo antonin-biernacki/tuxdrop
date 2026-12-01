@@ -53,6 +53,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Incoming requests no longer show as critical, over Do Not Disturb. At most three wait at once, one per sender name; requests that offer nothing are declined.
 - A shared link request shows and opens at most five links.
 - "Open the Receive Folder" opens only a folder, and creates only `~/TuxDrop`.
+- `Browse` lasts at most 120 s, and ends for a caller that leaves the bus: a program could hold the radio, and turn Wi-Fi off, for years.
+- Only the caller that sent a transfer can cancel it, and a caller runs at most 4 transfers at once, 16 in all.
+- `tuxdrop send --to NAME` fails when two devices answer with that name: anyone nearby can take a name.
+- The files to send are opened without blocking, so that a named pipe put in a file's place can't freeze the send window or `tuxdrop`. Names with invisible format characters are refused by `Send`.
 - The daemon's sandbox hides `/run`: it could reach the system's sockets, such as Docker's, which gives root to a member of the `docker` group. It also sees only its own processes, no camera, microphone or shared memory, can't run files from the folders it writes to, and filters its system calls. Received files are readable by the user only.
 - The D-Bus filter hides `/run` too, and lets the daemon set the properties of a Bluetooth adapter only, not those of a device (such as `Trusted`).
 - `tuxdrop-prepare.service` runs in a sandbox.

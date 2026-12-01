@@ -36,6 +36,9 @@ use crate::receive;
 use crate::visibility::Notify;
 use tuxdrop_common::i18n::gettext;
 
+/// The longest a browse lasts without being asked again, in seconds.
+pub const BROWSE_MAX_SECONDS: u32 = 120;
+
 /// Apple's receivers listen here, and an AWDL peer with no mDNS is tried
 /// here (owly's docs/SPEC.md, MDNS-1 and DISC-5).
 pub const AIRDROP_PORT: u16 = 8770;
@@ -166,6 +169,9 @@ impl Browsing {
             self.leave(client);
             return Ok(());
         }
+        // Clients renew their browse while they need it: a longer one would
+        // hold the radio for nothing after they are gone.
+        let seconds = seconds.min(BROWSE_MAX_SECONDS);
         let end = Instant::now() + Duration::from_secs(seconds.into());
         loop {
             let started = self.started.notified();
@@ -267,10 +273,10 @@ impl Browsing {
         result
     }
 
-    /// `client` is done browsing: browsing goes on until the others' end,
-    /// or stops if none is left. Nothing happens for a program that isn't
-    /// browsing.
-    fn leave(&self, client: &str) {
+    /// `client` is done browsing, or left the bus: browsing goes on until
+    /// the others' end, or stops if none is left. Nothing happens for a
+    /// program that isn't browsing.
+    pub fn leave(&self, client: &str) {
         let stop = {
             let mut inner = self.inner.lock().unwrap();
             match inner.clients.remove(client) {

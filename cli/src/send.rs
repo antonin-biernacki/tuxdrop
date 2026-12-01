@@ -19,6 +19,9 @@ pub const BROWSE_SECONDS: u32 = 60;
 
 /// How long `--to` looks for its receiver.
 const FIND_TIMEOUT: Duration = Duration::from_secs(30);
+/// How long `--to` waits, once its receiver answered, for another device
+/// with the same name.
+const SAME_NAME_WAIT: Duration = Duration::from_secs(2);
 
 /// How long the outcome of a cancel can take before giving up on it.
 const CANCEL_TIMEOUT: Duration = Duration::from_secs(10);
@@ -102,41 +105,60 @@ async fn subscribe_peers(
 }
 
 /// The receiver called `name`: among the `known` ones, or the first to
-/// answer.
+/// answer. Names are not checked by anyone: a device can take another's.
+/// So once one answers, the others have a moment to answer too, and two
+/// devices with that name are refused rather than picked from.
 async fn find(
     known: &[(String, String, String)],
     found: &mut PeerFoundStream,
     interrupt: &mut Signal,
     name: &str,
 ) -> Result<Peer, Outcome> {
-    if let Some((id, announced, model)) = known.iter().find(|p| matches_name(&p.1, name)) {
-        return Ok(Peer::new(id, announced, model));
+    let mut matches: Vec<Peer> = known
+        .iter()
+        .filter(|p| matches_name(&p.1, name))
+        .map(|(id, announced, model)| Peer::new(id, announced, model))
+        .collect();
+    if matches.is_empty() {
+        eprintln!(
+            "{}",
+            gettext("Looking for {name}...")
+                .replace("{name}", &tuxdrop_common::client::clean(name))
+        );
     }
-    eprintln!(
-        "{}",
-        gettext("Looking for {name}...").replace("{name}", &tuxdrop_common::client::clean(name))
-    );
-    let search = async {
+    let mut next = async || {
         while let Some(signal) = found.next().await {
             let Ok(args) = signal.args() else { continue };
             if matches_name(args.name, name) {
-                return Ok(Peer::new(args.id, args.name, args.model));
+                return Some(Peer::new(args.id, args.name, args.model));
             }
         }
-        Err(stopped())
+        None
+    };
+    if matches.is_empty() {
+        tokio::select! {
+            result = tokio::time::timeout(FIND_TIMEOUT, next()) => match result {
+                Ok(Some(peer)) => matches.push(peer),
+                Ok(None) => return Err(stopped()),
+                Err(_) => return Err(fail(Outcome::NotFound, &not_found(name))),
+            },
+            _ = interrupt.recv() => return Err(Outcome::Cancelled),
+        }
+    }
+    let others = async {
+        while let Some(peer) = next().await {
+            matches.push(peer);
+        }
     };
     tokio::select! {
-        result = tokio::time::timeout(FIND_TIMEOUT, search) => match result {
-            Ok(result) => result,
-            Err(_) => {
-                Err(fail(
-                    Outcome::NotFound,
-                    &not_found(name),
-                ))
-            }
-        },
-        _ = interrupt.recv() => Err(Outcome::Cancelled),
+        _ = tokio::time::timeout(SAME_NAME_WAIT, others) => {}
+        _ = interrupt.recv() => return Err(Outcome::Cancelled),
     }
+    let first = matches.swap_remove(0);
+    if matches.iter().any(|p| p.id != first.id) {
+        return Err(fail(Outcome::Failed, &same_name(name)));
+    }
+    Ok(first)
 }
 
 /// Whether a receiver's `announced` name, as `tuxdrop devices` shows it,
@@ -257,6 +279,11 @@ async fn send(
 }
 
 // The messages said inside `tokio::select!`, which xgettext doesn't read.
+
+fn same_name(name: &str) -> String {
+    gettext("Several devices are called {name}: run the command without --to to choose one in the list.")
+        .replace("{name}", &tuxdrop_common::client::clean(name))
+}
 
 fn not_found(name: &str) -> String {
     gettext("No device called {name} was found. {check}")

@@ -2,8 +2,10 @@
 
 use std::fs::File;
 use std::os::fd::AsFd;
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
 
+use rustix::fs::OFlags;
 use zbus::proxy;
 use zbus::zvariant::Fd;
 
@@ -190,15 +192,24 @@ pub fn open_files(paths: &[impl AsRef<Path>]) -> Result<Vec<(String, File)>, Str
                 gettext("{file} has a name that can't be sent.")
                     .replace("{file}", &path.display().to_string())
             })?;
-            // Checked before opening too: opening a named pipe waits for a
-            // writer, forever.
-            let before = std::fs::metadata(path).map_err(|e| format!("{}: {e}", path.display()))?;
+            let failed = |e: std::io::Error| format!("{}: {e}", path.display());
+            // Checked before opening too, so that a device is never opened.
+            let before = std::fs::metadata(path).map_err(failed)?;
             check_kind(&before, name)?;
-            let file = File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
-            let meta = file
-                .metadata()
-                .map_err(|e| format!("{}: {e}", path.display()))?;
+            // Without blocking: a named pipe put in its place meanwhile
+            // would otherwise wait for a writer, forever. Nor does a
+            // terminal become the program's.
+            let file = std::fs::OpenOptions::new()
+                .read(true)
+                .custom_flags((OFlags::NONBLOCK | OFlags::NOCTTY).bits() as i32)
+                .open(path)
+                .map_err(failed)?;
+            let meta = file.metadata().map_err(failed)?;
             check_kind(&meta, name)?;
+            // A regular file: reads block again, as the daemon expects.
+            let flags = rustix::fs::fcntl_getfl(&file).map_err(|e| failed(e.into()))?;
+            rustix::fs::fcntl_setfl(&file, flags - OFlags::NONBLOCK)
+                .map_err(|e| failed(e.into()))?;
             Ok((name.to_owned(), file))
         })
         .collect()
@@ -273,6 +284,9 @@ mod tests {
         let opened = open_files(&[&file]).unwrap();
         assert_eq!(opened[0].0, "photo.jpg");
         assert_eq!(send_args(&opened)[0].0, "photo.jpg");
+        // Opened without blocking, then reads block again.
+        let flags = rustix::fs::fcntl_getfl(&opened[0].1).unwrap();
+        assert!(!flags.contains(OFlags::NONBLOCK));
         let e = open_files(&[&dir]).unwrap_err();
         assert!(e.contains("Folders can't be sent yet"), "{e}");
         assert!(open_files(&[dir.join("missing")]).is_err());

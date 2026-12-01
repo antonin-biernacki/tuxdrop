@@ -91,6 +91,7 @@ impl From<BrowseError> for Error {
 impl From<SendError> for Error {
     fn from(e: SendError) -> Self {
         match e {
+            SendError::TooMany(m) => Error::Busy(m),
             SendError::UnknownPeer(m) => Error::UnknownPeer(m),
             SendError::InvalidFiles(m) => Error::InvalidFiles(m),
             SendError::Bluetooth(e) => Error::NoBluetooth(e.to_string()),
@@ -145,19 +146,27 @@ impl Daemon {
     /// files itself: its sandbox hides the home folder.
     async fn send(
         &self,
+        #[zbus(header)] header: zbus::message::Header<'_>,
         files: Vec<(String, zbus::zvariant::OwnedFd)>,
         receiver: &str,
     ) -> Result<u64, Error> {
+        let client = header.sender().map(|s| s.to_string()).unwrap_or_default();
         let files = files
             .into_iter()
             .map(|(name, fd)| (name, std::os::fd::OwnedFd::from(fd)))
             .collect();
-        Ok(self.sending.send(files, receiver).await?)
+        Ok(self.sending.send(&client, files, receiver).await?)
     }
 
-    /// Cancels transfer `id`, which ends with `SendFailed`.
-    fn cancel(&self, id: u64) -> Result<(), Error> {
-        if self.sending.cancel(id) {
+    /// Cancels transfer `id`, which ends with `SendFailed`. Only the
+    /// client that sent it may.
+    fn cancel(
+        &self,
+        #[zbus(header)] header: zbus::message::Header<'_>,
+        id: u64,
+    ) -> Result<(), Error> {
+        let client = header.sender().map(|s| s.to_string()).unwrap_or_default();
+        if self.sending.cancel(id, &client) {
             Ok(())
         } else {
             Err(Error::UnknownTransfer(

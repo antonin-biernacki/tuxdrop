@@ -151,6 +151,7 @@ async fn run() -> Result<ExitCode, String> {
     forward(connection.clone(), notices_rx);
     forward(connection.clone(), found_rx);
     forward(connection.clone(), sent_rx);
+    follow_clients(connection.clone(), browsing.clone()).await;
     tracing::info!(
         "tuxdrop-daemon {} serving {DBUS_NAME}",
         env!("CARGO_PKG_VERSION")
@@ -222,6 +223,40 @@ async fn folder_changed(
         busy.mark_unchanged();
         let _ = busy.changed().await;
     }
+}
+
+/// Ends the browse of a client that leaves the bus, such as a program
+/// that crashed, instead of letting it run until its end.
+async fn follow_clients(connection: zbus::Connection, browsing: Arc<browse::Browsing>) {
+    use futures_util::StreamExt;
+    let rule = zbus::MatchRule::builder()
+        .msg_type(zbus::message::Type::Signal)
+        .sender("org.freedesktop.DBus")
+        .and_then(|b| b.interface("org.freedesktop.DBus"))
+        .and_then(|b| b.member("NameOwnerChanged"))
+        .map(|b| b.build());
+    let stream = match rule {
+        Ok(rule) => zbus::MessageStream::for_match_rule(rule, &connection, None).await,
+        Err(e) => Err(e),
+    };
+    let mut stream = match stream {
+        Ok(stream) => stream,
+        Err(e) => {
+            tracing::warn!("cannot follow the clients leaving the bus: {e}");
+            return;
+        }
+    };
+    tokio::spawn(async move {
+        while let Some(Ok(message)) = stream.next().await {
+            let body = message.body();
+            let Ok((name, _, new)) = body.deserialize::<(&str, &str, &str)>() else {
+                continue;
+            };
+            if name.starts_with(':') && new.is_empty() {
+                browsing.leave(name);
+            }
+        }
+    });
 }
 
 /// Where the daemon keeps its TLS identity: `$XDG_STATE_HOME/tuxdrop`.
