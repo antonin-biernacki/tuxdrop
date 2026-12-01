@@ -7,6 +7,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-01
+
 ### Added
 
 - Settings in GSettings (`io.github.antonin_biernacki.TuxDrop`): the name nearby devices show, the receive folder, and whether to warn before turning off Wi-Fi. The daemon checks every value it reads, and uses the default instead of a bad one.
@@ -128,7 +130,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 - Project skeleton: Cargo workspace, Meson build, GNOME Shell extension stub, CI.
 
-[Unreleased]: https://github.com/antonin-biernacki/tuxdrop/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/antonin-biernacki/tuxdrop/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/antonin-biernacki/tuxdrop/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/antonin-biernacki/tuxdrop/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/antonin-biernacki/tuxdrop/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/antonin-biernacki/tuxdrop/compare/v0.1.0...v0.2.0

@@ -4,7 +4,7 @@
 
 Share files between GNOME and nearby iPhones and iPads, with AirDrop-compatible wireless sharing. TuxDrop adds a Quick Settings toggle, notifications to accept incoming files and a "Send with TuxDrop" entry in Files, on top of [owly](https://github.com/t4t5/owly), which runs the wireless protocols. See [compatibility](docs/compatibility.md) for the hardware and systems it works on.
 
-**Status: alpha.** Receiving and sending work with an iPhone, from the desktop and from the terminal. There is no package yet: TuxDrop is built from source.
+**Status: beta.** Receiving and sending work with an iPhone, from the desktop and from the terminal. There is no package yet: TuxDrop is built from source.
 
 TuxDrop is not affiliated with, authorized or endorsed by Apple Inc. AirDrop and Apple are trademarks of Apple Inc., registered in the U.S. and other countries. The name is only used to describe compatibility.
 
