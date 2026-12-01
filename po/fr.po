@@ -591,6 +591,13 @@ msgstr "TuxDrop"
 msgid "Wants to send you %s"
 msgstr "Veut vous envoyer %s"
 
+#: shell-extension/notifications.js:316
+#, javascript-format
+msgid "and %d more"
+msgid_plural "and %d more"
+msgstr[0] "et %d autre"
+msgstr[1] "et %d autres"
+
 #: shell-extension/notifications.js:157
 msgid "Decline"
 msgstr "Refuser"

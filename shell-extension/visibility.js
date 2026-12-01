@@ -155,9 +155,13 @@ class VisibilityToggle extends QuickMenuToggle {
 
     _openFolder() {
         // The folder the daemon uses, which may not be the one just set.
-        const folder = this._daemon.ReceiveFolder ||
-            GLib.build_filenamev([GLib.get_home_dir(), DOWNLOAD_DIR]);
-        GLib.mkdir_with_parents(folder, 0o755);
+        // The daemon checks it, but only a folder is opened, and only the
+        // default one is created.
+        let folder = this._daemon.ReceiveFolder;
+        if (!folder || !GLib.file_test(folder, GLib.FileTest.IS_DIR)) {
+            folder = GLib.build_filenamev([GLib.get_home_dir(), DOWNLOAD_DIR]);
+            GLib.mkdir_with_parents(folder, 0o755);
+        }
         this._openUri(Gio.File.new_for_path(folder).get_uri());
     }
 

@@ -137,10 +137,12 @@ pub const CHECK_DEVICE: &str = n_(
 );
 
 /// `text` from another device, safe to show: control characters, which
-/// could drive a terminal, are dropped, and so are spaces around it.
+/// could drive a terminal, and invisible format characters, which could
+/// change how it shows (`rapport<U+202E>fdp.exe`), are dropped, and so
+/// are spaces around it.
 pub fn clean(text: &str) -> String {
     text.chars()
-        .filter(|c| !c.is_control())
+        .filter(|c| !c.is_control() && !crate::text::is_format(*c))
         .collect::<String>()
         .trim()
         .to_owned()
@@ -247,6 +249,8 @@ mod tests {
     #[test]
     fn control_characters_are_dropped() {
         assert_eq!(clean("iPhone\x1b[2J A12\n"), "iPhone[2J A12");
+        assert_eq!(clean("rapport\u{202E}fdp.exe"), "rapportfdp.exe");
+        assert_eq!(clean("a\u{200B}b\u{2028}c"), "abc");
     }
 
     #[test]

@@ -21,6 +21,24 @@ const NAME_LENGTH = 64;
 /** The longest reason or link shown, in characters. */
 const TEXT_LENGTH = 300;
 
+/** The most links shown, and opened with Open Links. */
+const MAX_LINKS = 5;
+
+/**
+ * The most requests waiting for an answer at once; others are declined.
+ * A sender can open many connections.
+ */
+const MAX_WAITING = 3;
+
+/** How long an accepted request is kept for, when nothing more comes. */
+const ACCEPTED_FOR_US = 3600 * GLib.USEC_PER_SEC;
+
+/**
+ * What a received file may be opened as with a click. For anything else,
+ * such as a disk image or a program, its folder opens instead.
+ */
+const OPENED_TYPES = /^(image|video|audio|text)\/|^application\/pdf$/;
+
 const PHOTO_TYPES = new Set([
     'public.jpeg', 'public.heic', 'public.heif', 'public.png', 'public.tiff',
     'public.image', 'public.camera-raw-image', 'com.compuserve.gif',
@@ -39,8 +57,30 @@ const VIDEO_EXTENSIONS = /\.(mov|mp4|m4v)$/i;
  * @returns {string} without control characters, and not too long
  */
 function clean(text, length = NAME_LENGTH) {
-    const line = text.replace(/\p{Cc}/gu, ' ').trim();
-    return line.length > length ? `${line.slice(0, length)}...` : line;
+    // Invisible characters can change how the rest shows:
+    // "report<U+202E>fdp.exe" shows as "reportexe.pdf".
+    const line = text.replace(/\p{Cc}/gu, ' ').replace(/[\p{Cf}\p{Zl}\p{Zp}]/gu, '').trim();
+    // By character, not by UTF-16 unit, so that none is cut in two.
+    const chars = Array.from(line);
+    return chars.length > length ? `${chars.slice(0, length).join('')}...` : line;
+}
+
+/**
+ * A file name from the sender, made safe to show, and cut in the middle
+ * if too long, so that its extension still shows.
+ *
+ * @param {string} name from the sender
+ * @returns {string} the name to show
+ */
+function cleanName(name) {
+    const line = clean(name, Infinity);
+    const chars = Array.from(line);
+    if (chars.length <= NAME_LENGTH)
+        return line;
+    const dot = line.lastIndexOf('.');
+    const extension = dot > 0 ? Array.from(line.slice(dot)) : [];
+    const end = extension.length <= 16 ? extension : [];
+    return `${chars.slice(0, NAME_LENGTH - end.length - 3).join('')}...${end.join('')}`;
 }
 
 /**
@@ -58,8 +98,11 @@ function isWebLink(url) {
 
 /**
  * What a request offers, in a few words: "3 photos", "a link", "report.pdf".
+ * The name of a single file always shows. A file counts as a photo or a
+ * video by its name, which decides how it opens, and only if its type,
+ * when given, says so too.
  *
- * @param {Array} files name, type and size of each file
+ * @param {Array} files name and type of each file, the type possibly empty
  * @param {string[]} urls the links
  * @returns {string} the summary
  */
@@ -67,17 +110,30 @@ export function describe(files, urls) {
     if (urls.length > 0)
         return ngettext('a link', '%d links', urls.length).format(urls.length);
     const n = files.length;
-    const photo = ([name, type]) => PHOTO_TYPES.has(type) || PHOTO_EXTENSIONS.test(name);
-    const video = ([name, type]) => VIDEO_TYPES.has(type) || VIDEO_EXTENSIONS.test(name);
+    if (n === 1)
+        return cleanName(files[0][0]);
+    const photo = ([name, type]) => PHOTO_EXTENSIONS.test(name) && (!type || PHOTO_TYPES.has(type));
+    const video = ([name, type]) => VIDEO_EXTENSIONS.test(name) && (!type || VIDEO_TYPES.has(type));
     if (files.every(photo))
         return ngettext('%d photo', '%d photos', n).format(n);
     if (files.every(video))
         return ngettext('%d video', '%d videos', n).format(n);
     if (files.every(f => photo(f) || video(f)))
         return _('%d photos and videos').format(n);
-    if (n === 1)
-        return clean(files[0][0]);
     return ngettext('%d file', '%d files', n).format(n);
+}
+
+/**
+ * Whether a received file may open with a click, by its name, as Files
+ * would open it.
+ *
+ * @param {string} path the file
+ * @returns {boolean} whether it is an image, a video, a sound, a PDF or text
+ */
+function opensSafely(path) {
+    const [type] = Gio.content_type_guess(GLib.path_get_basename(path), null);
+    const mime = Gio.content_type_get_mime_type(type) ?? '';
+    return OPENED_TYPES.test(mime) && GLib.file_test(path, GLib.FileTest.IS_REGULAR);
 }
 
 // The last reason given for not using the receive folder. Kept outside the
@@ -93,8 +149,8 @@ export class Notifier {
         this._requests = new Map();
         this._source = null;
         this._signals = [
-            ['IncomingRequest', (id, sender, model, files, urls, thumbnail) =>
-                this._incoming(id, clean(sender), files, urls, thumbnail)],
+            ['IncomingRequest', (id, sender, model, files, urls) =>
+                this._incoming(id, clean(sender), files, urls)],
             ['RequestWithdrawn', id => this._withdrawn(id)],
             ['TransferDone', (id, paths) => this._done(id, paths)],
             ['UrlsReceived', (id, urls) => this._urls(id, urls)],
@@ -143,22 +199,42 @@ export class Notifier {
         return notification;
     }
 
-    _incoming(id, sender, files, urls, thumbnail) {
+    _incoming(id, sender, files, urls) {
+        this._forgetOld();
+        const waiting = [...this._requests.values()].filter(r => r.notification);
+        // Nothing offered, or more requests than anyone sends at once:
+        // declined without asking.
+        if ((files.length === 0 && urls.length === 0) || waiting.length >= MAX_WAITING ||
+            waiting.some(r => r.sender === sender)) {
+            this._daemon.AnswerAsync(id, false).catch(() => {});
+            return;
+        }
         const summary = describe(files, urls);
+        // The size the sender announces.
+        const size = files.reduce((total, [, , bytes]) => total + Number(bytes), 0);
+        const offered = size > 0 ? `${summary} (${GLib.format_size(size)})` : summary;
         const params = {
             title: sender,
-            body: _('Wants to send you %s').format(summary),
-            urgency: MessageTray.Urgency.CRITICAL,
+            body: _('Wants to send you %s').format(offered),
+            // Shows over full-screen windows, but not in Do Not Disturb.
+            urgency: MessageTray.Urgency.HIGH,
             resident: true,
         };
-        if (thumbnail.length > 0)
-            params.gicon = Gio.BytesIcon.new(new GLib.Bytes(thumbnail));
         const notification = this._notify(params, [
             [_('Decline'), () => this._answer(id, false)],
             [_('Accept'), () => this._answer(id, true)],
         ]);
         // Dismissed without an answer: the daemon declines it after 30 s.
-        this._requests.set(id, {sender, summary, notification});
+        this._requests.set(id, {sender, notification, since: GLib.get_monotonic_time()});
+    }
+
+    /** Forgets accepted requests whose files or failure never came. */
+    _forgetOld() {
+        const now = GLib.get_monotonic_time();
+        for (const [id, request] of this._requests) {
+            if (!request.notification && now - request.since > ACCEPTED_FOR_US)
+                this._requests.delete(id);
+        }
     }
 
     async _answer(id, accept) {
@@ -187,22 +263,30 @@ export class Notifier {
     _done(id, paths) {
         const request = this._requests.get(id);
         this._requests.delete(id);
+        // Only files in the receive folder are shown and opened.
+        const root = this._daemon.ReceiveFolder;
+        if (!root)
+            return;
+        const folder = Gio.File.new_for_path(root);
+        paths = paths.filter(p => Gio.File.new_for_path(p).has_prefix(folder));
         if (paths.length === 0)
             return;
-        const files = paths.map(p => Gio.File.new_for_path(p));
-        const folder = files[0].get_parent();
-        const summary = request?.summary ?? describe(paths.map(p => [GLib.path_get_basename(p), '']), []);
+        // Said from the files received, not from what was offered.
+        const summary = describe(paths.map(p => [GLib.path_get_basename(p), '']), []);
         const title = request
             ? _('Received from %s').format(request.sender)
             : _('Files received');
-        // One file opens itself, several their folder.
-        const open = files.length === 1 ? files[0] : folder;
-        const actions = files.length === 1
-            ? [[_('Open Folder'), () => this._open(folder)]]
-            : [];
+        // One file opens itself if it is safe to; otherwise, and for
+        // several, the folder opens.
+        const single = paths.length === 1 ? paths[0] : null;
+        const openFolder = () => this._launch(folder.get_uri());
+        const onClick = single && opensSafely(single)
+            ? () => this._launch(Gio.File.new_for_path(single).get_uri())
+            : openFolder;
+        const actions = single ? [[_('Open Folder'), openFolder]] : [];
         // TRANSLATORS: "2 photos in the Pictures folder"
-        this._notify({title, body: _('%s in the %s folder').format(summary, folder.get_basename())},
-            actions, () => this._open(open));
+        this._notify({title, body: _('%s in the %s folder').format(summary, clean(folder.get_basename()))},
+            actions, onClick);
     }
 
     _urls(id, urls) {
@@ -211,10 +295,15 @@ export class Notifier {
         const title = request
             ? ngettext('Link from %s', 'Links from %s', urls.length).format(request.sender)
             : ngettext('Link received', 'Links received', urls.length);
-        const body = urls.map(u => clean(u, TEXT_LENGTH)).join('\n');
+        // Only the first ones show, and only those open.
+        const shown = urls.slice(0, MAX_LINKS);
+        let body = shown.map(u => clean(u, TEXT_LENGTH)).join('\n');
+        const more = urls.length - shown.length;
+        if (more > 0)
+            body += `\n${ngettext('and %d more', 'and %d more', more).format(more)}`;
         // Never opened without the person at the computer, and only web
         // links.
-        const web = urls.filter(isWebLink);
+        const web = shown.filter(isWebLink);
         const actions = web.length > 0
             ? [[ngettext('Open Link', 'Open Links', web.length), () => web.forEach(u => this._launch(u))]]
             : [];
@@ -231,15 +320,11 @@ export class Notifier {
         this._notify({title, body: clean(reason, TEXT_LENGTH)});
     }
 
-    _open(file) {
-        this._launch(file.get_uri());
-    }
-
     _launch(uri) {
         try {
             Gio.AppInfo.launch_default_for_uri(uri, global.create_app_launch_context(0, -1));
         } catch (e) {
-            Main.notifyError(_('TuxDrop cannot open %s').format(uri), e.message);
+            Main.notifyError(_('TuxDrop cannot open %s').format(clean(uri, TEXT_LENGTH)), e.message);
         }
     }
 
