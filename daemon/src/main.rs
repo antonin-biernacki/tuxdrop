@@ -95,6 +95,7 @@ async fn run() -> Result<ExitCode, String> {
         },
         state_dir()?,
     ));
+    receiving.watch_folder();
     let (found, found_rx) = tokio::sync::mpsc::unbounded_channel();
     let session = Arc::new(OnceLock::new());
     let radio = radio::Radio::new();

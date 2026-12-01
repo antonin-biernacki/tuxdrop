@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::io;
 use std::net::{Ipv6Addr, SocketAddrV6};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -120,6 +120,12 @@ impl Destination {
     }
 }
 
+/// Whether `dir`, still open through its mount, was deleted.
+fn deleted(dir: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    std::fs::metadata(dir).is_ok_and(|m| m.nlink() == 0)
+}
+
 /// What receiving needs, set up once for the daemon.
 pub struct Receiving {
     pub inbox: Arc<Inbox>,
@@ -128,9 +134,12 @@ pub struct Receiving {
     state_dir: PathBuf,
     /// Gives each visibility period its own range of ids.
     periods: AtomicU64,
-    /// Woken when the receive folder was deleted: the daemon restarts, so
-    /// that `--prepare` creates it again and the unit mounts the new one.
+    /// Woken when the receive folder was deleted, renamed or moved: the
+    /// daemon restarts, so that `--prepare` uses the folder set again, and
+    /// the unit mounts it.
     pub folder_gone: Arc<tokio::sync::Notify>,
+    /// The folder was renamed or moved, to the trash or elsewhere.
+    folder_moved: Arc<AtomicBool>,
 }
 
 impl Receiving {
@@ -146,16 +155,66 @@ impl Receiving {
             state_dir,
             periods: AtomicU64::new(0),
             folder_gone: Arc::default(),
+            folder_moved: Arc::default(),
         }
     }
 
     /// Whether the folder mounted for receiving was deleted while the
     /// daemon ran: the mount keeps the deleted folder, which takes no new
-    /// file. A folder renamed or moved to the trash can't be told apart
-    /// from here, the sandbox hiding the home folder.
+    /// file.
     pub fn folder_deleted(&self) -> bool {
-        use std::os::unix::fs::MetadataExt;
-        std::fs::metadata(&self.destination.written).is_ok_and(|m| m.nlink() == 0)
+        deleted(&self.destination.written)
+    }
+
+    /// Whether the folder was renamed or moved while the daemon ran: the
+    /// mount follows it, and received files would go to the new place, or
+    /// the trash, while the daemon reports them in the old one.
+    pub fn folder_moved(&self) -> bool {
+        self.folder_moved.load(Ordering::Relaxed)
+    }
+
+    /// Watches the folder, on a thread of its own, and wakes `folder_gone`
+    /// when it is renamed or moved. The sandbox hides the folder's path, but
+    /// inotify follows the folder itself, wherever it goes, and is told
+    /// when it moves. Not when it is deleted: the mount keeps it alive, so
+    /// the kernel says nothing; `folder_deleted` tells instead.
+    pub fn watch_folder(&self) {
+        use rustix::fs::inotify;
+        let dir = self.destination.written.clone();
+        let watch = inotify::init(inotify::CreateFlags::CLOEXEC).and_then(|fd| {
+            inotify::add_watch(&fd, &dir, inotify::WatchFlags::MOVE_SELF)?;
+            Ok(fd)
+        });
+        let fd = match watch {
+            Ok(fd) => fd,
+            Err(e) => {
+                tracing::warn!("cannot watch {}: {e}", dir.display());
+                return;
+            }
+        };
+        let gone = self.folder_gone.clone();
+        let moved = self.folder_moved.clone();
+        std::thread::spawn(move || {
+            let mut buf = [std::mem::MaybeUninit::uninit(); 1024];
+            let mut events = inotify::Reader::new(&fd, &mut buf);
+            loop {
+                match events.next() {
+                    Ok(event) if event.events().contains(inotify::ReadFlags::MOVE_SELF) => {
+                        tracing::info!("the receive folder was renamed or moved");
+                        moved.store(true, Ordering::Relaxed);
+                        gone.notify_one();
+                    }
+                    // The watch ended with the folder.
+                    Ok(event) if event.events().contains(inotify::ReadFlags::IGNORED) => return,
+                    Ok(_) => {}
+                    Err(rustix::io::Errno::INTR) => {}
+                    Err(e) => {
+                        tracing::warn!("cannot watch {}: {e}", dir.display());
+                        return;
+                    }
+                }
+            }
+        });
     }
 
     /// Starts receiving on the lease's link, until the session is dropped.
