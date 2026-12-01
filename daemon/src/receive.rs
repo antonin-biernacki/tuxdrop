@@ -30,6 +30,10 @@ const RECEIVE_PORT: u16 = 8771;
 /// wait about 45 s (owly's docs/SPEC.md, ASK-2a).
 const ASK_TIMEOUT: Duration = Duration::from_secs(30);
 
+/// The longest sender or model name passed on, in characters. A sender can
+/// send megabytes.
+const NAME_MAX_CHARS: usize = 128;
+
 /// What happened, for the session API. Ids are unique for the daemon's
 /// lifetime, across visibility periods.
 #[derive(Debug)]
@@ -62,7 +66,7 @@ pub struct Incoming {
     /// Name, type (a UTI such as `public.jpeg`) and size, 0 if unknown.
     pub files: Vec<(String, String, u64)>,
     pub urls: Vec<String>,
-    /// The preview the sender attached, possibly empty.
+    /// The preview the sender attached: always empty for now.
     pub thumbnail: Vec<u8>,
 }
 
@@ -333,7 +337,8 @@ async fn forward(
                     id,
                     paths: paths
                         .iter()
-                        .map(|p| destination.shown(p).to_string_lossy().into_owned())
+                        .map(|p| unhide(p))
+                        .map(|p| destination.shown(&p).to_string_lossy().into_owned())
                         .collect(),
                 }
             }
@@ -367,12 +372,49 @@ fn describe(id: u64, request: &Request) -> Incoming {
     };
     Incoming {
         id,
-        sender: ask.sender_computer_name.clone(),
-        model: ask.sender_model_name.clone(),
+        sender: cut(&ask.sender_computer_name, NAME_MAX_CHARS),
+        model: cut(&ask.sender_model_name, NAME_MAX_CHARS),
         files,
         urls,
-        thumbnail: ask.file_icon.clone().unwrap_or_default(),
+        // Left out: iPhones send a JPEG 2000 image, which GNOME Shell can't
+        // show, and nothing from another device is decoded in GNOME Shell.
+        thumbnail: Vec::new(),
     }
+}
+
+fn cut(text: &str, max: usize) -> String {
+    text.chars().take(max).collect()
+}
+
+/// Renames a received item whose name starts with a dot: hidden, it would
+/// go unseen, and some are read by programs run in that folder, such as a
+/// `.git` folder whose settings run a command at the next `git status`.
+/// `.git` becomes `_git`, or `_git (2)` if taken. Returns where it is.
+fn unhide(path: &Path) -> PathBuf {
+    let (Some(dir), Some(name)) = (path.parent(), path.file_name().and_then(|n| n.to_str())) else {
+        return path.to_owned();
+    };
+    let Some(rest) = name.strip_prefix('.') else {
+        return path.to_owned();
+    };
+    for n in 1..100 {
+        let new = if n == 1 {
+            format!("_{rest}")
+        } else {
+            format!("_{rest} ({n})")
+        };
+        let to = dir.join(new);
+        let cwd = rustix::fs::CWD;
+        match rustix::fs::renameat_with(cwd, path, cwd, &to, rustix::fs::RenameFlags::NOREPLACE) {
+            Ok(()) => return to,
+            Err(rustix::io::Errno::EXIST) => {}
+            Err(e) => {
+                tracing::warn!("cannot rename {}: {e}", path.display());
+                break;
+            }
+        }
+    }
+    path.to_owned()
 }
 
 /// GNOME's device name (`PrettyHostname`), else the host name: the name
@@ -455,6 +497,21 @@ mod tests {
         std::fs::write(dir.path().join(SERVICE_ID_FILE), "garbage").unwrap();
         let third = load_or_generate_service_id(dir.path()).await.unwrap();
         assert!(is_service_id(&third));
+    }
+
+    #[test]
+    fn hidden_items_are_renamed() {
+        let dir = tempfile::tempdir().unwrap();
+        let d = dir.path();
+        std::fs::create_dir(d.join(".git")).unwrap();
+        std::fs::create_dir(d.join("_git")).unwrap();
+        std::fs::write(d.join(".cargo"), b"x").unwrap();
+        std::fs::write(d.join("photo.jpg"), b"x").unwrap();
+        assert_eq!(unhide(&d.join(".git")), d.join("_git (2)"));
+        assert!(d.join("_git (2)").is_dir());
+        assert_eq!(unhide(&d.join(".cargo")), d.join("_cargo"));
+        assert_eq!(unhide(&d.join("photo.jpg")), d.join("photo.jpg"));
+        assert!(!d.join(".git").exists() && !d.join(".cargo").exists());
     }
 
     #[test]

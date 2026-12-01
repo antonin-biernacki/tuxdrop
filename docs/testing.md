@@ -21,7 +21,7 @@ If it says it is not enabled, `gnome-extensions enable tuxdrop@antonin-biernacki
 
 1. Turn on the TuxDrop toggle in Quick Settings. Its subtitle shows the time left, and an icon shows in the top bar.
 2. On the iPhone, share a photo with AirDrop: the computer is listed under GNOME's device name.
-3. A notification shows the sender, the photo's thumbnail, and Decline and Accept. Accept: a second notification says the photo was received, and a click opens it. The photo is in `~/TuxDrop`.
+3. A notification shows the sender, the photo's name and size, and Decline and Accept. Accept: a second notification says the photo was received, and a click opens it. The photo is in `~/TuxDrop`.
 4. Send another photo and click Decline: nothing is written to `~/TuxDrop`.
 5. Send another photo and leave the notification: it goes away after 30 s, and the request is declined.
 6. Share a web page from Safari and accept it: a notification shows the link, and Open Link opens it in the default browser.

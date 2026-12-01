@@ -45,6 +45,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 - The daemon no longer sees the home folder, but for its state, its settings and the receive folder. To send, clients open the files and give them to the daemon open: `Send` now takes `a(sh)`, a name and a file descriptor for each file, instead of paths.
 - The daemon reaches D-Bus only through `xdg-dbus-proxy`, which lets through the calls it makes and nothing else, and no longer sees the other sockets of the session. A bug in the code that parses data from nearby devices could otherwise have used the session bus to run commands outside the daemon's sandbox. `xdg-dbus-proxy` is a new dependency.
+- The thumbnail the sender attaches to a request is left out: GNOME Shell decoded it, whatever its format, some of them in its own process. iPhones send a JPEG 2000 image, which GNOME Shell never could show.
+- A file counts as a photo or a video by its name, and only when its announced type agrees: a disk image announced as a photo showed as "1 photo". A single file shows its name and the size announced. Received files are described from the files themselves.
+- A click on a received file opens it only when it is an image, a video, a sound, a PDF or text; for any other file, the folder opens instead. Files outside the receive folder are not shown.
+- A received item whose name starts with a dot, such as `.git`, is renamed `_git`: a `.git` folder can run a command at the next `git status` in the receive folder.
+- Text from the sender loses invisible format characters, which could change how it shows (`report<U+202E>fdp.exe` showed as `reportexe.pdf`), in notifications, the send window and `tuxdrop`.
+- Incoming requests no longer show as critical, over Do Not Disturb. At most three wait at once, one per sender name; requests that offer nothing are declined.
+- A shared link request shows and opens at most five links.
+- "Open the Receive Folder" opens only a folder, and creates only `~/TuxDrop`.
 - The daemon's sandbox hides `/run`: it could reach the system's sockets, such as Docker's, which gives root to a member of the `docker` group. It also sees only its own processes, no camera, microphone or shared memory, can't run files from the folders it writes to, and filters its system calls. Received files are readable by the user only.
 - The D-Bus filter hides `/run` too, and lets the daemon set the properties of a Bluetooth adapter only, not those of a device (such as `Trusted`).
 - `tuxdrop-prepare.service` runs in a sandbox.
