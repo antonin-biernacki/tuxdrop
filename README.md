@@ -12,7 +12,9 @@ TuxDrop is not affiliated with, authorized or endorsed by Apple Inc. AirDrop and
 
 ### Become visible
 
-![The TuxDrop toggle and its menu in Quick Settings](docs/screenshots/quick-settings.png)
+![The TuxDrop toggle in Quick Settings](docs/screenshots/quick-settings.png)
+
+![The TuxDrop menu in Quick Settings](docs/screenshots/quick-settings-menu.png)
 
 The TuxDrop toggle in Quick Settings makes the computer visible to nearby iPhones and iPads, for 10 minutes or until turned off. An icon in the top bar shows it while it lasts. When visibility can't work, for example without a supported Wi-Fi card, the menu says why in one sentence.
 
@@ -31,8 +33,6 @@ Each incoming request shows a notification with the sender's name, what it offer
 Right-click files in Files and pick "Send with TuxDrop". A window lists the devices nearby as they answer: click one, and it shows whether the files were accepted and sent. The same works from the terminal with `tuxdrop send`.
 
 ### Settings
-
-![The settings window](docs/screenshots/settings.png)
 
 "TuxDrop Settings", at the bottom of the menu, sets the name nearby devices show and the receive folder, and shows the Wi-Fi card in use. The interface is in English and French.
 
