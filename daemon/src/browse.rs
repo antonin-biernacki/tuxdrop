@@ -603,12 +603,12 @@ mod tests {
     #[test]
     fn a_receiver_is_announced_once() {
         let (b, mut rx) = browsing();
-        b.found("a".into(), receiver("iPhone A12"), addr(1), 7);
-        b.found("a".into(), receiver("iPhone A12"), addr(1), 7);
+        b.found("a".into(), receiver("My iPhone"), addr(1), 7);
+        b.found("a".into(), receiver("My iPhone"), addr(1), 7);
         assert!(matches!(rx.try_recv(), Ok(Notice::Found { id, .. }) if id == "a"));
         assert!(rx.try_recv().is_err());
         let peer = b.peer("a").unwrap();
-        assert_eq!((peer.name.as_str(), peer.flags), ("iPhone A12", 7));
+        assert_eq!((peer.name.as_str(), peer.flags), ("My iPhone", 7));
     }
 
     #[test]

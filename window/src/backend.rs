@@ -283,7 +283,7 @@ mod tests {
 
     #[test]
     fn names_are_cleaned() {
-        assert_eq!(Peer::new("a", " iPhone\x1b A12 ", "").name, "iPhone A12");
+        assert_eq!(Peer::new("a", " My\x1b iPhone ", "").name, "My iPhone");
         assert_eq!(Peer::new("a", "\x07", "").name, "Unnamed device");
         assert_eq!(Peer::new("a", "x", "iPad8,1").kind, Kind::Tablet);
     }

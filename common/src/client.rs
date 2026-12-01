@@ -259,7 +259,7 @@ mod tests {
 
     #[test]
     fn control_characters_are_dropped() {
-        assert_eq!(clean("iPhone\x1b[2J A12\n"), "iPhone[2J A12");
+        assert_eq!(clean("My\x1b[2J iPhone\n"), "My[2J iPhone");
         assert_eq!(clean("rapport\u{202E}fdp.exe"), "rapportfdp.exe");
         assert_eq!(clean("a\u{200B}b\u{2028}c"), "abc");
     }
