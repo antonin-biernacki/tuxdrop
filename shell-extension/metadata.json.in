@@ -2,7 +2,7 @@
   "uuid": "@EXTENSION_UUID@",
   "name": "TuxDrop",
   "description": "Send and receive files with Apple devices, on top of owly.",
-  "shell-version": ["49", "50", "51"],
+  "shell-version": ["48", "49", "50", "51"],
   "gettext-domain": "@GETTEXT_DOMAIN@",
   "url": "https://github.com/antonin-biernacki/tuxdrop",
   "version-name": "@VERSION@"

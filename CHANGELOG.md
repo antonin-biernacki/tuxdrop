@@ -9,6 +9,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Added
 
+- GNOME Shell 48, as in Debian 13.
 - Daemon: property `Sandbox`, `full`, `reduced` or `none`.
 
 ### Changed
