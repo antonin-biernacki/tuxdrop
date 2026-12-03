@@ -1085,3 +1085,31 @@ msgstr "Annuler l’envoi"
 #: window/src/picker.rs:494
 msgid "Send to Another Device"
 msgstr "Envoyer à un autre appareil"
+
+#: daemon/src/visibility.rs
+msgid "TuxDrop is stopping. Try again in a few seconds."
+msgstr "TuxDrop s’arrête. Réessayez dans quelques secondes."
+
+#: cli/src/visibility.rs
+msgid "TuxDrop is stopping."
+msgstr "TuxDrop s’arrête."
+
+#: shell-extension/visibility.js
+msgid "Stopping..."
+msgstr "Arrêt..."
+
+#: shell-extension/prefs.js
+msgid "Firewall"
+msgstr "Pare-feu"
+
+#: shell-extension/prefs.js
+msgid "ufw is on. Unless it lets the iPhone in on TCP port 8771, the iPhone does not see this computer. Copy the command that allows it, and run it in a terminal."
+msgstr "ufw est actif. S’il ne laisse pas entrer l’iPhone sur le port TCP 8771, l’iPhone ne voit pas cet ordinateur. Copiez la commande qui l’autorise et lancez-la dans un terminal."
+
+#: shell-extension/prefs.js
+msgid "Copy the Command"
+msgstr "Copier la commande"
+
+#: shell-extension/prefs.js
+msgid "Command copied"
+msgstr "Commande copiée"

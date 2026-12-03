@@ -268,7 +268,7 @@ impl Daemon {
         env!("CARGO_PKG_VERSION")
     }
 
-    /// `off`, `starting` or `visible`.
+    /// `off`, `starting`, `visible` or `stopping` (giving the radio back).
     #[zbus(property)]
     fn state(&self) -> &str {
         self.visibility.state().as_str()

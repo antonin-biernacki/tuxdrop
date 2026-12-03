@@ -17,6 +17,9 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Fixed
 
+- While the radio is given back after TuxDrop stops being visible, which can take several seconds, the menu says "Stopping..." instead of looking off, and turning visibility on again says to try again in a few seconds. Daemon: `State` can be `stopping`; `tuxdrop status` says so.
+- The debug information says the Wi-Fi card is unknown when the daemon isn't running, instead of "none reported", and gives the state of the three services, with their exit status when they failed.
+- While ufw is on, the Wi-Fi Card page of the settings says it may keep the iPhone from seeing the computer, with the command that allows it to copy: TuxDrop can't read its rules. The troubleshooting guide gives the command too.
 - After Wi-Fi is turned back on, the menu no longer says for up to a minute that TuxDrop can't become visible: the daemon checks the card again as soon as NetworkManager's Wi-Fi switch changes, even when another connection stays up or the card is one NetworkManager doesn't manage.
 - The menu no longer says "No Wi-Fi" while TuxDrop is visible: the card's state was checked while owly was setting the card up, and kept until the radio was given back. `Busy` is now true from the moment the daemon starts taking the radio, a check that ends after that is dropped, and the card is checked again 5 seconds after the radio is given back.
 - docs: troubleshooting says what to check when TuxDrop is visible but the iPhone doesn't see the computer: its AirDrop setting, the Wi-Fi country, which `owly doctor` can miss, and the firewall.

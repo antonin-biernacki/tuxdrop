@@ -80,7 +80,7 @@ pub trait Daemon {
     #[zbus(property)]
     fn bluetooth(&self) -> zbus::Result<String>;
 
-    /// `off`, `starting` or `visible`.
+    /// `off`, `starting`, `visible` or `stopping` (giving the radio back).
     #[zbus(property)]
     fn state(&self) -> zbus::Result<String>;
 

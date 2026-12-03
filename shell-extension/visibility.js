@@ -99,6 +99,9 @@ class VisibilityToggle extends QuickMenuToggle {
     }
 
     _toggle() {
+        // Wi-Fi comes back first: the daemon says when it is done.
+        if (this.state === 'stopping')
+            return;
         if (this._blocker)
             this.menu.open();
         else if (this.state === 'off')
@@ -192,7 +195,7 @@ class VisibilityToggle extends QuickMenuToggle {
         this._wifiItem.visible = !blocker && this._turnsWifiOff();
         this._reasonSeparator.visible = this._reasonItem.visible || this._wifiItem.visible;
         for (const {item} of this._periodItems)
-            item.setSensitive(!blocker);
+            item.setSensitive(!blocker && state !== 'stopping');
         // While visible, the period that runs, whoever picked it.
         const running = state === 'visible' && this._daemon.VisibleUntil === 0
             ? 0
@@ -230,6 +233,9 @@ class VisibilityToggle extends QuickMenuToggle {
         switch (this.state) {
         case 'starting':
             this.subtitle = _('Starting...');
+            break;
+        case 'stopping':
+            this.subtitle = _('Stopping...');
             break;
         case 'visible':
             this.subtitle = this._timeLeft();
