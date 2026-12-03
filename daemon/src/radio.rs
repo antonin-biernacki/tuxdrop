@@ -46,11 +46,38 @@ pub struct Radio {
     /// start again when it restarts.
     lost: watch::Sender<u64>,
     generations: AtomicU64,
-    /// Whether the daemon holds a lease.
+    /// Whether the daemon holds a lease, or is taking one.
     busy: watch::Sender<bool>,
     /// Set, under `held`, once the daemon is restarting: no lease is taken
     /// any more.
     closed: AtomicBool,
+}
+
+/// `busy` while a lease is being taken: back to false when dropped before
+/// `done`, as when taking it fails or is cancelled.
+struct Taking<'a> {
+    busy: &'a watch::Sender<bool>,
+    done: bool,
+}
+
+impl<'a> Taking<'a> {
+    fn start(busy: &'a watch::Sender<bool>) -> Self {
+        busy.send_replace(true);
+        Taking { busy, done: false }
+    }
+
+    /// The lease is held: `busy` stays true until it is given back.
+    fn done(&mut self) {
+        self.done = true;
+    }
+}
+
+impl Drop for Taking<'_> {
+    fn drop(&mut self) {
+        if !self.done {
+            self.busy.send_replace(false);
+        }
+    }
 }
 
 struct Held {
@@ -116,6 +143,9 @@ impl Radio {
         }
         let radio = self.proxy().await?;
         let wifi = wifi::active().await;
+        // Busy from now on: while owlyd sets the card up, NetworkManager
+        // sees it go, and a compatibility probe would report no card.
+        let mut taking = Taking::start(&self.busy);
         let (id, link) = radio.acquire(0).await.map_err(start_error)?;
         let Some(link) = LinkInfo::from_dict(&link) else {
             let _ = radio.release(id).await;
@@ -124,6 +154,7 @@ impl Radio {
                 "owlyd gave no link for the lease.".into(),
             ));
         };
+        taking.done();
         tracing::info!(
             lease = id,
             "took the radio: {} ({})",
@@ -138,7 +169,6 @@ impl Radio {
             users: 1,
             wifi,
         });
-        self.busy.send_replace(true);
         Ok(Hold {
             radio: self.clone(),
             id,
@@ -302,5 +332,24 @@ fn start_error(e: zbus::Error) -> StartError {
                 .replace("{error}", &e.to_string()),
         ),
         None => StartError::NoRadio(e.to_string()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn busy_while_taking_a_lease() {
+        let busy = watch::Sender::new(false);
+        // Failed or cancelled: busy again false.
+        drop(Taking::start(&busy));
+        assert!(!*busy.borrow());
+        // Held: busy until the lease is given back.
+        let mut taking = Taking::start(&busy);
+        assert!(*busy.borrow());
+        taking.done();
+        drop(taking);
+        assert!(*busy.borrow());
     }
 }

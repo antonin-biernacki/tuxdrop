@@ -17,6 +17,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Fixed
 
+- The menu no longer says "No Wi-Fi" while TuxDrop is visible: the card's state was checked while owly was setting the card up, and kept until the radio was given back. `Busy` is now true from the moment the daemon starts taking the radio, a check that ends after that is dropped, and the card is checked again 5 seconds after the radio is given back.
 - docs: troubleshooting says what to check when TuxDrop is visible but the iPhone doesn't see the computer: its AirDrop setting, the Wi-Fi country, which `owly doctor` can miss, and the firewall.
 - The services no longer fail with `226/NAMESPACE` on systems that refuse user namespaces to unprivileged programs, as Ubuntu does through AppArmor. There, `tuxdrop-generator`, a systemd user generator, leaves out the part of the sandbox that needs one: the files are no longer hidden from the daemon, and the rest of the sandbox stays. Elsewhere, the sandbox is the same as before. The settings window says so under General, and the debug information gives the sandbox in use.
 

@@ -287,8 +287,8 @@ impl Daemon {
         self.browsing.active()
     }
 
-    /// Whether the daemon holds the radio: visible, browsing or sending.
-    /// False once Wi-Fi is back.
+    /// Whether the daemon holds the radio, or is taking it: visible,
+    /// browsing or sending. False once Wi-Fi is back.
     #[zbus(property)]
     fn busy(&self) -> bool {
         *self.radio.busy().borrow()

@@ -26,6 +26,11 @@ const REFRESH: Duration = Duration::from_secs(60);
 /// sends several.
 const SETTLE: Duration = Duration::from_secs(1);
 
+/// When to probe again after the radio is given back: the card may still
+/// be coming back, and one that NetworkManager doesn't manage sends no
+/// signal when it is.
+const AFTER_RELEASE: Duration = Duration::from_secs(5);
+
 /// How long owlyd has to answer `Probe`. The daemon waits for the first
 /// answer before taking its name on the bus.
 const PROBE_TIMEOUT: Duration = Duration::from_secs(10);
@@ -185,6 +190,7 @@ impl Compatibility {
                 None
             }
         };
+        let mut recheck = None;
         loop {
             let event = async {
                 match &mut events {
@@ -194,13 +200,22 @@ impl Compatibility {
                     None => std::future::pending().await,
                 }
             };
+            let again = async {
+                match recheck {
+                    Some(at) => tokio::time::sleep_until(at).await,
+                    None => std::future::pending().await,
+                }
+            };
             tokio::select! {
                 () = event => tokio::time::sleep(SETTLE).await,
                 changed = busy.changed() => {
                     if changed.is_err() {
                         return;
                     }
+                    recheck = (!*busy.borrow_and_update())
+                        .then(|| tokio::time::Instant::now() + AFTER_RELEASE);
                 }
+                () = again => recheck = None,
                 () = tokio::time::sleep(REFRESH) => {}
             }
             // Drop what came in meanwhile: one probe covers it all.
@@ -216,6 +231,11 @@ impl Compatibility {
             return;
         }
         let report = probe().await;
+        // Taken meanwhile: the probe may have caught the card while owlyd
+        // was setting it up.
+        if *self.radio.busy().borrow() {
+            return;
+        }
         let changed = {
             let mut current = self.report.lock().unwrap();
             let changed = *current != report;
