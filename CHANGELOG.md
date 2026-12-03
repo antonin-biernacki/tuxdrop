@@ -11,6 +11,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 - GNOME Shell 48, as in Debian 13.
 - Daemon: property `Sandbox`, `full`, `reduced` or `none`.
+- When BlueZ, the Bluetooth service, isn't running while the computer has an adapter, as after installing it on Arch Linux, the send window and `tuxdrop send` and `tuxdrop devices` say so with the command that starts it, instead of saying that there is no Bluetooth. Daemon: `Bluetooth` can be `stopped`.
 
 ### Changed
 

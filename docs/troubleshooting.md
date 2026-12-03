@@ -53,11 +53,20 @@ TuxDrop is visible, but the computer doesn't show in AirDrop on the iPhone.
 
 ## No Bluetooth
 
-Looking for devices and sending need Bluetooth: an iPhone only answers once a Bluetooth advertisement has woken it. Receiving doesn't need it. TuxDrop found no Bluetooth adapter that can advertise, or BlueZ, the Bluetooth service, isn't running.
+Looking for devices and sending need Bluetooth: an iPhone only answers once a Bluetooth advertisement has woken it. Receiving doesn't need it. TuxDrop found no Bluetooth adapter that can advertise.
 
 - Check that the computer has Bluetooth: `bluetoothctl list`.
-- Check that BlueZ runs: `systemctl status bluetooth`.
 - A computer without Bluetooth can use a USB Bluetooth adapter.
+
+## The Bluetooth service isn't running
+
+Looking for devices and sending need Bluetooth, and the computer has an adapter, but BlueZ, the Bluetooth service, isn't running. Some distributions, such as Arch Linux, don't start it after it is installed. Start it, and have it start with the computer:
+
+```bash
+sudo systemctl enable --now bluetooth
+```
+
+TuxDrop sees it as soon as it runs.
 
 ## Bluetooth is blocked
 
