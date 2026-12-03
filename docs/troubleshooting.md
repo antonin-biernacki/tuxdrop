@@ -43,6 +43,14 @@ owly needs a setting or a tool, which only an administrator can add. `owly docto
 
 See [owly's configuration](https://github.com/t4t5/owly#configuration) for every setting.
 
+## The iPhone doesn't see the computer
+
+TuxDrop is visible, but the computer doesn't show in AirDrop on the iPhone.
+
+- **The iPhone.** In AirDrop's settings, choose "Everyone for 10 Minutes", keep its screen on, and stay within a few meters.
+- **The country.** Run `iw reg get`. If it says `country 00`, the card doesn't know where it is: the iPhone may not see the computer on 5 GHz, even when `owly doctor` says `ready`. Set `country` to your country's two-letter code in `/etc/owly/radio.toml`, for example `country = "FR"`, then turn TuxDrop off and on again. Create the file if it doesn't exist. `sudo iw reg set FR` works too, until the next restart.
+- **The firewall.** The iPhone connects to TCP port 8771 on `awdl0`. If a firewall is on, such as ufw (`sudo ufw status`), it has to let TCP 8771 in from `fe80::/10` on `awdl0`: see [owly's known issues](https://github.com/t4t5/owly#known-issues).
+
 ## No Bluetooth
 
 Looking for devices and sending need Bluetooth: an iPhone only answers once a Bluetooth advertisement has woken it. Receiving doesn't need it. TuxDrop found no Bluetooth adapter that can advertise, or BlueZ, the Bluetooth service, isn't running.

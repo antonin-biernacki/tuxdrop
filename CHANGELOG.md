@@ -17,6 +17,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Fixed
 
+- docs: troubleshooting says what to check when TuxDrop is visible but the iPhone doesn't see the computer: its AirDrop setting, the Wi-Fi country, which `owly doctor` can miss, and the firewall.
 - The services no longer fail with `226/NAMESPACE` on systems that refuse user namespaces to unprivileged programs, as Ubuntu does through AppArmor. There, `tuxdrop-generator`, a systemd user generator, leaves out the part of the sandbox that needs one: the files are no longer hidden from the daemon, and the rest of the sandbox stays. Elsewhere, the sandbox is the same as before. The settings window says so under General, and the debug information gives the sandbox in use.
 
 ## [0.5.0] - 2026-12-01
