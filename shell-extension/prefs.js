@@ -44,6 +44,60 @@ async function owlyVersion() {
 }
 
 /**
+ * Where TuxDrop's three user services stand, for the debug information:
+ * a service that fails to start, as when the system refuses its sandbox,
+ * shows there and nowhere else.
+ *
+ * @returns {Promise<string>} for example "tuxdrop-daemon active,
+ *   tuxdrop-prepare failed (exit-code, status 226)", or "unknown"
+ */
+async function servicesState() {
+    const units = ['tuxdrop-daemon', 'tuxdrop-dbus-proxy', 'tuxdrop-prepare'];
+    try {
+        const proc = Gio.Subprocess.new(
+            ['systemctl', '--user', 'show', '--property=Id,ActiveState,Result,ExecMainStatus',
+                ...units.map(u => `${u}.service`)],
+            Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE);
+        const [out] = await proc.communicate_utf8_async(null, null);
+        if (!proc.get_successful() || !out)
+            return 'unknown';
+        // One block of KEY=value lines per unit, separated by a blank line.
+        return out.trim().split('\n\n').map(block => {
+            const p = Object.fromEntries(block.split('\n').map(l => l.split(/=(.*)/s).slice(0, 2)));
+            const name = (p.Id ?? '?').replace(/\.service$/, '');
+            if (p.ActiveState !== 'failed')
+                return `${name} ${p.ActiveState ?? '?'}`;
+            const status = p.ExecMainStatus && p.ExecMainStatus !== '0'
+                ? `, status ${p.ExecMainStatus}`
+                : '';
+            return `${name} failed (${p.Result ?? '?'}${status})`;
+        }).join(', ');
+    } catch (e) {
+        console.debug(`no services state: ${e.message}`);
+    }
+    return 'unknown';
+}
+
+/**
+ * Whether ufw, the firewall Ubuntu ships, is on. Its rules can only be
+ * read as root, so whether it lets the iPhone in is unknown: owly reads
+ * the same file.
+ *
+ * @returns {boolean} whether it is on
+ */
+function ufwOn() {
+    try {
+        const [, bytes] = GLib.file_get_contents('/etc/ufw/ufw.conf');
+        return new TextDecoder().decode(bytes).split('\n').some(l => l.trim() === 'ENABLED=yes');
+    } catch {
+        return false;
+    }
+}
+
+/** The rule that lets the iPhone reach the receiver: TCP 8771 on awdl0. */
+const UFW_RULE = 'sudo ufw allow in on awdl0 from fe80::/10 to any port 8771 proto tcp';
+
+/**
  * GNOME Shell's version, from GNOME Shell itself: the preferences run in
  * the Extensions app.
  *
@@ -565,7 +619,7 @@ export default class TuxDropPreferences extends ExtensionPreferences {
                 card.mode,
                 card.channel && `channel ${card.channel}`,
             ].filter(p => p).join(', ')
-            : 'none reported';
+            : running ? 'none reported' : 'unknown (daemon not running)';
         const daemonLine = running
             ? `${this._daemon.Version ?? '?'}, ${this._daemon.State ?? '?'}, ` +
               `compatibility ${this._daemon.Compatibility ?? '?'}, ` +
@@ -580,6 +634,7 @@ export default class TuxDropPreferences extends ExtensionPreferences {
             `Distribution: ${GLib.get_os_info('PRETTY_NAME') ?? 'unknown'}`,
             `Kernel: ${kernelVersion()}`,
             `Wi-Fi card: ${cardLine}`,
+            `Services: ${await servicesState()}`,
         ].join('\n');
     }
 
@@ -599,6 +654,28 @@ export default class TuxDropPreferences extends ExtensionPreferences {
         this._modeRow = row(_('Mode'));
         this._channelRow = row(_('Channel'));
         this._channelsRow = row(_('AirDrop Channels'));
+
+        // ufw can only be known to be on, not whether it lets the iPhone
+        // in: a hint, not a blocker.
+        if (ufwOn()) {
+            const firewall = new Adw.ActionRow({
+                title: _('Firewall'),
+                subtitle: _('ufw is on. Unless it lets the iPhone in on TCP port 8771, the iPhone does not see this computer. Copy the command that allows it, and run it in a terminal.'),
+            });
+            const copy = new Gtk.Button({
+                icon_name: 'edit-copy-symbolic',
+                tooltip_text: _('Copy the Command'),
+                valign: Gtk.Align.CENTER,
+            });
+            copy.add_css_class('flat');
+            copy.connect('clicked', () => {
+                this._window.get_clipboard().set(UFW_RULE);
+                this._toast(_('Command copied'));
+            });
+            firewall.add_suffix(copy);
+            firewall.activatable_widget = copy;
+            group.add(firewall);
+        }
 
         group.add(this._linkRow(_('Compatible Adapters'), COMPATIBLE_ADAPTERS));
 

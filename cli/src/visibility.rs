@@ -60,6 +60,7 @@ pub async fn status() -> Outcome {
             }
         }
         Ok(Visibility::Starting) => println!("{}", gettext("TuxDrop is becoming visible.")),
+        Ok(Visibility::Stopping) => println!("{}", gettext("TuxDrop is stopping.")),
         Ok(Visibility::Until(None)) => {
             println!("{}", gettext("TuxDrop is visible until turned off."));
         }
@@ -101,7 +102,9 @@ pub async fn stop() -> Outcome {
         return daemon::failed(&e);
     }
     match was {
-        Ok(Visibility::Off) => println!("{}", gettext("TuxDrop wasn't visible.")),
+        Ok(Visibility::Off | Visibility::Stopping) => {
+            println!("{}", gettext("TuxDrop wasn't visible."));
+        }
         Ok(_) => println!("{}", gettext("TuxDrop is no longer visible.")),
         Err(e) => return fail(Outcome::Failed, &tuxdrop_common::client::error_message(&e)),
     }
@@ -114,6 +117,8 @@ const WIFI_OFF: &str = tuxdrop_common::wifi::WHILE_VISIBLE;
 enum Visibility {
     Off,
     Starting,
+    /// Giving the radio back.
+    Stopping,
     /// Visible, with the time left, `None` until turned off.
     Until(Option<Duration>),
 }
@@ -130,6 +135,7 @@ async fn visibility(daemon: &DaemonProxy<'_>) -> zbus::Result<Visibility> {
             }
         },
         "starting" => Visibility::Starting,
+        "stopping" => Visibility::Stopping,
         _ => Visibility::Off,
     })
 }

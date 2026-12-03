@@ -21,6 +21,9 @@ pub enum State {
     Off,
     Starting,
     Visible,
+    /// Visibility ended, and the radio is being given back: owly can take
+    /// several seconds to bring Wi-Fi back.
+    Stopping,
 }
 
 impl State {
@@ -29,6 +32,7 @@ impl State {
             State::Off => "off",
             State::Starting => "starting",
             State::Visible => "visible",
+            State::Stopping => "stopping",
         }
     }
 }
@@ -48,6 +52,8 @@ struct Inner {
     starting: bool,
     /// `stop` was called while starting.
     stop_starting: bool,
+    /// `stop` is giving the radio back.
+    stopping: bool,
     visible: Option<Visible>,
 }
 
@@ -79,6 +85,8 @@ impl Visibility {
             State::Visible
         } else if inner.starting {
             State::Starting
+        } else if inner.stopping {
+            State::Stopping
         } else {
             State::Off
         }
@@ -103,6 +111,11 @@ impl Visibility {
             let mut inner = self.inner.lock().unwrap();
             if inner.starting {
                 return Err(StartError::Busy(gettext("Visibility is already starting.")));
+            }
+            if inner.stopping {
+                return Err(StartError::NotNow(gettext(
+                    "TuxDrop is stopping. Try again in a few seconds.",
+                )));
             }
             if let Some(visible) = inner.visible.as_mut() {
                 self.set_timer(visible, seconds);
@@ -175,7 +188,9 @@ impl Visibility {
                 // `set_visible` gives back what it took once it is done.
                 inner.stop_starting = true;
             }
-            inner.visible.take()
+            let visible = inner.visible.take();
+            inner.stopping |= visible.is_some();
+            visible
         };
         let Some(mut visible) = visible else {
             return;
@@ -193,6 +208,8 @@ impl Visibility {
             tokio::time::sleep(GOODBYE_DELAY).await;
         }
         visible.hold.release().await;
+        self.inner.lock().unwrap().stopping = false;
+        (self.notify)();
     }
 
     /// The radio ended lease `id` on its own.

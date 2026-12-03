@@ -103,7 +103,7 @@ Name and object path come from `identifiers.env`: name `io.github.antonin_bierna
 | `SendDone(t id)` | Signal | The files reached the receiver |
 | `SendFailed(t id, s reason)` | Signal | The transfer failed, or was cancelled |
 | `Version` | Property, `s` | Version of the running daemon |
-| `State` | Property, `s` | `off`, `starting` or `visible` |
+| `State` | Property, `s` | `off`, `starting`, `visible`, or `stopping` while the radio is given back, which can take several seconds. `SetVisible` then fails with `NotNow` |
 | `VisibleUntil` | Property, `t` | End of visibility in seconds since the Unix epoch. 0 when off, or when visible until `Stop` |
 | `Browsing` | Property, `b` | Whether browsing is starting or running |
 | `Busy` | Property, `b` | Whether the daemon holds the radio, or is taking it: visible, browsing or sending. False once Wi-Fi is back, or when taking the radio failed |
