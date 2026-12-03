@@ -37,7 +37,10 @@ pub enum State {
     /// Blocked by a switch, a key or the firmware: it can't be turned on
     /// from here.
     Blocked,
-    /// No adapter with LE advertising, or BlueZ isn't running.
+    /// BlueZ, the Bluetooth service, isn't running, while the kernel has
+    /// an adapter: some distributions, such as Arch, don't start it.
+    Stopped,
+    /// No adapter with LE advertising.
     Missing,
 }
 
@@ -47,6 +50,7 @@ impl State {
             State::Ready => "ready",
             State::Off => "off",
             State::Blocked => "blocked",
+            State::Stopped => "stopped",
             State::Missing => "missing",
         }
     }
@@ -162,9 +166,28 @@ async fn read() -> State {
         }
         Ok(Err(e)) => {
             tracing::debug!("BlueZ: {e}");
-            State::Missing
+            without_bluez(kernel_has_adapter())
         }
     }
+}
+
+/// The state when BlueZ can't be reached: stopped if the kernel has an
+/// adapter, which BlueZ would list once started.
+fn without_bluez(kernel_has_adapter: bool) -> State {
+    if kernel_has_adapter {
+        State::Stopped
+    } else {
+        State::Missing
+    }
+}
+
+/// Whether the kernel has a Bluetooth adapter, with or without BlueZ.
+fn kernel_has_adapter() -> bool {
+    std::fs::read_dir("/sys/class/bluetooth").is_ok_and(|entries| {
+        entries
+            .flatten()
+            .any(|entry| entry.file_name().to_string_lossy().starts_with("hci"))
+    })
 }
 
 fn state(objects: &ManagedObjects, hard_blocked: bool) -> State {
@@ -220,6 +243,12 @@ mod tests {
     #[test]
     fn no_adapter_is_missing() {
         assert_eq!(state(&ManagedObjects::new(), false), State::Missing);
+    }
+
+    #[test]
+    fn without_bluez_an_adapter_means_the_service_is_stopped() {
+        assert_eq!(without_bluez(true), State::Stopped);
+        assert_eq!(without_bluez(false), State::Missing);
     }
 
     #[test]

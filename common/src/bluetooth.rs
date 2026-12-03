@@ -19,6 +19,12 @@ pub fn blocker(state: &str) -> Option<Blocker> {
             n_("No Bluetooth found. TuxDrop needs it to look for devices and send."),
             "no-bluetooth",
         ),
+        "stopped" => (
+            n_(
+                "The Bluetooth service isn't running. TuxDrop needs it to look for devices and send. Start it with: sudo systemctl enable --now bluetooth",
+            ),
+            "the-bluetooth-service-isnt-running",
+        ),
         "blocked" => (
             n_(
                 "Bluetooth is blocked by a switch or a key on this computer. Unblock it to look for devices and send.",
@@ -38,18 +44,19 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_missing_and_blocked_stop_browsing() {
+    fn only_missing_stopped_and_blocked_stop_browsing() {
         assert!(blocker("ready").is_none());
         assert!(blocker("off").is_none());
         assert!(blocker("something-new").is_none());
         assert!(blocker("missing").is_some());
         assert!(blocker("blocked").is_some());
+        assert!(blocker("stopped").is_some());
     }
 
     #[test]
     fn the_help_sections_exist() {
         let doc = include_str!("../../docs/troubleshooting.md");
-        for state in ["missing", "blocked"] {
+        for state in ["missing", "stopped", "blocked"] {
             let help = blocker(state).unwrap().help.unwrap();
             let anchor = help.split('#').nth(1).unwrap();
             let heading = doc

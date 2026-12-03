@@ -310,6 +310,10 @@ msgid "No Bluetooth found. TuxDrop needs it to look for devices and send."
 msgstr "Aucun Bluetooth trouvé. TuxDrop en a besoin pour chercher des appareils et envoyer."
 
 #: common/src/bluetooth.rs:24
+msgid "The Bluetooth service isn't running. TuxDrop needs it to look for devices and send. Start it with: sudo systemctl enable --now bluetooth"
+msgstr "Le service Bluetooth n’est pas lancé. TuxDrop en a besoin pour chercher des appareils et envoyer. Lancez-le avec : sudo systemctl enable --now bluetooth"
+
+#: common/src/bluetooth.rs:29
 msgid "Bluetooth is blocked by a switch or a key on this computer. Unblock it to look for devices and send."
 msgstr "Le Bluetooth est bloqué par un interrupteur ou une touche de cet ordinateur. Débloquez-le pour chercher des appareils et envoyer."
 
