@@ -106,7 +106,7 @@ Name and object path come from `identifiers.env`: name `io.github.antonin_bierna
 | `State` | Property, `s` | `off`, `starting` or `visible` |
 | `VisibleUntil` | Property, `t` | End of visibility in seconds since the Unix epoch. 0 when off, or when visible until `Stop` |
 | `Browsing` | Property, `b` | Whether browsing is starting or running |
-| `Busy` | Property, `b` | Whether the daemon holds the radio: visible, browsing or sending. False once Wi-Fi is back |
+| `Busy` | Property, `b` | Whether the daemon holds the radio, or is taking it: visible, browsing or sending. False once Wi-Fi is back, or when taking the radio failed |
 | `Compatibility` | Property, `s` | Whether visibility can work now: `ready`, `unavailable` (owlyd can't be reached), `no-card`, `card-unplugged` (the card owly is set to use is missing), `card-unsupported`, `wifi-disconnected` and `wrong-network` (a card in shared mode, with Wi-Fi off or on a channel AirDrop can't use), or `needs-setup` (a setting or tool that only an administrator can add) |
 | `CompatibilityReason` | Property, `s` | Why not, in owly's own words, for logs and `owly doctor`. Empty when ready. The extension words each state itself |
 | `TurnsWifiOff` | Property, `b` | Whether becoming visible turns off the Wi-Fi connection that is up now |
