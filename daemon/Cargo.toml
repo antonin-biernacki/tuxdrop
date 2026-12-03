@@ -12,9 +12,9 @@ publish = false
 tuxdrop-common = { path = "../common" }
 # owly comes from git, pinned to a commit: its crates on crates.io are older,
 # and owlyd, which holds the D-Bus client, is not published.
-owly-airdrop = { git = "https://github.com/t4t5/owly", rev = "c237b2e2cee653ef192d7e4d2a4b2e13a0d5a26c", features = ["mdns"] }
-owly-awdl = { git = "https://github.com/t4t5/owly", rev = "c237b2e2cee653ef192d7e4d2a4b2e13a0d5a26c" }
-owlyd = { git = "https://github.com/t4t5/owly", rev = "c237b2e2cee653ef192d7e4d2a4b2e13a0d5a26c" }
+owly-airdrop = { git = "https://github.com/t4t5/owly", rev = "9d4b0fe23ba0625922eb500115093a0d738da749", features = ["mdns"] }
+owly-awdl = { git = "https://github.com/t4t5/owly", rev = "9d4b0fe23ba0625922eb500115093a0d738da749" }
+owlyd = { git = "https://github.com/t4t5/owly", rev = "9d4b0fe23ba0625922eb500115093a0d738da749" }
 futures-util = { version = "0.3", default-features = false, features = ["alloc"] }
 getrandom = "0.3"
 # GSettings, for the user's settings.
