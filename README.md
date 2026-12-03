@@ -38,7 +38,7 @@ Right-click files in Files and pick "Send with TuxDrop". A window lists the devi
 
 - A Wi-Fi card supported by owly, checked with `owly doctor`. See [compatibility](docs/compatibility.md).
 - [owly](https://github.com/t4t5/owly) installed, with its `owlyd` system service.
-- GNOME 49, 50 or 51.
+- GNOME 48, 49, 50 or 51.
 - Bluetooth, to send: it wakes the iPhone up.
 - `xdg-dbus-proxy`, which filters the daemon's access to D-Bus (installed with Flatpak; `sudo dnf install xdg-dbus-proxy` on Fedora).
 - For the entry in Files: `nautilus-python` (`sudo dnf install nautilus-python` on Fedora).
