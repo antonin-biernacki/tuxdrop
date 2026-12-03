@@ -78,6 +78,9 @@ async function servicesState() {
     return 'unknown';
 }
 
+/** ufw's settings, which say whether it is on, readable by anyone. */
+const UFW_CONF = '/etc/ufw/ufw.conf';
+
 /**
  * Whether ufw, the firewall Ubuntu ships, is on. Its rules can only be
  * read as root, so whether it lets the iPhone in is unknown: owly reads
@@ -87,7 +90,7 @@ async function servicesState() {
  */
 function ufwOn() {
     try {
-        const [, bytes] = GLib.file_get_contents('/etc/ufw/ufw.conf');
+        const [, bytes] = GLib.file_get_contents(UFW_CONF);
         return new TextDecoder().decode(bytes).split('\n').some(l => l.trim() === 'ENABLED=yes');
     } catch {
         return false;
@@ -222,6 +225,7 @@ export default class TuxDropPreferences extends ExtensionPreferences {
         });
         general.add(this._nameGroup());
         general.add(this._folderGroup());
+        general.add(this._firewallGroup());
         general.add(this._sandboxGroup());
         window.add(general);
         const notifications = new Adw.PreferencesPage({
@@ -247,6 +251,7 @@ export default class TuxDropPreferences extends ExtensionPreferences {
                 object.disconnect(id);
             this._signals = [];
             this._bookmarksMonitor?.cancel();
+            this._firewallMonitor?.cancel();
             if (this._bookmarksTimeout)
                 GLib.source_remove(this._bookmarksTimeout);
             this._bookmarksTimeout = 0;
@@ -363,6 +368,47 @@ export default class TuxDropPreferences extends ExtensionPreferences {
         this._follow(this._settings, 'changed::receive-folder', () => this._syncFolder());
         this._syncFolder();
         return group;
+    }
+
+    _firewallGroup() {
+        // ufw can only be known to be on, not whether it lets the iPhone
+        // in: a hint, not a blocker. Shown while it is on.
+        this._firewallWarning = new Adw.PreferencesGroup({
+            title: _('Firewall'),
+            visible: false,
+        });
+        const row = new Adw.ActionRow({
+            title: _('ufw Is On'),
+            subtitle: _('Unless it lets the iPhone in on TCP port 8771, the iPhone does not see this computer. Copy the command that allows it, and run it in a terminal.'),
+        });
+        const copy = new Gtk.Button({
+            icon_name: 'edit-copy-symbolic',
+            tooltip_text: _('Copy the Command'),
+            valign: Gtk.Align.CENTER,
+        });
+        copy.add_css_class('flat');
+        copy.connect('clicked', () => {
+            this._window.get_clipboard().set(UFW_RULE);
+            this._toast(_('Command copied'));
+        });
+        row.add_suffix(copy);
+        row.activatable_widget = copy;
+        this._firewallWarning.add(row);
+
+        // ufw rewrites its settings when turned on or off.
+        try {
+            this._firewallMonitor = Gio.File.new_for_path(UFW_CONF)
+                .monitor_file(Gio.FileMonitorFlags.WATCH_MOVES, null);
+            this._follow(this._firewallMonitor, 'changed', () => this._syncFirewall());
+        } catch (e) {
+            console.debug(`not following ufw: ${e.message}`);
+        }
+        this._syncFirewall();
+        return this._firewallWarning;
+    }
+
+    _syncFirewall() {
+        this._firewallWarning.visible = ufwOn();
     }
 
     _sandboxGroup() {
@@ -654,28 +700,6 @@ export default class TuxDropPreferences extends ExtensionPreferences {
         this._modeRow = row(_('Mode'));
         this._channelRow = row(_('Channel'));
         this._channelsRow = row(_('AirDrop Channels'));
-
-        // ufw can only be known to be on, not whether it lets the iPhone
-        // in: a hint, not a blocker.
-        if (ufwOn()) {
-            const firewall = new Adw.ActionRow({
-                title: _('Firewall'),
-                subtitle: _('ufw is on. Unless it lets the iPhone in on TCP port 8771, the iPhone does not see this computer. Copy the command that allows it, and run it in a terminal.'),
-            });
-            const copy = new Gtk.Button({
-                icon_name: 'edit-copy-symbolic',
-                tooltip_text: _('Copy the Command'),
-                valign: Gtk.Align.CENTER,
-            });
-            copy.add_css_class('flat');
-            copy.connect('clicked', () => {
-                this._window.get_clipboard().set(UFW_RULE);
-                this._toast(_('Command copied'));
-            });
-            firewall.add_suffix(copy);
-            firewall.activatable_widget = copy;
-            group.add(firewall);
-        }
 
         group.add(this._linkRow(_('Compatible Adapters'), COMPATIBLE_ADAPTERS));
 
