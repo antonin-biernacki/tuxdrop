@@ -286,6 +286,16 @@ async fn events() -> zbus::Result<futures_util::stream::SelectAll<zbus::MessageS
             .interface("org.freedesktop.NetworkManager.Device")?
             .member("StateChanged")?
             .build(),
+        // Wi-Fi turned off or on in GNOME (WirelessEnabled): the global
+        // state stays the same while another connection is up, and a card
+        // NetworkManager doesn't manage, as owly's often is, sends nothing.
+        MatchRule::builder()
+            .msg_type(zbus::message::Type::Signal)
+            .path("/org/freedesktop/NetworkManager")?
+            .interface("org.freedesktop.DBus.Properties")?
+            .member("PropertiesChanged")?
+            .arg(0, "org.freedesktop.NetworkManager")?
+            .build(),
         MatchRule::builder()
             .msg_type(zbus::message::Type::Signal)
             .sender("org.freedesktop.DBus")?
