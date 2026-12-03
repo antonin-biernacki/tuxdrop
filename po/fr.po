@@ -713,8 +713,12 @@ msgid "Receive Folder"
 msgstr "Dossier de réception"
 
 #: shell-extension/prefs.js:245
-msgid "Where received files go."
-msgstr "Où vont les fichiers reçus."
+msgid ""
+"Where received files go. A new folder is used once TuxDrop is no longer "
+"visible, searching or sending."
+msgstr ""
+"Où vont les fichiers reçus. Un nouveau dossier est utilisé dès que TuxDrop "
+"n’est plus visible et ne cherche ni n’envoie plus."
 
 #: shell-extension/prefs.js:248
 msgid "Folder"
@@ -731,6 +735,18 @@ msgstr "Choisir un dossier"
 #: shell-extension/prefs.js:272
 msgid "Used once TuxDrop is no longer visible, searching or sending."
 msgstr "Utilisé dès que TuxDrop n’est plus visible et ne cherche ni n’envoie plus."
+
+#: shell-extension/prefs.js:318
+msgid "Security"
+msgstr "Sécurité"
+
+#: shell-extension/prefs.js:322
+msgid "Reduced Sandbox"
+msgstr "Bac à sable réduit"
+
+#: shell-extension/prefs.js:323
+msgid "This system does not let TuxDrop hide your other files from its service."
+msgstr "Ce système ne permet pas à TuxDrop de cacher vos autres fichiers à son service."
 
 #: shell-extension/prefs.js:283
 msgid "Show in the Files Sidebar"

@@ -26,11 +26,13 @@ This installs:
 | `tuxdrop` command | `~/.local/bin/tuxdrop` |
 | Nautilus extension | `~/.local/share/nautilus-python/extensions/tuxdrop.py`, loaded by Nautilus at start: run `nautilus -q`, then open Files again |
 | Receiver picker | `~/.local/libexec/tuxdrop-window`, and `~/.local/share/applications/io.github.antonin_biernacki.TuxDrop.Send.desktop` |
-| systemd user services | `~/.local/share/systemd/user/`: `tuxdrop-daemon.service`, and `tuxdrop-dbus-proxy.service` and `tuxdrop-prepare.service`, started with it |
+| systemd user services | `~/.local/share/systemd/user/`: `tuxdrop-daemon.service`, and `tuxdrop-dbus-proxy.service` and `tuxdrop-prepare.service`, started with it, each with the part of its sandbox that needs a user namespace in `<unit>.service.d/isolation.conf` |
 | D-Bus activation file | `~/.local/share/dbus-1/services/` |
 | GSettings schema | `~/.local/share/glib-2.0/schemas/`, compiled by `meson install` |
 | GNOME Shell extension | `~/.local/share/gnome-shell/extensions/tuxdrop@antonin-biernacki.github.io/`, with `locale` linking to the translations |
 | Translations | `~/.local/share/locale/<language>/LC_MESSAGES/tuxdrop.mo` |
+
+`tuxdrop-generator`, which picks the [reduced sandbox](security-model.md#reduced-sandbox) where the system refuses user namespaces, is installed only with the `/usr` or `/usr/local` prefix: systemd doesn't look for generators in the home directory. On such a system, as Ubuntu, install with `--prefix=/usr/local` instead, or the services won't start.
 
 The first D-Bus call to the daemon's name starts it. Its logs are in `journalctl --user -u tuxdrop-daemon`. After a change, run `meson install -C build` again, then `systemctl --user restart tuxdrop-daemon` for the daemon.
 

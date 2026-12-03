@@ -36,6 +36,16 @@ Without the filter, any program on the session bus can ask systemd to start a co
 
 Before each start of the daemon, `tuxdrop-prepare.service` runs `tuxdrop-daemon --prepare` outside the daemon's sandbox. It checks the receive folder set, creates it, and points the link `$XDG_RUNTIME_DIR/tuxdrop/folder` at it. The daemon's unit mounts the target of that link, writable, at `$XDG_RUNTIME_DIR/tuxdrop-receive`, and the daemon can read the link but not move it. A separate unit, because systemd can't run an `ExecStartPre=+` step outside the sandbox with `TemporaryFileSystem=`. It has a lighter sandbox of its own: it can write to the home folder and reach the session bus, but not change the system, see other processes or use the network.
 
+## Reduced sandbox
+
+systemd hides files from a user service only inside a user namespace. Some systems refuse them to unprivileged programs: Ubuntu does, since 24.04, through AppArmor (`kernel.apparmor_restrict_unprivileged_userns`). There, the three units would not start at all.
+
+So each unit keeps the part of its sandbox that needs a user namespace in a drop-in of its own, `isolation.conf`, next to the unit. Each time the user's service manager starts or reloads, `tuxdrop-generator`, a systemd user generator, tries what systemd does for them: a user namespace, a mount namespace, and a mount in it. If that works, it does nothing, and the sandbox is the one described above. If not, it replaces the three drop-ins with ones that leave that part out. TuxDrop doesn't ask to change the system's setting.
+
+What stays: the D-Bus filter, the system call filter, no new privileges (the daemon has no capability and can't gain one), no namespaces, the address families, a private keyring, and `UMask=0077`. What goes: the read-only and hidden file system, the private `/tmp`, `/run` and devices, and the private process list. The daemon then writes the receive folder in place, and can read and write every file of the user, as any program of the session can. It can also reach the session's other sockets, Wayland's, PipeWire's, and the buses themselves without the filter: the filter then only limits what the daemon does when it works as intended.
+
+The daemon's `Sandbox` property says `reduced` then, and the settings window says it under General. Run `systemctl --user daemon-reload`, or log in again, after changing the system's setting.
+
 ## Accepted risks
 
 These are known and not fixed, because the fix would cost more than the risk, or because nothing can be done from TuxDrop.
@@ -45,3 +55,4 @@ These are known and not fixed, because the fix would cost more than the risk, or
 - If the daemon were taken over, it could still turn every radio off through GNOME's rfkill settings, and bring up any NetworkManager connection, a VPN included, or read their settings: the D-Bus filter allows what the Bluetooth advertisement and the return of Wi-Fi need, and is not finer than that yet.
 - The daemon can read the whole dconf database, and write dconf's shared memory, which GSettings needs to read its settings.
 - The daemon can still reach IPv6 addresses beyond `awdl0` and abstract Unix sockets: systemd's address filters don't apply to user services.
+- Where the system refuses user namespaces, the daemon runs in the [reduced sandbox](#reduced-sandbox): a bug in it could reach every file of the user and the session's sockets. Doing better would mean an AppArmor profile that lets every user service create them, or a sandbox of TuxDrop's own, which those systems restrict the same way.

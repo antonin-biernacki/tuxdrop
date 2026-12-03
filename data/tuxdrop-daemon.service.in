@@ -18,7 +18,9 @@ RestartSec=2
 RestartForceExitStatus=75
 SuccessExitStatus=75
 
-# Sandboxing that a user service can apply on its own.
+# Sandboxing that works on every system. What needs a user namespace, such
+# as hiding the files, is in tuxdrop-daemon.service.d/isolation.conf; see
+# tuxdrop-generator for the systems that refuse them.
 NoNewPrivileges=yes
 LockPersonality=yes
 MemoryDenyWriteExecute=yes
@@ -29,49 +31,10 @@ SystemCallArchitectures=native
 SystemCallFilter=@system-service
 SystemCallFilter=~@privileged @resources
 SystemCallErrorNumber=EPERM
-CapabilityBoundingSet=
 RestrictAddressFamilies=AF_UNIX AF_INET6 AF_NETLINK
-PrivateUsers=yes
-PrivateTmp=yes
-PrivateIPC=yes
 KeyringMode=private
-ProtectHostname=yes
-ProtectClock=yes
-ProtectKernelTunables=yes
-ProtectKernelModules=yes
-ProtectKernelLogs=yes
-ProtectControlGroups=yes
-# Its own processes only.
-PrivatePIDs=yes
-ProtectProc=invisible
-ProcSubset=pid
-# No camera, sound or other device, nor the host's shared memory.
-PrivateDevices=yes
-TemporaryFileSystem=/dev/shm:ro
 # Received files are the user's only.
 UMask=0077
 # Each file descriptor of a transfer stays open until it ends.
 LimitNOFILE=16384
-
-# No socket of the system (Docker's, libvirt's...) nor of the session
-# (systemd's, Wayland's, PipeWire's), and no direct way to the buses: only
-# the filter's.
-TemporaryFileSystem=/run:ro
-TemporaryFileSystem=%t:ro
-BindReadOnlyPaths=%t/tuxdrop-bus %t/tuxdrop
-# dconf's shared memory, for the settings' changes.
-BindPaths=-%t/dconf
-
-# Files: read-only everywhere, and the home folder hidden, but for the
-# state directory ($XDG_STATE_HOME/tuxdrop), which holds the TLS identity,
-# dconf's database, and the receive folder. Files to send come opened by
-# the client.
-ProtectSystem=strict
-ProtectHome=tmpfs
 StateDirectory=tuxdrop
-BindReadOnlyPaths=-%E/dconf@HOME_INSTALL@
-# tuxdrop-prepare.service checks and creates the receive folder first, and
-# links it: systemd follows the link. The daemon finds it there.
-BindPaths=%t/tuxdrop/folder:%t/tuxdrop-receive
-# Nothing runs from where it can write.
-NoExecPaths=/tmp /var/tmp %t/tuxdrop-receive -%t/dconf %S/tuxdrop

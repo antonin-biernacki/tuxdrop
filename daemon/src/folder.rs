@@ -111,8 +111,12 @@ pub fn load() -> Result<Folder, String> {
 
 impl Folder {
     /// Where the daemon writes into the folder: its mount in the sandbox,
-    /// else the folder itself, as when the daemon runs by hand.
+    /// else the folder itself, as when the daemon runs by hand or in the
+    /// reduced sandbox, which mounts nothing.
     pub fn written(&self) -> PathBuf {
+        if crate::sandbox::Sandbox::current() == crate::sandbox::Sandbox::Reduced {
+            return self.path.clone();
+        }
         std::env::var_os("XDG_RUNTIME_DIR")
             .map(|d| PathBuf::from(d).join(MOUNT))
             .filter(|mount| mount.is_dir())

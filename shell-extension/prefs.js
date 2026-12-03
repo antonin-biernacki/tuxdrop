@@ -168,6 +168,7 @@ export default class TuxDropPreferences extends ExtensionPreferences {
         });
         general.add(this._nameGroup());
         general.add(this._folderGroup());
+        general.add(this._sandboxGroup());
         window.add(general);
         const notifications = new Adw.PreferencesPage({
             title: _('Notifications'),
@@ -248,7 +249,7 @@ export default class TuxDropPreferences extends ExtensionPreferences {
     _folderGroup() {
         const group = new Adw.PreferencesGroup({
             title: _('Receive Folder'),
-            description: _('Where received files go.'),
+            description: _('Where received files go. A new folder is used once TuxDrop is no longer visible, searching or sending.'),
         });
 
         this._folderRow = new Adw.ActionRow({title: _('Folder')});
@@ -308,6 +309,30 @@ export default class TuxDropPreferences extends ExtensionPreferences {
         this._follow(this._settings, 'changed::receive-folder', () => this._syncFolder());
         this._syncFolder();
         return group;
+    }
+
+    _sandboxGroup() {
+        // Shown only where the system refuses the user namespaces the full
+        // sandbox needs: see docs/security-model.md.
+        this._sandboxWarning = new Adw.PreferencesGroup({
+            title: _('Security'),
+            visible: false,
+        });
+        const row = new Adw.ActionRow({
+            title: _('Reduced Sandbox'),
+            subtitle: _('This system does not let TuxDrop hide your other files from its service.'),
+            activatable: true,
+        });
+        row.add_suffix(new Gtk.Image({icon_name: 'adw-external-link-symbolic'}));
+        row.connect('activated', () =>
+            this._openUri(`${this.metadata.url}/blob/main/docs/security-model.md#reduced-sandbox`));
+        this._sandboxWarning.add(row);
+        return this._sandboxWarning;
+    }
+
+    _syncSandbox() {
+        const running = Boolean(this._daemon?.g_name_owner);
+        this._sandboxWarning.visible = running && this._daemon.Sandbox === 'reduced';
     }
 
     _follow(object, signal, callback) {
@@ -543,7 +568,8 @@ export default class TuxDropPreferences extends ExtensionPreferences {
             : 'none reported';
         const daemonLine = running
             ? `${this._daemon.Version ?? '?'}, ${this._daemon.State ?? '?'}, ` +
-              `compatibility ${this._daemon.Compatibility ?? '?'}`
+              `compatibility ${this._daemon.Compatibility ?? '?'}, ` +
+              `sandbox ${this._daemon.Sandbox ?? '?'}`
             : 'not running';
         // In English, whatever the language: it goes into an issue.
         return [
@@ -629,6 +655,7 @@ export default class TuxDropPreferences extends ExtensionPreferences {
     _syncDaemon() {
         this._syncCard();
         this._syncFolder();
+        this._syncSandbox();
     }
 
     _openUri(uri) {

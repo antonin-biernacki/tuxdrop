@@ -59,7 +59,8 @@ ExecStart=@DBUS_PROXY@ \
 ExecStartPost=/bin/sh -c 'for i in $(seq 100); do [ -S "$0/session" ] && [ -S "$0/system" ] && exit 0; sleep 0.05; done; exit 1' %t/tuxdrop-bus
 Restart=on-failure
 
-# The filter needs nothing but the two buses.
+# The filter needs nothing but the two buses. What needs a user namespace,
+# such as hiding the files, is in tuxdrop-dbus-proxy.service.d/isolation.conf.
 NoNewPrivileges=yes
 LockPersonality=yes
 MemoryDenyWriteExecute=yes
@@ -70,34 +71,6 @@ SystemCallArchitectures=native
 SystemCallFilter=@system-service
 SystemCallFilter=~@privileged @resources
 SystemCallErrorNumber=EPERM
-CapabilityBoundingSet=
 RestrictAddressFamilies=AF_UNIX
-PrivateUsers=yes
-PrivateTmp=yes
 KeyringMode=private
-ProtectHostname=yes
-ProtectClock=yes
-ProtectKernelTunables=yes
-ProtectKernelModules=yes
-ProtectKernelLogs=yes
-ProtectControlGroups=yes
-PrivatePIDs=yes
-# xdg-dbus-proxy is then PID 1 of its namespace and doesn't catch SIGTERM,
-# which the kernel drops: it would hold the daemon back for minutes after the
-# session bus restarts at log out. It keeps no state, so SIGKILL stops it.
-KillSignal=SIGKILL
-SuccessExitStatus=SIGKILL
-ProtectProc=invisible
-ProcSubset=pid
-PrivateDevices=yes
-TemporaryFileSystem=/dev/shm:ro
 UMask=0077
-NoExecPaths=/
-ExecPaths=/usr
-ProtectSystem=strict
-# Hides the home directory and every socket but the two buses; the
-# filter's own directory stays writable. (No PrivateNetwork nor PrivateIPC:
-# a user service with ExecStartPost= can't have them.)
-ProtectHome=tmpfs
-TemporaryFileSystem=/run:ro
-BindReadOnlyPaths=%t/bus /run/dbus/system_bus_socket

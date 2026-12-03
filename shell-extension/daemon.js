@@ -58,6 +58,7 @@ const DaemonXml = `
     <property name="ReceiveFolder" type="s" access="read"/>
     <property name="ReceiveFolderSetting" type="s" access="read"/>
     <property name="ReceiveFolderProblem" type="s" access="read"/>
+    <property name="Sandbox" type="s" access="read"/>
   </interface>
 </node>`;
 

@@ -45,6 +45,32 @@ foreach unit : ['tuxdrop-dbus-proxy', 'tuxdrop-prepare']
   )
 endforeach
 
+# The part of each unit's sandbox that needs a user namespace, apart, so
+# that tuxdrop-generator can leave it out where the system refuses them.
+foreach unit : ['tuxdrop-daemon', 'tuxdrop-dbus-proxy', 'tuxdrop-prepare']
+  isolation = configure_file(
+    input: unit + '.service.d' / 'isolation.conf.in',
+    output: unit + '-isolation.conf',
+    configuration: data_conf,
+  )
+  install_data(
+    isolation,
+    install_dir: systemd_user_unit_dir / unit + '.service.d',
+    rename: 'isolation.conf',
+  )
+endforeach
+
+# systemd looks for user generators in /usr/lib and /usr/local/lib only,
+# never in the home folder: installed there, TuxDrop always has the full
+# sandbox (see docs/development.md).
+if get_option('prefix') in ['/usr', '/usr/local']
+  install_data(
+    'tuxdrop-generator',
+    install_dir: get_option('prefix') / 'lib' / 'systemd' / 'user-generators',
+    install_mode: 'rwxr-xr-x',
+  )
+endif
+
 schema = configure_file(
   input: 'gschema.xml.in',
   output: ids['APP_ID'] + '.gschema.xml',
