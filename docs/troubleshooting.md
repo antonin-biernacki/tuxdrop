@@ -14,6 +14,7 @@ The toggle can't reach the TuxDrop session daemon.
 
 - Check its log with the command above. A crash shows there.
 - The daemon starts only once its D-Bus filter is up: check `journalctl --user -u tuxdrop-dbus-proxy`, and that `xdg-dbus-proxy` is installed.
+- `status=226/NAMESPACE` in `systemctl --user status tuxdrop-daemon tuxdrop-dbus-proxy tuxdrop-prepare` means the system refused the user namespace of the sandbox, and `tuxdrop-generator` didn't run: check that it is installed in `/usr/lib/systemd/user-generators` (or `/usr/local/lib`), then run `systemctl --user daemon-reload`. See [reduced sandbox](security-model.md#reduced-sandbox).
 - Start it by hand to see what it says: `/usr/libexec/tuxdrop-daemon` (or `~/.local/libexec/tuxdrop-daemon` for a local install).
 - If the daemon isn't installed, install TuxDrop again: see [Installation](../README.md#installation).
 

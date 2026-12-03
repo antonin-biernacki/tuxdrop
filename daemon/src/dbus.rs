@@ -355,6 +355,14 @@ impl Daemon {
         map
     }
 
+    /// The daemon's sandbox: `full`; `reduced`, where the system refuses
+    /// user namespaces and the files are not hidden from the daemon; or
+    /// `none`, when it was not started by its unit.
+    #[zbus(property)]
+    fn sandbox(&self) -> &str {
+        crate::sandbox::Sandbox::current().as_str()
+    }
+
     /// The folder received files go to.
     #[zbus(property)]
     fn receive_folder(&self) -> String {

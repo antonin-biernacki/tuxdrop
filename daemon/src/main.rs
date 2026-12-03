@@ -12,6 +12,7 @@ mod dbus;
 mod folder;
 mod radio;
 mod receive;
+mod sandbox;
 mod send;
 mod settings;
 mod visibility;
@@ -81,6 +82,11 @@ async fn run() -> Result<ExitCode, String> {
     // owly-airdrop leaves the choice of crypto provider to the application.
     let _ = rustls::crypto::ring::default_provider().install_default();
     let settings = settings::Settings::start();
+    if sandbox::Sandbox::current() == sandbox::Sandbox::Reduced {
+        tracing::warn!(
+            "reduced sandbox: this system refuses user namespaces, so the home folder is not hidden"
+        );
+    }
     let folder = folder::load()?;
     folder.check_mount()?;
     if let Some(problem) = &folder.problem {

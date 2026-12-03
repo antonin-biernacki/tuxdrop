@@ -1,0 +1,31 @@
+#!/bin/sh
+# A systemd user generator: picks TuxDrop's sandbox each time the user's
+# service manager starts or reloads.
+#
+# systemd hides files from a user service (ProtectHome=, ProtectSystem=,
+# PrivateTmp=...) only inside a user namespace. Some systems refuse them to
+# unprivileged programs, as Ubuntu does with AppArmor
+# (kernel.apparmor_restrict_unprivileged_userns): TuxDrop's services would
+# then not start at all. There, this replaces the isolation.conf drop-in of
+# each unit with one that leaves that part out, and the rest of the sandbox
+# stays. Elsewhere it does nothing. See docs/security-model.md.
+
+out=${1:?output directory}
+
+# What systemd does for these units: a user namespace mapped to the user, a
+# mount namespace in it, and a mount there.
+if unshare --user --map-root-user --mount mount -t tmpfs tmpfs /tmp 2>/dev/null; then
+    exit 0
+fi
+
+for unit in tuxdrop-daemon tuxdrop-dbus-proxy tuxdrop-prepare; do
+    mkdir -p "$out/$unit.service.d" || exit 1
+    {
+        echo '# Written by tuxdrop-generator: this system refuses user namespaces, so'
+        echo '# the part of the sandbox that needs one is left out.'
+        if [ "$unit" = tuxdrop-daemon ]; then
+            echo '[Service]'
+            echo 'Environment=TUXDROP_SANDBOX=reduced'
+        fi
+    } > "$out/$unit.service.d/isolation.conf" || exit 1
+done

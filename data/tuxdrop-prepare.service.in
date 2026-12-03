@@ -15,7 +15,8 @@ RuntimeDirectory=tuxdrop
 RuntimeDirectoryPreserve=yes
 
 # Needs the home folder, where the receive folder can be, and the session
-# bus (GSettings, the folder's icon); nothing else.
+# bus (GSettings, the folder's icon); nothing else. What needs a user
+# namespace is in tuxdrop-prepare.service.d/isolation.conf.
 NoNewPrivileges=yes
 LockPersonality=yes
 MemoryDenyWriteExecute=yes
@@ -26,21 +27,5 @@ SystemCallArchitectures=native
 SystemCallFilter=@system-service
 SystemCallFilter=~@privileged @resources
 SystemCallErrorNumber=EPERM
-CapabilityBoundingSet=
 RestrictAddressFamilies=AF_UNIX
-PrivateUsers=yes
-PrivateTmp=yes
 KeyringMode=private
-ProtectHostname=yes
-ProtectClock=yes
-ProtectKernelTunables=yes
-ProtectKernelModules=yes
-ProtectKernelLogs=yes
-ProtectControlGroups=yes
-PrivatePIDs=yes
-ProtectProc=invisible
-ProcSubset=pid
-PrivateDevices=yes
-TemporaryFileSystem=/dev/shm:ro
-ProtectSystem=strict
-ReadWritePaths=%h

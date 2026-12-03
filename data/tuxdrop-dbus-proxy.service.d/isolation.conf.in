@@ -1,0 +1,31 @@
+# The part of the filter's sandbox that needs a user namespace. Where the
+# system refuses them, tuxdrop-generator replaces this file.
+[Service]
+CapabilityBoundingSet=
+PrivateUsers=yes
+PrivateTmp=yes
+ProtectHostname=yes
+ProtectClock=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+PrivatePIDs=yes
+# xdg-dbus-proxy is then PID 1 of its namespace and doesn't catch SIGTERM,
+# which the kernel drops: it would hold the daemon back for minutes after the
+# session bus restarts at log out. It keeps no state, so SIGKILL stops it.
+KillSignal=SIGKILL
+SuccessExitStatus=SIGKILL
+ProtectProc=invisible
+ProcSubset=pid
+PrivateDevices=yes
+TemporaryFileSystem=/dev/shm:ro
+NoExecPaths=/
+ExecPaths=/usr
+ProtectSystem=strict
+# Hides the home directory and every socket but the two buses; the
+# filter's own directory stays writable. (No PrivateNetwork nor PrivateIPC:
+# a user service with ExecStartPost= can't have them.)
+ProtectHome=tmpfs
+TemporaryFileSystem=/run:ro
+BindReadOnlyPaths=%t/bus /run/dbus/system_bus_socket
