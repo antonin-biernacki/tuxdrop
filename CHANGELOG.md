@@ -19,6 +19,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Fixed
 
+- Installing from source refreshes the system's icon cache when it has one, as on Arch Linux, where TuxDrop's icons, such as the one of its folder in Files, didn't show until something else refreshed it.
 - While the radio is given back after TuxDrop stops being visible, which can take several seconds, the menu says "Stopping..." instead of looking off, and turning visibility on again says to try again in a few seconds. Daemon: `State` can be `stopping`; `tuxdrop status` says so.
 - The debug information says the Wi-Fi card is unknown when the daemon isn't running, instead of "none reported", and gives the state of the three services, with their exit status when they failed.
 - While ufw is on, the General page of the settings says it may keep the iPhone from seeing the computer, with the command that allows it to copy: TuxDrop can't read its rules. The line shows and hides as soon as ufw is turned on or off, without opening the window again. The troubleshooting guide gives the command too.

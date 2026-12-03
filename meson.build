@@ -93,6 +93,11 @@ subdir('nautilus')
 
 gnome = import('gnome')
 gnome.post_install(glib_compile_schemas: true)
+meson.add_install_script(
+  'build-aux/update-icon-cache.sh',
+  get_option('prefix') / get_option('datadir') / 'icons' / 'hicolor',
+  skip_if_destdir: true,
+)
 
 test(
   'cargo-test',
