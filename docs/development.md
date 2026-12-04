@@ -58,6 +58,10 @@ npm ci
 npm run lint
 ```
 
+## Tests
+
+`meson test -C build` runs the Rust tests (`cargo test`) and checks the files around them: the settings' schema, the `.desktop` file, the Nautilus extension, the translations, the versions, `tuxdrop-generator` (with `unshare` replaced, for both answers of the system), and that no unit asks for a user namespace outside its `isolation.conf`. The CI also runs clippy, rustfmt, ESLint, shellcheck, a build with the oldest Rust supported, and the packages' checks.
+
 ## Build the packages
 
 `packaging/package.sh` builds the `.deb` for Debian and Ubuntu, the `.rpm` for Fedora or the package for Arch Linux, without root, in the current directory (or in `OUT`):
