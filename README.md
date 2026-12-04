@@ -18,7 +18,7 @@ The TuxDrop toggle in Quick Settings makes the computer visible to nearby iPhone
 
 ### Receive
 
-![A notification asking to accept a photo](docs/screenshots/request.png)
+![A notification asking to accept a file](docs/screenshots/request.png)
 
 Each incoming request shows a notification with the sender's name, what it offers and its size, and Decline and Accept. Nothing is received without an answer. Files go to `~/TuxDrop`, bookmarked in the sidebar of Files, and links can be opened from the notification.
 
