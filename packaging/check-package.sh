@@ -40,19 +40,22 @@ for unit in tuxdrop-daemon tuxdrop-dbus-proxy tuxdrop-prepare; do
     [ -f "/usr/lib/systemd/user/$unit.service" ] || fail "$unit.service is missing"
     [ -f "/usr/lib/systemd/user/$unit.service.d/isolation.conf" ] || fail "the isolation.conf of $unit is missing"
 done
-for program in $(sed -n 's/^\(ExecStart\|ExecStartPost\|Exec\)=[-@!+:]*\([^ ]*\).*/\2/p' \
+sed -n 's/^\(ExecStart\|ExecStartPost\|Exec\)=[-@!+:]*\([^ ]*\).*/\2/p' \
     /usr/lib/systemd/user/tuxdrop-*.service \
     "/usr/share/dbus-1/services/$APP_ID.service" \
-    "/usr/share/applications/$APP_ID.Send.desktop" | sort -u); do
-    [ -x "$program" ] || fail "$program, started by a unit or a file, is missing"
-done
+    "/usr/share/applications/$APP_ID.Send.desktop" | sort -u |
+    while read -r program; do
+        [ -x "$program" ] || fail "$program, started by a unit or a file, is missing"
+    done
 
 [ "$(tuxdrop --version)" = "tuxdrop $VERSION" ] || fail "tuxdrop --version says $(tuxdrop --version)"
 gsettings list-keys "$APP_ID" > /dev/null || fail "the settings' schema isn't compiled"
 grep -q '"uuid": "tuxdrop@antonin-biernacki.github.io"' \
     /usr/share/gnome-shell/extensions/tuxdrop@antonin-biernacki.github.io/metadata.json \
     || fail "the extension's metadata.json is missing"
-[ -f /usr/share/locale/fr/LC_MESSAGES/tuxdrop.mo ] || fail "the French translation is missing"
+# In the package, not on the disk: container images leave translations out.
+echo "$files" | grep -qx /usr/share/locale/fr/LC_MESSAGES/tuxdrop.mo \
+    || fail "the package has no French translation"
 
 # The generator writes its drop-ins, or nothing where user namespaces work.
 out=$(mktemp -d)
