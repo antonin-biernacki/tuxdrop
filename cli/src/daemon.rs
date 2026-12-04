@@ -130,3 +130,18 @@ pub fn fail(outcome: Outcome, message: &str) -> Outcome {
     eprintln!("tuxdrop: {message}");
     outcome
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_yes_answers_continue() {
+        for answer in ["y\n", "Y\n", "yes\n", " YES \n", "Yes"] {
+            assert!(yes_answer(answer), "{answer:?}");
+        }
+        for answer in ["", "\n", "n\n", "no\n", "yess\n", "ye\n", "y y\n", "|\n"] {
+            assert!(!yes_answer(answer), "{answer:?}");
+        }
+    }
+}

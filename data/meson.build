@@ -71,6 +71,13 @@ if get_option('prefix') in ['/usr', '/usr/local']
   )
 endif
 
+test('generator', files('../build-aux/test-generator.sh'), args: [files('tuxdrop-generator')])
+test(
+  'units',
+  files('../build-aux/test-units.sh'),
+  args: files('tuxdrop-daemon.service.in', 'tuxdrop-dbus-proxy.service.in', 'tuxdrop-prepare.service.in'),
+)
+
 schema = configure_file(
   input: 'gschema.xml.in',
   output: ids['APP_ID'] + '.gschema.xml',

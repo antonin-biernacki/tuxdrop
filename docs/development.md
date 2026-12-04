@@ -4,7 +4,7 @@ How to build TuxDrop, install it in your home directory and try the GNOME Shell 
 
 ## Requirements
 
-- Rust 1.88 or later, Meson 1.4 or later, Ninja, gettext, Node.js and npm (to lint the extension).
+- Rust 1.92 or later, Meson 1.4 or later, Ninja, gettext, Node.js and npm (to lint the extension).
 - GTK 4.12 and libadwaita 1.6 or later, with their development files: `sudo dnf install gtk4-devel libadwaita-devel` on Fedora.
 - On Fedora, `mutter-devkit` to run GNOME Shell in a window: `sudo dnf install meson mutter-devkit`.
 - owly installed, with its `owlyd` service.
@@ -57,6 +57,24 @@ JavaScript errors show in the terminal that started the nested shell. Before a c
 npm ci
 npm run lint
 ```
+
+## Tests
+
+`meson test -C build` runs the Rust tests (`cargo test`) and checks the files around them: the settings' schema, the `.desktop` file, the Nautilus extension, the translations, the versions, `tuxdrop-generator` (with `unshare` replaced, for both answers of the system), and that no unit asks for a user namespace outside its `isolation.conf`. The CI also runs clippy, rustfmt, ESLint, shellcheck, a build with the oldest Rust supported, and the packages' checks.
+
+## Build the packages
+
+`packaging/package.sh` builds the `.deb` for Debian and Ubuntu, the `.rpm` for Fedora or the package for Arch Linux, without root, in the current directory (or in `OUT`):
+
+```bash
+packaging/package.sh deb    # needs dpkg-dev
+packaging/package.sh rpm    # needs rpm-build; builds the last commit
+packaging/package.sh arch   # needs base-devel; builds the last commit
+```
+
+The `.rpm` comes from `packaging/rpm/tuxdrop.spec`, and Arch's package from `packaging/arch/PKGBUILD`, the one for the AUR: both build from the source archive, as a build service such as COPR or an AUR user would. The `.deb` packs a Meson install into `/usr`. All download the crates while building. A release changes the version in `meson.build`, `Cargo.toml`, the spec and the PKGBUILD: `meson test` checks they agree. Before publishing the PKGBUILD to the AUR, `updpkgsums` sets the checksum of the release's archive.
+
+The CI (`.github/workflows/packages.yml`) builds them for each pull request, in Debian 13, Fedora 44 and Arch Linux containers, installs each with owly's package on Debian 13, Ubuntu 26.04, Fedora 44, Fedora 45 and Arch Linux (`packaging/check-package.sh`), checks what it installed, removes it and checks that nothing is left. For a published release, it attaches the `.deb` and the `.rpm` to it.
 
 ## Translations
 

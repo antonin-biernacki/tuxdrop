@@ -9,12 +9,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Added
 
+- Packages: a `.deb` for Debian 13 and Ubuntu 26.04, and an `.rpm` for Fedora 44 and later, attached to each release, and a PKGBUILD for Arch Linux. They depend on owly's package.
 - GNOME Shell 48, as in Debian 13.
 - Daemon: property `Sandbox`, `full`, `reduced` or `none`.
 - When BlueZ, the Bluetooth service, isn't running while the computer has an adapter, as after installing it on Arch Linux, the send window and `tuxdrop send` and `tuxdrop devices` say so with the command that starts it, instead of saying that there is no Bluetooth. Daemon: `Bluetooth` can be `stopped`.
 
 ### Changed
 
+- Building needs Rust 1.92 or later, as the GTK and GLib bindings in use do: the 1.88 given before no longer built.
 - Built on owly 0.5.0, the version its packages install, instead of a commit 5 commits before it. Among those: a connection whose upload was being discarded is closed as soon as it ends, instead of at its idle timeout.
 - The settings window says under "Receive Folder" that a new folder is used once TuxDrop is no longer visible, searching or sending, not only while it is.
 

@@ -10,7 +10,7 @@ profile=$4
 binary=$5
 output=$6
 # Where the translations are, built into the binaries (common/build.rs).
-export TUXDROP_LOCALEDIR=$7
+export TUXDROP_LOCALEDIR="$7"
 
 if [ "$profile" = release ]; then
     "$cargo" build --manifest-path "$manifest" --target-dir "$target_dir" --release --bin "$binary"

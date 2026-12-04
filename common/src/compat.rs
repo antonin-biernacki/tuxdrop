@@ -114,11 +114,59 @@ mod tests {
         }
     }
 
+    /// The anchors GitHub gives the sections of docs/troubleshooting.md.
+    fn troubleshooting_sections() -> Vec<String> {
+        include_str!("../../docs/troubleshooting.md")
+            .lines()
+            .filter_map(|l| l.strip_prefix("## "))
+            .map(|h| h.to_lowercase().replace(' ', "-").replace('\'', ""))
+            .collect()
+    }
+
     #[test]
     fn help_points_to_troubleshooting_sections() {
-        let doc = include_str!("../../docs/troubleshooting.md");
-        let help = blocker("needs-setup").unwrap().help.unwrap();
-        assert!(help.ends_with("docs/troubleshooting.md#needs-setup"));
-        assert!(doc.contains("## Needs setup"));
+        let sections = troubleshooting_sections();
+        for state in [
+            NOT_RUNNING,
+            "unavailable",
+            "no-card",
+            "card-unplugged",
+            "card-unsupported",
+            "wifi-disconnected",
+            "wrong-network",
+            "needs-setup",
+        ] {
+            let Some(help) = blocker(state).unwrap().help else {
+                continue;
+            };
+            if help == COMPATIBLE_ADAPTERS {
+                continue;
+            }
+            let anchor = help
+                .strip_prefix(&format!("{TROUBLESHOOTING}#"))
+                .unwrap_or_else(|| panic!("{state}: {help} is not in troubleshooting.md"));
+            assert!(
+                sections.iter().any(|s| s == anchor),
+                "no section for #{anchor}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_extension_points_to_troubleshooting_sections() {
+        let sections = troubleshooting_sections();
+        let extension = include_str!("../../shell-extension/compat.js");
+        let anchors: Vec<&str> = extension
+            .lines()
+            .filter_map(|l| l.trim().strip_prefix("help: '"))
+            .filter_map(|l| l.strip_suffix("',"))
+            .collect();
+        assert_eq!(anchors.len(), 4, "the extension's help lines changed form");
+        for anchor in anchors {
+            assert!(
+                sections.iter().any(|s| s == anchor),
+                "no section for #{anchor}"
+            );
+        }
     }
 }
