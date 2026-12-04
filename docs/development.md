@@ -4,7 +4,7 @@ How to build TuxDrop, install it in your home directory and try the GNOME Shell 
 
 ## Requirements
 
-- Rust 1.88 or later, Meson 1.4 or later, Ninja, gettext, Node.js and npm (to lint the extension).
+- Rust 1.92 or later, Meson 1.4 or later, Ninja, gettext, Node.js and npm (to lint the extension).
 - GTK 4.12 and libadwaita 1.6 or later, with their development files: `sudo dnf install gtk4-devel libadwaita-devel` on Fedora.
 - On Fedora, `mutter-devkit` to run GNOME Shell in a window: `sudo dnf install meson mutter-devkit`.
 - owly installed, with its `owlyd` service.

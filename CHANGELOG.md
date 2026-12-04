@@ -15,6 +15,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Changed
 
+- Building needs Rust 1.92 or later, as the GTK and GLib bindings in use do: the 1.88 given before no longer built.
 - Built on owly 0.5.0, the version its packages install, instead of a commit 5 commits before it. Among those: a connection whose upload was being discarded is closed as soon as it ends, instead of at its idle timeout.
 - The settings window says under "Receive Folder" that a new folder is used once TuxDrop is no longer visible, searching or sending, not only while it is.
 

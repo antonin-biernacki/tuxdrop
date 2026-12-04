@@ -42,7 +42,7 @@ Right-click files in Files and pick "Send with TuxDrop". A window lists the devi
 - Bluetooth, to send: it wakes the iPhone up.
 - `xdg-dbus-proxy`, which filters the daemon's access to D-Bus (installed with Flatpak; `sudo dnf install xdg-dbus-proxy` on Fedora).
 - For the entry in Files: `nautilus-python` (`sudo dnf install nautilus-python` on Fedora).
-- To build: Rust 1.88 or later, Meson 1.4 or later, Ninja, and the development files of GTK 4.12 and libadwaita 1.6 or later (`gtk4-devel` and `libadwaita-devel` on Fedora).
+- To build: Rust 1.92 or later, Meson 1.4 or later, Ninja, and the development files of GTK 4.12 and libadwaita 1.6 or later (`gtk4-devel` and `libadwaita-devel` on Fedora).
 
 ## Installation
 
