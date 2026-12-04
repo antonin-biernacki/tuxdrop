@@ -60,16 +60,17 @@ npm run lint
 
 ## Build the packages
 
-`packaging/package.sh` builds the `.deb` for Debian and Ubuntu, or the `.rpm` for Fedora, without root, in the current directory (or in `OUT`):
+`packaging/package.sh` builds the `.deb` for Debian and Ubuntu, the `.rpm` for Fedora or the package for Arch Linux, without root, in the current directory (or in `OUT`):
 
 ```bash
-packaging/package.sh deb   # needs dpkg-dev
-packaging/package.sh rpm   # needs rpm-build; builds the last commit
+packaging/package.sh deb    # needs dpkg-dev
+packaging/package.sh rpm    # needs rpm-build; builds the last commit
+packaging/package.sh arch   # needs base-devel; builds the last commit
 ```
 
-The `.rpm` comes from `packaging/rpm/tuxdrop.spec`, which builds from the source archive, as a build service such as COPR would; the `.deb` packs a Meson install into `/usr`. Both download the crates while building. A release changes the version in `meson.build`, `Cargo.toml` and the spec: `meson test` checks they agree.
+The `.rpm` comes from `packaging/rpm/tuxdrop.spec`, and Arch's package from `packaging/arch/PKGBUILD`, the one for the AUR: both build from the source archive, as a build service such as COPR or an AUR user would. The `.deb` packs a Meson install into `/usr`. All download the crates while building. A release changes the version in `meson.build`, `Cargo.toml`, the spec and the PKGBUILD: `meson test` checks they agree. Before publishing the PKGBUILD to the AUR, `updpkgsums` sets the checksum of the release's archive.
 
-The CI (`.github/workflows/packages.yml`) builds them for each pull request, in a Debian 13 and a Fedora 44 container, installs each with owly's package on Debian 13, Ubuntu 26.04, Fedora 44 and Fedora 45 (`packaging/check-package.sh`), checks what it installed, removes it and checks that nothing is left. For a published release, it attaches them to it.
+The CI (`.github/workflows/packages.yml`) builds them for each pull request, in Debian 13, Fedora 44 and Arch Linux containers, installs each with owly's package on Debian 13, Ubuntu 26.04, Fedora 44, Fedora 45 and Arch Linux (`packaging/check-package.sh`), checks what it installed, removes it and checks that nothing is left. For a published release, it attaches the `.deb` and the `.rpm` to it.
 
 ## Translations
 

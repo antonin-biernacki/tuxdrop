@@ -74,7 +74,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: shellcheck
-        run: shellcheck build-aux/*.sh data/tuxdrop-generator
+        run: shellcheck build-aux/*.sh data/tuxdrop-generator packaging/*.sh
       - name: Docs in ASCII
         run: |
           if grep -nP '[^\x00-\x7F]' README.md CHANGELOG.md docs/*.md; then

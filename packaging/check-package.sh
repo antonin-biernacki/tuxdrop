@@ -3,7 +3,7 @@
 # it and checks that nothing is left. For the CI, as root, in a container
 # of the distribution (.github/workflows/packages.yml).
 #
-#   packaging/check-package.sh deb|rpm <owly package> <tuxdrop package>
+#   packaging/check-package.sh deb|rpm|arch <owly package> <tuxdrop package>
 set -eu
 
 FORMAT=$1
@@ -27,7 +27,11 @@ case "$FORMAT" in
         dnf install -y "$OWLY" "$PKG"
         files=$(rpm -ql tuxdrop)
         ;;
-    *) fail "usage: check-package.sh deb|rpm <owly package> <tuxdrop package>" ;;
+    arch)
+        pacman -U --noconfirm "$OWLY" "$PKG"
+        files=$(pacman -Qlq tuxdrop)
+        ;;
+    *) fail "usage: check-package.sh deb|rpm|arch <owly package> <tuxdrop package>" ;;
 esac
 
 # The programs the units, the D-Bus activation file and the .desktop file
@@ -58,6 +62,7 @@ rm -rf "$out"
 case "$FORMAT" in
     deb) apt-get purge -y tuxdrop ;;
     rpm) dnf remove -y tuxdrop ;;
+    arch) pacman -R --noconfirm tuxdrop ;;
 esac
 left=$(for file in $files; do [ -f "$file" ] && echo "$file"; done || true)
 [ -z "$left" ] || fail "left after removing the package: $left"

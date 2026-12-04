@@ -1,24 +1,25 @@
 #!/bin/sh
-# Builds TuxDrop as a .deb for Debian and Ubuntu, or an .rpm for Fedora,
-# from this checkout, without root. The CI builds both for each pull
-# request and release (.github/workflows/packages.yml).
+# Builds TuxDrop as a .deb for Debian and Ubuntu, an .rpm for Fedora or a
+# package for Arch Linux, from this checkout, without root. The CI builds
+# them for each pull request and release (.github/workflows/packages.yml).
 #
-#   packaging/package.sh deb|rpm
+#   packaging/package.sh deb|rpm|arch
 #
 # The packages land in OUT ($PWD by default): for rpm, the source package
-# too. rpm builds from the committed tree (git archive), with
-# packaging/rpm/tuxdrop.spec. deb builds the working tree with Meson,
-# stages it and packs it with dpkg-deb. Both need what building needs (see
-# docs/development.md), and dpkg-dev or rpm-build.
+# too. rpm and arch build from the committed tree (git archive), with
+# packaging/rpm/tuxdrop.spec or packaging/arch/PKGBUILD; arch doesn't
+# check that owly is installed. deb builds the working tree with Meson,
+# stages it and packs it with dpkg-deb. They need what building needs (see
+# docs/development.md), and dpkg-dev, rpm-build or base-devel.
 set -eu
 umask 022
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 FORMAT=${1:-}
 case "$FORMAT" in
-    deb | rpm) ;;
+    deb | rpm | arch) ;;
     *)
-        echo "usage: packaging/package.sh deb|rpm" >&2
+        echo "usage: packaging/package.sh deb|rpm|arch" >&2
         exit 2
         ;;
 esac
@@ -43,6 +44,16 @@ if [ "$FORMAT" = rpm ]; then
         cp "$pkg" "$OUT/"
         echo "built $OUT/$(basename "$pkg")"
     done
+    exit 0
+fi
+
+if [ "$FORMAT" = arch ]; then
+    # makepkg takes the archive in place of the release's, whose checksum
+    # it can't know.
+    cp "$ROOT/packaging/arch/PKGBUILD" "$WORK/"
+    git -C "$ROOT" archive --format=tar.gz --prefix="tuxdrop-$VERSION/" \
+        -o "$WORK/tuxdrop-$VERSION.tar.gz" HEAD
+    (cd "$WORK" && PKGDEST=$OUT makepkg --force --nodeps --skipchecksums)
     exit 0
 fi
 

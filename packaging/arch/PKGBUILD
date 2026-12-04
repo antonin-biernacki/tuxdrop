@@ -1,0 +1,47 @@
+# Maintainer: Antonin Biernacki <283715694+antonin-biernacki@users.noreply.github.com>
+
+# TuxDrop's package for Arch Linux, for the AUR. packaging/package.sh arch
+# builds it from this checkout; the CI builds it for each pull request
+# (.github/workflows/packages.yml). Cargo downloads the crates in
+# prepare(), owly's from GitHub.
+#
+# sha256sums stays SKIP here: the archive of a release only exists once it
+# is tagged. Before publishing to the AUR, run updpkgsums.
+pkgname=tuxdrop
+pkgver=0.5.0
+pkgrel=1
+pkgdesc='Send and receive files with Apple devices on GNOME, on top of owly'
+arch=('x86_64')
+url='https://github.com/antonin-biernacki/tuxdrop'
+license=('MIT')
+# owly lends the radio; the daemon reaches D-Bus only through
+# xdg-dbus-proxy.
+depends=('owly>=0.5.0' 'xdg-dbus-proxy' 'gnome-shell>=48' 'gtk4' 'libadwaita' 'glib2'
+         'gcc-libs' 'glibc' 'hicolor-icon-theme' 'sh' 'util-linux')
+optdepends=('python-nautilus: the "Send with TuxDrop" entry in Files'
+            'bluez: sending, which wakes the iPhone up over Bluetooth')
+makedepends=('cargo' 'meson' 'gettext' 'desktop-file-utils')
+# ring, a dependency, is compiled from C: with LTO its objects don't link.
+options=('!lto' '!debug')
+source=("${pkgname}-${pkgver}.tar.gz::${url}/archive/refs/tags/v${pkgver}.tar.gz")
+sha256sums=('SKIP')
+
+prepare() {
+  cd "${pkgname}-${pkgver}"
+  export CARGO_HOME="${srcdir}/cargo-home"
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/^host: //p')"
+}
+
+build() {
+  export CARGO_HOME="${srcdir}/cargo-home"
+  # Arch keeps a package's programs in /usr/lib/<package>.
+  arch-meson "${pkgname}-${pkgver}" build --libexecdir lib/tuxdrop
+  meson compile -C build
+}
+
+# The tests need cargo test, which the CI runs apart.
+
+package() {
+  meson install -C build --destdir "${pkgdir}" --no-rebuild
+  install -Dm644 "${pkgname}-${pkgver}/LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+}

@@ -102,7 +102,7 @@ meson.add_install_script(
 test(
   'version',
   files('build-aux/check-version.sh'),
-  args: [meson.project_version(), cargo_manifest, files('packaging/rpm/tuxdrop.spec')],
+  args: [meson.project_version(), cargo_manifest, files('packaging/rpm/tuxdrop.spec'), files('packaging/arch/PKGBUILD')],
 )
 
 test(

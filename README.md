@@ -57,7 +57,7 @@ sudo apt install ./owly_*.deb ./tuxdrop_*.deb
 sudo dnf install ./owly-*.rpm ./tuxdrop-*.rpm
 ```
 
-On Arch Linux, owly is in the AUR, and TuxDrop is installed from source.
+On Arch Linux, owly is in the AUR. TuxDrop isn't yet: build its package from the source, with `packaging/package.sh arch`, then install it with `sudo pacman -U ./tuxdrop-*.pkg.tar.zst`.
 
 ### From source
 
