@@ -58,6 +58,19 @@ npm ci
 npm run lint
 ```
 
+## Build the packages
+
+`packaging/package.sh` builds the `.deb` for Debian and Ubuntu, or the `.rpm` for Fedora, without root, in the current directory (or in `OUT`):
+
+```bash
+packaging/package.sh deb   # needs dpkg-dev
+packaging/package.sh rpm   # needs rpm-build; builds the last commit
+```
+
+The `.rpm` comes from `packaging/rpm/tuxdrop.spec`, which builds from the source archive, as a build service such as COPR would; the `.deb` packs a Meson install into `/usr`. Both download the crates while building. A release changes the version in `meson.build`, `Cargo.toml` and the spec: `meson test` checks they agree.
+
+The CI (`.github/workflows/packages.yml`) builds them for each pull request, in a Debian 13 and a Fedora 44 container, installs each with owly's package on Debian 13, Ubuntu 26.04, Fedora 44 and Fedora 45 (`packaging/check-package.sh`), checks what it installed, removes it and checks that nothing is left. For a published release, it attaches them to it.
+
 ## Translations
 
 The texts are written in English in the sources, and translated with gettext in one domain, `tuxdrop`, for every component. `po/` holds one `.po` file per language, listed in `po/LINGUAS`; `po/POTFILES` lists the source files with texts to translate. Meson builds and installs them.

@@ -100,6 +100,12 @@ meson.add_install_script(
 )
 
 test(
+  'version',
+  files('build-aux/check-version.sh'),
+  args: [meson.project_version(), cargo_manifest, files('packaging/rpm/tuxdrop.spec')],
+)
+
+test(
   'cargo-test',
   cargo,
   args: ['test', '--manifest-path', cargo_manifest, '--target-dir', cargo_target_dir],

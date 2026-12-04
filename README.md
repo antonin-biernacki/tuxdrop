@@ -40,11 +40,26 @@ Right-click files in Files and pick "Send with TuxDrop". A window lists the devi
 - [owly](https://github.com/t4t5/owly) installed, with its `owlyd` system service.
 - GNOME 48, 49, 50 or 51.
 - Bluetooth, to send: it wakes the iPhone up.
-- `xdg-dbus-proxy`, which filters the daemon's access to D-Bus (installed with Flatpak; `sudo dnf install xdg-dbus-proxy` on Fedora).
-- For the entry in Files: `nautilus-python` (`sudo dnf install nautilus-python` on Fedora).
+- `xdg-dbus-proxy`, which filters the daemon's access to D-Bus (installed with Flatpak; `sudo dnf install xdg-dbus-proxy` on Fedora). The packages install it.
+- For the entry in Files: `nautilus-python` (`sudo dnf install nautilus-python` on Fedora). The packages install it too.
 - To build: Rust 1.92 or later, Meson 1.4 or later, Ninja, and the development files of GTK 4.12 and libadwaita 1.6 or later (`gtk4-devel` and `libadwaita-devel` on Fedora).
 
 ## Installation
+
+### From the packages
+
+From version 0.6.0, each [release](https://github.com/antonin-biernacki/tuxdrop/releases) has a `.deb` for Debian 13 and Ubuntu 26.04 or later, and an `.rpm` for Fedora 44 or later. They install what TuxDrop needs, except owly: download its package from [its releases](https://github.com/t4t5/owly/releases) too, then install both:
+
+```bash
+# Debian and Ubuntu
+sudo apt install ./owly_*.deb ./tuxdrop_*.deb
+# Fedora
+sudo dnf install ./owly-*.rpm ./tuxdrop-*.rpm
+```
+
+On Arch Linux, owly is in the AUR, and TuxDrop is installed from source.
+
+### From source
 
 ```bash
 git clone https://github.com/antonin-biernacki/tuxdrop.git
@@ -54,9 +69,9 @@ meson compile -C build
 sudo meson install -C build
 ```
 
-Then log out and back in, so that GNOME Shell loads the extension, and turn it on in the Extensions app. Files loads its entry once restarted, for example with `nautilus -q`.
+Either way, log out and back in afterwards, so that GNOME Shell loads the extension, and turn it on in the Extensions app. Files loads its entry once restarted, for example with `nautilus -q`.
 
-To uninstall, first turn off "Show in the Files Sidebar" in the settings, which removes TuxDrop's bookmark, then run `sudo ninja -C build uninstall`. Received files stay in their folder.
+To uninstall, first turn off "Show in the Files Sidebar" in the settings, which removes TuxDrop's bookmark, then remove the package (`sudo apt remove tuxdrop` or `sudo dnf remove tuxdrop`), or run `sudo ninja -C build uninstall` when installed from source. Received files stay in their folder.
 
 ## Usage
 

@@ -1,0 +1,130 @@
+# Builds the .deb and the .rpm (packaging/package.sh), installs each on the
+# distribution releases it is for, with owly's package, and removes it
+# again (packaging/check-package.sh). For a release, attaches them to it.
+name: Packages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# The owly the packages are checked with, from its release.
+env:
+  OWLY_VERSION: 0.5.0
+  OWLY_DEB_SHA256: 88563c6b3cfe20e3e62c1866a32fd976ccfee1fa3596f4463322b254ae369ea8
+  OWLY_RPM_SHA256: 819b78a5e1695839503d731c7820f89b9ce0b038183e72485f721cab5a89fbc2
+
+jobs:
+  deb:
+    runs-on: ubuntu-latest
+    # The oldest release the .deb is for, so that it needs no newer
+    # libraries than it has. Its Rust is too old: rustup's is used.
+    container: debian:13
+    steps:
+      - name: Install the build tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential ca-certificates curl git dpkg-dev \
+            meson ninja-build gettext pkg-config libgtk-4-dev libadwaita-1-dev libglib2.0-bin \
+            desktop-file-utils
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - run: OUT=dist packaging/package.sh deb
+      - uses: actions/upload-artifact@v7
+        with:
+          name: deb
+          path: dist/*.deb
+          if-no-files-found: error
+
+  rpm:
+    runs-on: ubuntu-latest
+    # The oldest Fedora still supported. Pinned, so that moving to the next
+    # one is a commit of its own.
+    container: fedora:44
+    steps:
+      - run: dnf install -y --setopt=install_weak_deps=False git rpm-build dnf5-plugins
+      - uses: actions/checkout@v7
+      - run: dnf builddep -y --setopt=install_weak_deps=False packaging/rpm/tuxdrop.spec
+      # rpm builds from git archive, in a checkout owned by another user.
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - run: OUT=dist packaging/package.sh rpm
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rpm
+          path: dist/*.rpm
+          if-no-files-found: error
+
+  check:
+    needs: [deb, rpm]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: debian:13
+            format: deb
+          - image: ubuntu:26.04
+            format: deb
+          - image: fedora:44
+            format: rpm
+          - image: fedora:45
+            format: rpm
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    steps:
+      - name: Install the tools of the check
+        if: matrix.format == 'deb'
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl libglib2.0-bin
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ matrix.format }}
+          path: dist
+      - name: Download owly
+        run: |
+          if [ "${{ matrix.format }}" = deb ]; then
+            name=owly_${OWLY_VERSION}-1_amd64.deb sum=$OWLY_DEB_SHA256
+          else
+            name=owly-${OWLY_VERSION}-1.x86_64.rpm sum=$OWLY_RPM_SHA256
+          fi
+          curl -fsSLo "dist/$name" "https://github.com/t4t5/owly/releases/download/v$OWLY_VERSION/$name"
+          echo "$sum  dist/$name" | sha256sum -c -
+          echo "OWLY_PACKAGE=$PWD/dist/$name" >> "$GITHUB_ENV"
+      - name: Install, check and remove
+        run: |
+          pkg=$(ls "$PWD"/dist/tuxdrop*.${{ matrix.format }} | grep -v '\.src\.rpm$')
+          packaging/check-package.sh ${{ matrix.format }} "$OWLY_PACKAGE" "$pkg"
+
+  release:
+    if: github.event_name == 'release'
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Attach the packages to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version=$(sed -n "s/^  version: '\(.*\)',$/\1/p" meson.build)
+          if [ "$TAG" != "v$version" ]; then
+            echo "The tag $TAG isn't v$version, the version in meson.build." >&2
+            exit 1
+          fi
+          gh release upload "$TAG" dist/* --clobber
