@@ -57,7 +57,15 @@ sudo apt install ./owly_*.deb ./tuxdrop_*.deb
 sudo dnf install ./owly-*.rpm ./tuxdrop-*.rpm
 ```
 
-On Arch Linux, owly is in the AUR. TuxDrop isn't yet: build its package from the source, with `packaging/package.sh arch`, then install it with `sudo pacman -U ./tuxdrop-*.pkg.tar.zst`.
+On Arch Linux, owly is in the AUR. TuxDrop isn't yet: install what building needs, build its package from the source, then install it:
+
+```bash
+sudo pacman -S --needed meson cargo gettext desktop-file-utils
+git clone https://github.com/antonin-biernacki/tuxdrop.git
+cd tuxdrop
+packaging/package.sh arch
+sudo pacman -U ./tuxdrop-*.pkg.tar.zst
+```
 
 ### From source
 
@@ -74,7 +82,9 @@ The last command lets TuxDrop fit its sandbox to the system, as the packages do 
 
 Either way, log out and back in afterwards, so that GNOME Shell loads the extension, and turn it on in the Extensions app. Files loads its entry once restarted, for example with `nautilus -q`.
 
-To uninstall, first turn off "Show in the Files Sidebar" in the settings, which removes TuxDrop's bookmark, then remove the package (`sudo apt remove tuxdrop` or `sudo dnf remove tuxdrop`), or run `sudo ninja -C build uninstall` when installed from source. Received files stay in their folder.
+If `owly doctor` says `regdom 00`, the Wi-Fi card doesn't know its country, and the iPhone may not see the computer. Set it in `/etc/owly/radio.toml` with your country's two-letter code, for example `country = "FR"`, then run `sudo systemctl restart owlyd`. Create the file if it doesn't exist. See [troubleshooting](docs/troubleshooting.md#the-iphone-doesnt-see-the-computer).
+
+To uninstall, first turn off "Show in the Files Sidebar" in the settings, which removes TuxDrop's bookmark, then remove the package (`sudo apt remove tuxdrop`, `sudo dnf remove tuxdrop` or `sudo pacman -R tuxdrop`), or run `sudo ninja -C build uninstall` when installed from source. Received files stay in their folder.
 
 ## Usage
 
