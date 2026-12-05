@@ -22,6 +22,12 @@ case "$FORMAT" in
         apt-get update
         DEBIAN_FRONTEND=noninteractive apt-get install -y "$OWLY" "$PKG"
         files=$(dpkg -L tuxdrop)
+        # Debian's systemd doesn't reload the sessions' managers itself, so
+        # that tuxdrop-generator runs: the package does (packaging/package.sh).
+        for script in postinst postrm; do
+            dpkg-deb -I "$PKG" "$script" | grep -q "systemctl reload 'user@\*.service'" \
+                || fail "the .deb's $script doesn't reload the sessions' service managers"
+        done
         ;;
     rpm)
         dnf install -y "$OWLY" "$PKG"

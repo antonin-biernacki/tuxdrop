@@ -44,7 +44,7 @@ So each unit keeps the part of its sandbox that needs a user namespace in a drop
 
 What stays: the D-Bus filter, the system call filter, no new privileges (the daemon has no capability and can't gain one), no namespaces, the address families, a private keyring, and `UMask=0077`. What goes: the read-only and hidden file system, the private `/tmp`, `/run` and devices, and the private process list. The daemon then writes the receive folder in place, and can read and write every file of the user, as any program of the session can. It can also reach the session's other sockets, Wayland's, PipeWire's, and the buses themselves without the filter: the filter then only limits what the daemon does when it works as intended.
 
-The daemon's `Sandbox` property says `reduced` then, and the settings window says it under General. Run `systemctl --user daemon-reload`, or log in again, after changing the system's setting.
+The daemon's `Sandbox` property says `reduced` then, and the settings window says it under General. Run `systemctl --user daemon-reload` after changing the system's setting: logging out and back in doesn't always do it.
 
 ## Accepted risks
 

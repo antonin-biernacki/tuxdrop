@@ -15,11 +15,12 @@ arch=('x86_64')
 url='https://github.com/antonin-biernacki/tuxdrop'
 license=('MIT')
 # owly lends the radio; the daemon reaches D-Bus only through
-# xdg-dbus-proxy.
+# xdg-dbus-proxy. python-nautilus brings the "Send with TuxDrop" entry in
+# Files: required here, as apt and dnf install it with the other packages,
+# where it is only recommended, and pacman leaves optional dependencies out.
 depends=('owly>=0.5.0' 'xdg-dbus-proxy' 'gnome-shell>=48' 'gtk4' 'libadwaita' 'glib2'
-         'gcc-libs' 'glibc' 'hicolor-icon-theme' 'sh' 'util-linux')
-optdepends=('python-nautilus: the "Send with TuxDrop" entry in Files'
-            'bluez: sending, which wakes the iPhone up over Bluetooth')
+         'gcc-libs' 'glibc' 'hicolor-icon-theme' 'sh' 'util-linux' 'python-nautilus')
+optdepends=('bluez: sending, which wakes the iPhone up over Bluetooth')
 makedepends=('cargo' 'meson' 'gettext' 'desktop-file-utils')
 # ring, a dependency, is compiled from C: with LTO its objects don't link.
 options=('!lto' '!debug')

@@ -102,6 +102,23 @@ Description: Send and receive files with Apple devices on GNOME
  tuxdrop command.
 CONTROL
 
+# Fedora's systemd reloads the users' service managers when a package
+# installs or removes user units; Debian's doesn't. Without it,
+# tuxdrop-generator would run only once the session's manager restarts, which
+# logging out and back in doesn't always do: where user namespaces are
+# refused, as on Ubuntu, the services would fail until then. Nothing to do
+# without systemd, as in a container.
+for script in postinst postrm; do
+    cat > "$STAGE/DEBIAN/$script" <<'SCRIPT'
+#!/bin/sh
+set -e
+if [ -d /run/systemd/system ]; then
+    SYSTEMD_BUS_TIMEOUT=15s systemctl reload 'user@*.service' || true
+fi
+SCRIPT
+    chmod 755 "$STAGE/DEBIAN/$script"
+done
+
 PKG=$OUT/tuxdrop_$VERSION-${RELEASE}_$ARCH.deb
 dpkg-deb --root-owner-group -Zxz --build "$STAGE" "$PKG" > /dev/null
 echo "built $PKG"
