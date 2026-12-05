@@ -67,7 +67,10 @@ cd tuxdrop
 meson setup build --prefix=/usr --buildtype=release
 meson compile -C build
 sudo meson install -C build
+systemctl --user daemon-reload
 ```
+
+The last command lets TuxDrop fit its sandbox to the system, as the packages do when installed: logging out and back in doesn't always do it.
 
 Either way, log out and back in afterwards, so that GNOME Shell loads the extension, and turn it on in the Extensions app. Files loads its entry once restarted, for example with `nautilus -q`.
 
