@@ -16,6 +16,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Changed
 
+- The README gives the installation for each system, folded, and what to do after it, with smaller screenshots.
 - New logo: a dot sending waves along the diagonal, simpler and readable at 16 px. It replaces the phone and laptop in the app icon, the top bar and quick settings icons, and ~/TuxDrop's folder icon.
 - Building needs Rust 1.92 or later, as the GTK and GLib bindings in use do: the 1.88 given before no longer built.
 - Built on owly 0.5.0, the version its packages install, instead of a commit 5 commits before it. Among those: a connection whose upload was being discarded is closed as soon as it ends, instead of at its idle timeout.
