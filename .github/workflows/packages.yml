@@ -1,7 +1,7 @@
 # Builds the .deb, the .rpm and Arch's package (packaging/package.sh),
 # installs each on the distribution releases it is for, with owly's
 # package, and removes it again (packaging/check-package.sh). For a
-# release, attaches the .deb and the .rpm to it: Arch's goes to the AUR.
+# release, attaches the three to it.
 name: Packages
 
 on:
@@ -153,6 +153,10 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: rpm
+          path: dist
+      - uses: actions/download-artifact@v8
+        with:
+          name: arch
           path: dist
       - name: Attach the packages to the release
         env:

@@ -32,7 +32,7 @@ To send, right-click files in Files and pick "Send with TuxDrop", then click a d
 
 ## Installation
 
-TuxDrop needs owly, installed with it. From version 0.6.0, each release has packages for Fedora, Debian and Ubuntu. Pick your system:
+TuxDrop needs owly, installed with it. From version 0.6.0, each release has packages for Fedora, Debian, Ubuntu and Arch Linux. Pick your system:
 
 <details>
 <summary>Fedora</summary>
@@ -63,13 +63,10 @@ For Debian 13 and Ubuntu 26.04 or later.
 <details>
 <summary>Arch Linux</summary>
 
-owly is in the AUR (`yay -S owly` with an AUR helper such as yay). TuxDrop isn't yet: build its package from the source, then install it:
+owly is in the AUR: install it with an AUR helper such as yay. Then download the `.pkg.tar.zst` of [TuxDrop](https://github.com/antonin-biernacki/tuxdrop/releases/latest) and install it:
 
 ```bash
-sudo pacman -S --needed meson cargo gettext desktop-file-utils
-git clone https://github.com/antonin-biernacki/tuxdrop.git
-cd tuxdrop
-packaging/package.sh arch
+yay -S owly
 sudo pacman -U ./tuxdrop-*.pkg.tar.zst
 ```
 
