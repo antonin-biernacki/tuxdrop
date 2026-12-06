@@ -63,7 +63,10 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: rpm
-          path: dist/*.rpm
+          # The source package is left out: the release has the source.
+          path: |
+            dist/*.rpm
+            !dist/*.src.rpm
           if-no-files-found: error
 
   # Arch is a rolling release: built and checked in one job. owly comes
