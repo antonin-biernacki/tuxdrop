@@ -7,6 +7,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed
+
+- Releases no longer have the source `.rpm`, which `dnf install ./tuxdrop-*.rpm` would pick up too.
+
 ## [0.6.0] - 2026-12-05
 
 ### Added
