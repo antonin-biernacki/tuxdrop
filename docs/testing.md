@@ -11,7 +11,7 @@ This guide first receives from an iPhone with the GNOME Shell extension, without
 
 ## Receive with the extension
 
-Install TuxDrop (see [development.md](development.md)), log out and back in, and check that the extension is enabled:
+Install TuxDrop (see [Installation](../README.md#installation), or [development.md](development.md) from the source), log out and back in, and check that the extension is enabled:
 
 ```bash
 gnome-extensions info tuxdrop@antonin-biernacki.github.io
@@ -51,7 +51,7 @@ Install TuxDrop as above. `tuxdrop` is installed in the `bin` folder of the pref
 With `nautilus-python` installed (`sudo dnf install nautilus-python` on Fedora), run `nautilus -q`, then open Files again.
 
 1. Right-click a photo: the menu has "Send with TuxDrop". Click it: the TuxDrop window opens with the photo's name under its title, and sends as below.
-2. Select several files: the title says how many items. A folder can be sent too.
+2. Select several files: the title says how many items. Select a folder: the window says folders can't be sent yet.
 3. Right-click a photo in Recent or Starred: the entry is there too.
 4. Right-click a file on a remote location, such as an SFTP server: the entry is not there.
 5. With the window open after a transfer, send another file from Nautilus: the same window takes it, with its name under the title. During a transfer, a second window opens instead.
@@ -142,10 +142,10 @@ A `PeerFound` signal arrives for the iPhone, usually within a few seconds, with 
 
 ## Send
 
-Send a file by its absolute path, to the id from `PeerFound`:
+Send a file to the id from `PeerFound`. The daemon can't open it itself: it takes, for each file, the name the receiver sees and the file opened for reading. Here the shell opens it as file descriptor 3, and `busctl` passes it:
 
 ```bash
-busctl --user call $N $P $I Send ass 1 /usr/share/pixmaps/faces/hummingbird.jpg 46:58:98:81:7e:c5
+busctl --user call $N $P $I Send 'a(sh)s' 1 hummingbird.jpg 3 46:58:98:81:7e:c5 3</usr/share/pixmaps/faces/hummingbird.jpg
 ```
 
 ```text
