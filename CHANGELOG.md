@@ -7,9 +7,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-05
+
 ### Added
 
-- Packages: a `.deb` for Debian 13 and Ubuntu 26.04, and an `.rpm` for Fedora 44 and later, attached to each release, and a PKGBUILD for Arch Linux. They depend on owly's package.
+- Packages: a `.deb` for Debian 13 and Ubuntu 26.04, an `.rpm` for Fedora 44 and later, and a package for Arch Linux, attached to each release, with the PKGBUILD it is built from. They depend on owly's package.
 - GNOME Shell 48, as in Debian 13.
 - Daemon: property `Sandbox`, `full`, `reduced` or `none`.
 - When BlueZ, the Bluetooth service, isn't running while the computer has an adapter, as after installing it on Arch Linux, the send window and `tuxdrop send` and `tuxdrop devices` say so with the command that starts it, instead of saying that there is no Bluetooth. Daemon: `Bluetooth` can be `stopped`.
@@ -156,7 +158,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 - Project skeleton: Cargo workspace, Meson build, GNOME Shell extension stub, CI.
 
-[Unreleased]: https://github.com/antonin-biernacki/tuxdrop/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/antonin-biernacki/tuxdrop/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/antonin-biernacki/tuxdrop/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/antonin-biernacki/tuxdrop/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/antonin-biernacki/tuxdrop/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/antonin-biernacki/tuxdrop/compare/v0.2.0...v0.3.0
