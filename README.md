@@ -92,10 +92,9 @@ systemctl --user daemon-reload
 
 ### After installing
 
-1. Log out and back in, so that GNOME Shell loads the extension, then turn TuxDrop on in the Extensions app.
-2. Restart Files, so that it shows "Send with TuxDrop": `nautilus -q`.
-3. Run `owly doctor`. It should end with `ready`, or say what is missing. If it says `regdom 00`, the Wi-Fi card doesn't know its country, and the iPhone may not see the computer: write your country's two-letter code in `/etc/owly/radio.toml` (create it if needed), for example `country = "FR"`, then run `sudo systemctl restart owlyd`.
-4. If a firewall is on, as ufw can be on Ubuntu, let the iPhone in. The General page of TuxDrop Settings gives the command when ufw is on.
+1. Log out and back in. TuxDrop then shows in Quick Settings, and "Send with TuxDrop" in Files.
+2. Run `owly doctor`. It should end with `ready`, or say what is missing. If it says `regdom 00`, the Wi-Fi card doesn't know its country, and the iPhone may not see the computer: write your country's two-letter code in `/etc/owly/radio.toml` (create it if needed), for example `country = "FR"`, then run `sudo systemctl restart owlyd`.
+3. If a firewall is on, as ufw can be on Ubuntu, let the iPhone in. The General page of TuxDrop Settings gives the command when ufw is on.
 
 ### Uninstalling
 

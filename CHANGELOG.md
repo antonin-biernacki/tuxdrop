@@ -7,6 +7,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added
+
+- The extension turns on by itself at the first login after installing, once per user: installing needs only logging out and back in, without the Extensions app or `nautilus -q`. One turned off by the user stays off.
+
 ### Fixed
 
 - Releases no longer have the source `.rpm`, which `dnf install ./tuxdrop-*.rpm` would pick up too.
