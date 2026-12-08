@@ -1,7 +1,7 @@
 #!/bin/sh
-# Checks that Cargo.toml, the RPM's spec and Arch's PKGBUILD give the
-# version meson.build does, so that a release changes all four.
-# Usage: check-version.sh <version> <Cargo.toml> <tuxdrop.spec> <PKGBUILD>
+# Checks that Cargo.toml, the RPM's spec, Arch's PKGBUILD and the README
+# give the version meson.build does, so that a release changes all five.
+# Usage: check-version.sh <version> <Cargo.toml> <tuxdrop.spec> <PKGBUILD> <README.md>
 set -eu
 
 version=$1
@@ -19,6 +19,13 @@ if [ "$spec" != "$version" ]; then
 fi
 if [ "$pkgbuild" != "$version" ]; then
     echo "$4 gives version $pkgbuild, meson.build $version" >&2
+    status=1
+fi
+# The README's version and its download links, packages' names included.
+readme=$(grep -o -e 'Version [0-9][^<]*' -e 'download/v[^/]*/tuxdrop[-_][0-9][^-_]*' "$5" |
+    sed -e 's/^Version //' -e 's|^download/v\([^/]*\)/tuxdrop[-_]\(.*\)$|\1 \2|' | tr ' ' '\n' | sort -u)
+if [ "$readme" != "$version" ]; then
+    echo "$5 gives version $(echo "$readme" | tr '\n' ' ')instead of $version" >&2
     status=1
 fi
 exit $status

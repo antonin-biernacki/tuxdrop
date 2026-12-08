@@ -9,7 +9,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Added
 
+- CONTRIBUTING.md: how to report a bug or a security problem, and how to open a pull request.
 - The extension turns on by itself at the first login after installing, once per user: installing needs only logging out and back in, without the Extensions app or `nautilus -q`. One turned off by the user stays off.
+
+### Changed
+
+- The top of the README gives the version, with download links for each system, and links to the main sections. The notice about Apple's trademarks moved to the end.
 
 ### Fixed
 

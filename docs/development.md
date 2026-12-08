@@ -73,7 +73,7 @@ packaging/package.sh rpm    # needs rpm-build; builds the last commit
 packaging/package.sh arch   # needs base-devel; builds the last commit
 ```
 
-The `.rpm` comes from `packaging/rpm/tuxdrop.spec`, and Arch's package from `packaging/arch/PKGBUILD`: both build from the source archive, as a build service such as COPR or the AUR would. The `.deb` packs a Meson install into `/usr`. All download the crates while building. A release changes the version in `meson.build`, `Cargo.toml`, the spec and the PKGBUILD: `meson test` checks they agree.
+The `.rpm` comes from `packaging/rpm/tuxdrop.spec`, and Arch's package from `packaging/arch/PKGBUILD`: both build from the source archive, as a build service such as COPR or the AUR would. The `.deb` packs a Meson install into `/usr`. All download the crates while building. A release changes the version in `meson.build`, `Cargo.toml`, the spec, the PKGBUILD and the README's download links: `meson test` checks they agree.
 
 The CI (`.github/workflows/packages.yml`) builds them for each pull request, in Debian 13, Fedora 44 and Arch Linux containers, installs each with owly's package on Debian 13, Ubuntu 26.04, Fedora 44, Fedora 45 and Arch Linux (`packaging/check-package.sh`), checks what it installed, removes it and checks that nothing is left. For a published release, it attaches the `.deb`, the `.rpm` and Arch's package to it.
 
