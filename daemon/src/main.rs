@@ -9,6 +9,7 @@ mod bookmark;
 mod browse;
 mod compat;
 mod dbus;
+mod extension;
 mod folder;
 mod radio;
 mod receive;
@@ -51,6 +52,10 @@ fn main() -> ExitCode {
             bookmark::update(&folder::load()?.path, &dir, &state_dir()?);
             Ok(ExitCode::SUCCESS)
         }),
+        // Run at login by the autostart file <APP_ID>.Enable.desktop.
+        Some("--enable-extension") => prepare_state_dir()
+            .and_then(|dir| extension::enable_once(&dir))
+            .map(|()| ExitCode::SUCCESS),
         Some(other) => Err(format!("unknown argument {other:?}")),
         None => tokio::runtime::Builder::new_multi_thread()
             .enable_all()
@@ -270,7 +275,7 @@ fn state_dir() -> Result<PathBuf, String> {
     xdg_state_home().map(|dir| dir.join("tuxdrop"))
 }
 
-/// Where `--prepare` and `--bookmark` keep theirs, which the daemon's
+/// Where `--prepare`, `--bookmark` and `--enable-extension` keep theirs, which the daemon's
 /// sandbox hides: `$XDG_STATE_HOME/tuxdrop-prepare`.
 fn prepare_state_dir() -> Result<PathBuf, String> {
     xdg_state_home().map(|dir| dir.join("tuxdrop-prepare"))

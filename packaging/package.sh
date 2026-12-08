@@ -102,6 +102,10 @@ Description: Send and receive files with Apple devices on GNOME
  tuxdrop command.
 CONTROL
 
+# Files in /etc are configuration files, which dpkg keeps if they were
+# changed.
+(cd "$STAGE" && find etc -type f | sed 's|^|/|') > "$STAGE/DEBIAN/conffiles"
+
 # Fedora's systemd reloads the users' service managers when a package
 # installs or removes user units; Debian's doesn't. Without it,
 # tuxdrop-generator would run only once the session's manager restarts, which

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=TuxDrop
+Comment=Turns the TuxDrop extension on at the first login after installing it
+TryExec=@DAEMON@
+Exec=@DAEMON@ --enable-extension
+NoDisplay=true
+OnlyShowIn=GNOME;
+X-GNOME-Autostart-enabled=true

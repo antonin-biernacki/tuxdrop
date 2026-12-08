@@ -49,7 +49,8 @@ done
 sed -n 's/^\(ExecStart\|ExecStartPost\|Exec\)=[-@!+:]*\([^ ]*\).*/\2/p' \
     /usr/lib/systemd/user/tuxdrop-*.service \
     "/usr/share/dbus-1/services/$APP_ID.service" \
-    "/usr/share/applications/$APP_ID.Send.desktop" | sort -u |
+    "/usr/share/applications/$APP_ID.Send.desktop" \
+    "/etc/xdg/autostart/$APP_ID.Enable.desktop" | sort -u |
     while read -r program; do
         [ -x "$program" ] || fail "$program, started by a unit or a file, is missing"
     done
