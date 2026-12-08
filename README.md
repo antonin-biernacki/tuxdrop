@@ -11,10 +11,10 @@
 </p>
 
 <p align="center">
-  <b>Version 0.6.0</b>: download for
-  <a href="https://github.com/antonin-biernacki/tuxdrop/releases/download/v0.6.0/tuxdrop-0.6.0-1.fc44.x86_64.rpm">Fedora</a>,
-  <a href="https://github.com/antonin-biernacki/tuxdrop/releases/download/v0.6.0/tuxdrop_0.6.0-1_amd64.deb">Debian and Ubuntu</a>
-  or <a href="https://github.com/antonin-biernacki/tuxdrop/releases/download/v0.6.0/tuxdrop-0.6.0-1-x86_64.pkg.tar.zst">Arch Linux</a>,
+  <b>Version 0.6.1</b>: download for
+  <a href="https://github.com/antonin-biernacki/tuxdrop/releases/download/v0.6.1/tuxdrop-0.6.1-1.fc44.x86_64.rpm">Fedora</a>,
+  <a href="https://github.com/antonin-biernacki/tuxdrop/releases/download/v0.6.1/tuxdrop_0.6.1-1_amd64.deb">Debian and Ubuntu</a>
+  or <a href="https://github.com/antonin-biernacki/tuxdrop/releases/download/v0.6.1/tuxdrop-0.6.1-1-x86_64.pkg.tar.zst">Arch Linux</a>,
   with <a href="https://github.com/t4t5/owly/releases/latest">owly's package</a>
 </p>
 
