@@ -12,7 +12,7 @@
 %global extension_uuid tuxdrop@antonin-biernacki.github.io
 
 Name:           tuxdrop
-Version:        0.6.0
+Version:        0.6.1
 Release:        1%{?dist}
 Summary:        Send and receive files with Apple devices on GNOME
 License:        MIT
@@ -74,6 +74,7 @@ tuxdrop command.
 %{_datadir}/glib-2.0/schemas/%{app_id}.gschema.xml
 %{_datadir}/dbus-1/services/%{app_id}.service
 %{_datadir}/applications/%{app_id}.Send.desktop
+%config(noreplace) %{_sysconfdir}/xdg/autostart/%{app_id}.Enable.desktop
 %{_datadir}/icons/hicolor/scalable/apps/%{app_id}.svg
 %{_datadir}/icons/hicolor/symbolic/apps/%{app_id}-*symbolic.svg
 %{_datadir}/icons/hicolor/scalable/places/%{app_id}-folder.svg

@@ -36,6 +36,8 @@ Without the filter, any program on the session bus can ask systemd to start a co
 
 Before each start of the daemon, `tuxdrop-prepare.service` runs `tuxdrop-daemon --prepare` outside the daemon's sandbox. It checks the receive folder set, creates it, and points the link `$XDG_RUNTIME_DIR/tuxdrop/folder` at it. The daemon's unit mounts the target of that link, writable, at `$XDG_RUNTIME_DIR/tuxdrop-receive`, and the daemon can read the link but not move it. A separate unit, because systemd can't run an `ExecStartPre=+` step outside the sandbox with `TemporaryFileSystem=`. It has a lighter sandbox of its own: it can write to the home folder and reach the session bus, but not change the system, see other processes or use the network.
 
+At the first login after installing, `tuxdrop-daemon --enable-extension` runs from an autostart file, outside any sandbox, as any startup application. It reads nothing from other devices, and only adds the extension to GNOME Shell's `enabled-extensions`, once per user.
+
 ## Reduced sandbox
 
 systemd hides files from a user service only inside a user namespace. Some systems refuse them to unprivileged programs: Ubuntu does, since 24.04, through AppArmor (`kernel.apparmor_restrict_unprivileged_userns`). There, the three units would not start at all.

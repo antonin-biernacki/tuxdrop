@@ -7,6 +7,17 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-07
+
+### Added
+
+- CONTRIBUTING.md: how to report a bug or a security problem, and how to open a pull request.
+- The extension turns on by itself at the first login after installing, once per user: installing needs only logging out and back in, without the Extensions app or `nautilus -q`. One turned off by the user stays off.
+
+### Changed
+
+- The top of the README gives the version, with download links for each system, and links to the main sections. The notice about Apple's trademarks moved to the end.
+
 ### Fixed
 
 - Releases no longer have the source `.rpm`, which `dnf install ./tuxdrop-*.rpm` would pick up too.
@@ -162,7 +173,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 - Project skeleton: Cargo workspace, Meson build, GNOME Shell extension stub, CI.
 
-[Unreleased]: https://github.com/antonin-biernacki/tuxdrop/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/antonin-biernacki/tuxdrop/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/antonin-biernacki/tuxdrop/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/antonin-biernacki/tuxdrop/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/antonin-biernacki/tuxdrop/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/antonin-biernacki/tuxdrop/compare/v0.3.0...v0.4.0

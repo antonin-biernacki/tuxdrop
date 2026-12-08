@@ -134,7 +134,18 @@ desktop_file = i18n.merge_file(
   install_dir: get_option('datadir') / 'applications',
 )
 
+# Turns the extension on at the first login after installing, once per
+# user (daemon/src/extension.rs). Read from <sysconfdir>/xdg/autostart: for
+# the /usr prefix of the packages, /etc/xdg/autostart.
+autostart_file = configure_file(
+  input: 'enable-extension.desktop.in',
+  output: ids['APP_ID'] + '.Enable.desktop',
+  configuration: data_conf,
+  install_dir: get_option('sysconfdir') / 'xdg' / 'autostart',
+)
+
 desktop_file_validate = find_program('desktop-file-validate', required: false)
 if desktop_file_validate.found()
   test('desktop-file', desktop_file_validate, args: [desktop_file])
+  test('autostart-file', desktop_file_validate, args: [autostart_file])
 endif

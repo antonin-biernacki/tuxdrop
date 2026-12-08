@@ -77,7 +77,7 @@ jobs:
         run: shellcheck build-aux/*.sh data/tuxdrop-generator packaging/*.sh
       - name: Docs in ASCII
         run: |
-          if grep -nP '[^\x00-\x7F]' README.md CHANGELOG.md docs/*.md; then
+          if grep -nP '[^\x00-\x7F]' README.md CHANGELOG.md CONTRIBUTING.md docs/*.md; then
             echo "Non-ASCII characters above: keep the docs to ASCII." >&2
             exit 1
           fi

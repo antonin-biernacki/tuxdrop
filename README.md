@@ -1,12 +1,29 @@
-# TuxDrop
+<p align="center">
+  <img src="data/icons/tuxdrop.svg" width="88" alt="TuxDrop logo: a dot sending waves along the diagonal, in blue on a light tile">
+</p>
 
-<img src="data/icons/tuxdrop.svg" width="96" alt="TuxDrop logo: a dot sending waves along the diagonal, in blue on a light tile">
+<h1 align="center">TuxDrop</h1>
 
-Share files between GNOME and nearby iPhones and iPads, with AirDrop-compatible wireless sharing. TuxDrop adds a Quick Settings toggle, notifications to accept incoming files and a "Send with TuxDrop" entry in Files, on top of [owly](https://github.com/t4t5/owly), which runs the wireless protocols.
+<p align="center">
+  Share files between GNOME and nearby iPhones and iPads, with AirDrop-compatible wireless sharing.<br>
+  A Quick Settings toggle, notifications to accept incoming files and a "Send with TuxDrop" entry in Files,<br>
+  on top of <a href="https://github.com/t4t5/owly">owly</a>, which runs the wireless protocols.
+</p>
 
-**Status: beta.** Receiving and sending work with an iPhone, from the desktop and from the terminal, on Fedora, Debian, Ubuntu and Arch Linux.
+<p align="center">
+  <b>Version 0.6.1</b>: download for
+  <a href="https://github.com/antonin-biernacki/tuxdrop/releases/download/v0.6.1/tuxdrop-0.6.1-1.fc44.x86_64.rpm">Fedora</a>,
+  <a href="https://github.com/antonin-biernacki/tuxdrop/releases/download/v0.6.1/tuxdrop_0.6.1-1_amd64.deb">Debian and Ubuntu</a>
+  or <a href="https://github.com/antonin-biernacki/tuxdrop/releases/download/v0.6.1/tuxdrop-0.6.1-1-x86_64.pkg.tar.zst">Arch Linux</a>,
+  with <a href="https://github.com/t4t5/owly/releases/latest">owly's package</a>
+</p>
 
-TuxDrop is not affiliated with, authorized or endorsed by Apple Inc. AirDrop and Apple are trademarks of Apple Inc., registered in the U.S. and other countries. The name is only used to describe compatibility.
+<p align="center">
+  <a href="#installation">Installation</a> |
+  <a href="#usage">Usage</a> |
+  <a href="docs/troubleshooting.md">Troubleshooting</a> |
+  <a href="CONTRIBUTING.md">Contributing</a>
+</p>
 
 ## What it does
 
@@ -92,10 +109,9 @@ systemctl --user daemon-reload
 
 ### After installing
 
-1. Log out and back in, so that GNOME Shell loads the extension, then turn TuxDrop on in the Extensions app.
-2. Restart Files, so that it shows "Send with TuxDrop": `nautilus -q`.
-3. Run `owly doctor`. It should end with `ready`, or say what is missing. If it says `regdom 00`, the Wi-Fi card doesn't know its country, and the iPhone may not see the computer: write your country's two-letter code in `/etc/owly/radio.toml` (create it if needed), for example `country = "FR"`, then run `sudo systemctl restart owlyd`.
-4. If a firewall is on, as ufw can be on Ubuntu, let the iPhone in. The General page of TuxDrop Settings gives the command when ufw is on.
+1. Log out and back in. TuxDrop then shows in Quick Settings, and "Send with TuxDrop" in Files.
+2. Run `owly doctor`. It should end with `ready`, or say what is missing. If it says `regdom 00`, the Wi-Fi card doesn't know its country, and the iPhone may not see the computer: write your country's two-letter code in `/etc/owly/radio.toml` (create it if needed), for example `country = "FR"`, then run `sudo systemctl restart owlyd`.
+3. If a firewall is on, as ufw can be on Ubuntu, let the iPhone in. The General page of TuxDrop Settings gives the command when ufw is on.
 
 ### Uninstalling
 
@@ -137,8 +153,10 @@ TuxDrop is a session daemon in Rust, which borrows the Wi-Fi card from owly's sy
 - [Development](docs/development.md): building, trying the extension in a window, the tests, the packages and the translations.
 - [Testing by hand](docs/testing.md): driving the daemon with an iPhone, with or without the interface.
 
-Contributions are welcome, through issues or pull requests.
+Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
 [MIT](LICENSE)
+
+TuxDrop is not affiliated with, authorized or endorsed by Apple Inc. AirDrop and Apple are trademarks of Apple Inc., registered in the U.S. and other countries. The name is only used to describe compatibility.

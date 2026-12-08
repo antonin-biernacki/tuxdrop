@@ -11,13 +11,13 @@ This guide first receives from an iPhone with the GNOME Shell extension, without
 
 ## Receive with the extension
 
-Install TuxDrop (see [Installation](../README.md#installation), or [development.md](development.md) from the source), log out and back in, and check that the extension is enabled:
+Install TuxDrop (see [Installation](../README.md#installation), or [development.md](development.md) from the source), log out and back in: the extension turns on at this first login. Check it:
 
 ```bash
 gnome-extensions info tuxdrop@antonin-biernacki.github.io
 ```
 
-If it says it is not enabled, `gnome-extensions enable tuxdrop@antonin-biernacki.github.io` turns it on in the running session.
+If it says it is not enabled, as after installing in `~/.local`, `gnome-extensions enable tuxdrop@antonin-biernacki.github.io` turns it on in the running session.
 
 1. Turn on the TuxDrop toggle in Quick Settings. Its subtitle shows the time left, and an icon shows in the top bar.
 2. On the iPhone, share a photo with AirDrop: the computer is listed under GNOME's device name.

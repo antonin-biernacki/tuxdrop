@@ -8,7 +8,7 @@
 # sha256sums stays SKIP here: the archive of a release only exists once it
 # is tagged. Before publishing to the AUR, run updpkgsums.
 pkgname=tuxdrop
-pkgver=0.6.0
+pkgver=0.6.1
 pkgrel=1
 pkgdesc='Send and receive files with Apple devices on GNOME, on top of owly'
 arch=('x86_64')

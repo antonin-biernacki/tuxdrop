@@ -27,6 +27,7 @@ This installs:
 | Nautilus extension | `~/.local/share/nautilus-python/extensions/tuxdrop.py`, loaded by Nautilus at start: run `nautilus -q`, then open Files again |
 | Receiver picker | `~/.local/libexec/tuxdrop-window`, and `~/.local/share/applications/io.github.antonin_biernacki.TuxDrop.Send.desktop` |
 | systemd user services | `~/.local/share/systemd/user/`: `tuxdrop-daemon.service`, and `tuxdrop-dbus-proxy.service` and `tuxdrop-prepare.service`, started with it, each with the part of its sandbox that needs a user namespace in `<unit>.service.d/isolation.conf` |
+| Autostart file | `~/.local/etc/xdg/autostart/io.github.antonin_biernacki.TuxDrop.Enable.desktop`, which GNOME doesn't read there: turn the extension on with `gnome-extensions enable tuxdrop@antonin-biernacki.github.io` after logging in again |
 | D-Bus activation file | `~/.local/share/dbus-1/services/` |
 | GSettings schema | `~/.local/share/glib-2.0/schemas/`, compiled by `meson install` |
 | GNOME Shell extension | `~/.local/share/gnome-shell/extensions/tuxdrop@antonin-biernacki.github.io/`, with `locale` linking to the translations |
@@ -72,7 +73,7 @@ packaging/package.sh rpm    # needs rpm-build; builds the last commit
 packaging/package.sh arch   # needs base-devel; builds the last commit
 ```
 
-The `.rpm` comes from `packaging/rpm/tuxdrop.spec`, and Arch's package from `packaging/arch/PKGBUILD`: both build from the source archive, as a build service such as COPR or the AUR would. The `.deb` packs a Meson install into `/usr`. All download the crates while building. A release changes the version in `meson.build`, `Cargo.toml`, the spec and the PKGBUILD: `meson test` checks they agree.
+The `.rpm` comes from `packaging/rpm/tuxdrop.spec`, and Arch's package from `packaging/arch/PKGBUILD`: both build from the source archive, as a build service such as COPR or the AUR would. The `.deb` packs a Meson install into `/usr`. All download the crates while building. A release changes the version in `meson.build`, `Cargo.toml`, the spec, the PKGBUILD and the README's download links: `meson test` checks they agree.
 
 The CI (`.github/workflows/packages.yml`) builds them for each pull request, in Debian 13, Fedora 44 and Arch Linux containers, installs each with owly's package on Debian 13, Ubuntu 26.04, Fedora 44, Fedora 45 and Arch Linux (`packaging/check-package.sh`), checks what it installed, removes it and checks that nothing is left. For a published release, it attaches the `.deb`, the `.rpm` and Arch's package to it.
 

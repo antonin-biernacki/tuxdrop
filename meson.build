@@ -1,6 +1,6 @@
 project(
   'tuxdrop',
-  version: '0.6.0',
+  version: '0.6.1',
   license: 'MIT',
   meson_version: '>= 1.4',
 )
@@ -102,7 +102,7 @@ meson.add_install_script(
 test(
   'version',
   files('build-aux/check-version.sh'),
-  args: [meson.project_version(), cargo_manifest, files('packaging/rpm/tuxdrop.spec'), files('packaging/arch/PKGBUILD')],
+  args: [meson.project_version(), cargo_manifest, files('packaging/rpm/tuxdrop.spec'), files('packaging/arch/PKGBUILD'), files('README.md')],
 )
 
 test(
