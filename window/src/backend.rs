@@ -236,17 +236,36 @@ async fn session(events: &Sender<Event>, commands: &Receiver<Command>) -> Result
                     if transfer.is_some() {
                         continue;
                     }
-                    let Outgoing::Files(files) = what;
-                    let opened = match tuxdrop_common::client::open_files(&files) {
-                        Ok(opened) => opened,
-                        Err(message) => {
-                            let _ = events.send(Event::NotSent(message)).await;
-                            continue;
+                    let sent = match what {
+                        Outgoing::Reading => continue,
+                        Outgoing::Url(url) => daemon.send_urls(&[url.as_str()], &receiver).await,
+                        what => {
+                            let opened = match what {
+                                Outgoing::Files(files) => {
+                                    tuxdrop_common::client::open_files(&files)
+                                }
+                                Outgoing::Text { text, .. } => {
+                                    tuxdrop_common::share::text_file(&text).map(|f| vec![f])
+                                }
+                                Outgoing::Image { png, .. } => tuxdrop_common::share::memory_file(
+                                    Outgoing::image_name(),
+                                    &[&png],
+                                )
+                                .map(|f| vec![f]),
+                                Outgoing::Reading | Outgoing::Url(_) => continue,
+                            };
+                            let opened = match opened {
+                                Ok(opened) => opened,
+                                Err(message) => {
+                                    let _ = events.send(Event::NotSent(message)).await;
+                                    continue;
+                                }
+                            };
+                            daemon
+                                .send(&tuxdrop_common::client::send_args(&opened), &receiver)
+                                .await
                         }
                     };
-                    let sent = daemon
-                        .send(&tuxdrop_common::client::send_args(&opened), &receiver)
-                        .await;
                     match sent {
                         Ok(id) => {
                             transfer = Some(id);

@@ -108,16 +108,23 @@ pub fn text_file(text: &str) -> Result<(String, File), String> {
     if text.len() > MAX_TEXT_BYTES {
         return Err(too_long());
     }
+    memory_file(text_file_name(text), &[UTF8_BOM, text.as_bytes()])
+}
+
+/// A file in memory, with `parts` in it one after the other, and the name
+/// it is sent under. It goes away once sent.
+pub fn memory_file(name: String, parts: &[&[u8]]) -> Result<(String, File), String> {
     let failed = |e: std::io::Error| {
-        gettext("Can't keep the text: {error}").replace("{error}", &e.to_string())
+        gettext("Can't keep what is sent in memory: {error}").replace("{error}", &e.to_string())
     };
-    let fd = rustix::fs::memfd_create("tuxdrop-text", rustix::fs::MemfdFlags::CLOEXEC)
+    let fd = rustix::fs::memfd_create("tuxdrop-send", rustix::fs::MemfdFlags::CLOEXEC)
         .map_err(|e| failed(e.into()))?;
     let mut file = File::from(fd);
-    file.write_all(UTF8_BOM).map_err(failed)?;
-    file.write_all(text.as_bytes()).map_err(failed)?;
+    for part in parts {
+        file.write_all(part).map_err(failed)?;
+    }
     file.rewind().map_err(failed)?;
-    Ok((text_file_name(text), file))
+    Ok((name, file))
 }
 
 /// Says that a text is longer than one sending takes.

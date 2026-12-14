@@ -1,12 +1,14 @@
 //! The TuxDrop window to pick the device to send files to. It is opened
-//! with the files, by the Nautilus extension or from the command line, and
-//! goes through the session daemon.
+//! with the files, by the Nautilus extension or from the command line, or
+//! with `--clipboard` to send what the clipboard holds, and goes through
+//! the session daemon.
 
 mod backend;
 mod outgoing;
 mod picker;
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
+use std::ops::ControlFlow;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -24,6 +26,9 @@ type Pickers = Rc<RefCell<Vec<Rc<Picker>>>>;
 
 /// How long the daemon has to stop browsing once the window is closed.
 const CLOSE_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// The application's action that opens a window for the clipboard.
+const SEND_CLIPBOARD: &str = "send-clipboard";
 
 fn main() -> glib::ExitCode {
     tuxdrop_common::i18n::init();
@@ -44,6 +49,45 @@ fn main() -> glib::ExitCode {
     app.connect_startup(|_| gtk::Window::set_default_icon_name(tuxdrop_common::APP_ID));
 
     let pickers: Pickers = Rc::default();
+    // `--clipboard`, in the first instance: the window opens once it runs.
+    let clipboard_asked = Rc::new(Cell::new(false));
+    app.add_main_option(
+        "clipboard",
+        glib::Char::from(0),
+        glib::OptionFlags::NONE,
+        glib::OptionArg::None,
+        &gettext("Send what the clipboard holds"),
+        None,
+    );
+    {
+        let asked = clipboard_asked.clone();
+        app.connect_handle_local_options(move |app, options| {
+            if !options.contains("clipboard") {
+                return ControlFlow::Continue(());
+            }
+            // Another instance runs: it opens the window.
+            if app.register(None::<&gio::Cancellable>).is_ok() && app.is_remote() {
+                app.activate_action(SEND_CLIPBOARD, None);
+                if let Some(bus) = app.dbus_connection() {
+                    let _ = bus.flush_sync(None::<&gio::Cancellable>);
+                }
+                return ControlFlow::Break(glib::ExitCode::SUCCESS);
+            }
+            asked.set(true);
+            ControlFlow::Continue(())
+        });
+    }
+    {
+        let (handle, backends, pickers) = (handle.clone(), backends.clone(), pickers.clone());
+        let action = gio::SimpleAction::new(SEND_CLIPBOARD, None);
+        let weak = app.downgrade();
+        action.connect_activate(move |_, _| {
+            if let Some(app) = weak.upgrade() {
+                send_clipboard(&app, &handle, &backends, &pickers);
+            }
+        });
+        app.add_action(&action);
+    }
     {
         let (handle, backends, pickers) = (handle.clone(), backends.clone(), pickers.clone());
         app.connect_open(move |app, files, _hint| {
@@ -53,6 +97,10 @@ fn main() -> glib::ExitCode {
     {
         let (handle, backends, pickers) = (handle, backends.clone(), pickers.clone());
         app.connect_activate(move |app| {
+            if clipboard_asked.take() {
+                send_clipboard(app, &handle, &backends, &pickers);
+                return;
+            }
             if let Some(picker) = pickers.borrow().last() {
                 picker.window.present();
                 return;
@@ -81,16 +129,38 @@ fn open(
     backends: &Rc<RefCell<Vec<JoinHandle<()>>>>,
     current: &Pickers,
 ) {
-    let paths = match local_paths(files) {
+    let paths = match outgoing::local_paths(files) {
         Ok(paths) => paths,
         Err(message) => {
             refuse(app, &message);
             return;
         }
     };
-    let outgoing = Outgoing::Files(paths);
-    // The open window takes the new files, unless it is sending: then a
-    // second window sends them.
+    show(app, Outgoing::Files(paths), handle, backends, current);
+}
+
+/// Opens a window for what the clipboard holds, and reads it once the
+/// window has the focus.
+fn send_clipboard(
+    app: &adw::Application,
+    handle: &tokio::runtime::Handle,
+    backends: &Rc<RefCell<Vec<JoinHandle<()>>>>,
+    current: &Pickers,
+) {
+    let picker = show(app, Outgoing::Reading, handle, backends, current);
+    let app = app.clone();
+    picker.read_clipboard(move |message| refuse(&app, message));
+}
+
+/// Shows a window for `outgoing`. A window that is open and not sending
+/// takes it instead; else a new one opens.
+fn show(
+    app: &adw::Application,
+    outgoing: Outgoing,
+    handle: &tokio::runtime::Handle,
+    backends: &Rc<RefCell<Vec<JoinHandle<()>>>>,
+    current: &Pickers,
+) -> Rc<Picker> {
     let idle = current
         .borrow()
         .iter()
@@ -99,7 +169,7 @@ fn open(
         .cloned();
     if let Some(picker) = idle {
         picker.window.present();
-        return;
+        return picker;
     }
 
     let (events_tx, events) = async_channel::unbounded();
@@ -125,7 +195,8 @@ fn open(
         }
     });
     picker.window.present();
-    current.borrow_mut().push(picker);
+    current.borrow_mut().push(picker.clone());
+    picker
 }
 
 /// Opened without files: asks for them first.
@@ -155,38 +226,6 @@ fn choose_files(
             }
         },
     );
-}
-
-/// The paths of the files to send: local, in UTF-8, and not folders, which
-/// can't be sent yet. The files are opened when sending.
-fn local_paths(files: &[gio::File]) -> Result<Vec<String>, String> {
-    if files.len() > tuxdrop_common::client::MAX_FILES {
-        return Err(tuxdrop_common::client::too_many(files.len()));
-    }
-    files
-        .iter()
-        .map(|file| {
-            let path = file.path().ok_or_else(|| {
-                gettext("{file} is not on this computer. Only local files can be sent.")
-                    .replace("{file}", &file.uri())
-            })?;
-            if path.is_dir() {
-                let name = path.file_name().unwrap_or_default().to_string_lossy();
-                return Err(gettext(
-                    "{name} is a folder. Folders can't be sent yet: send the files in it.",
-                )
-                .replace("{name}", &name));
-            }
-            if !path.is_file() {
-                let name = path.file_name().unwrap_or_default().to_string_lossy();
-                return Err(gettext("{name} is not a file.").replace("{name}", &name));
-            }
-            path.into_os_string().into_string().map_err(|path| {
-                gettext("{file} has a name that can't be sent.")
-                    .replace("{file}", &path.to_string_lossy())
-            })
-        })
-        .collect()
 }
 
 /// Says why nothing can be sent, in a small window of its own.

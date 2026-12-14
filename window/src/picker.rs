@@ -407,7 +407,7 @@ impl Picker {
     }
 
     fn send(&self, id: &str, name: &str) {
-        if self.stage.get() != Stage::Picking {
+        if self.stage.get() != Stage::Picking || !self.outgoing.borrow().ready() {
             return;
         }
         self.stage.set(Stage::Waiting);
@@ -425,6 +425,49 @@ impl Picker {
         self.progress.set_visible(false);
         self.cancel.set_sensitive(true);
         self.stack.set_visible_child_name("transfer");
+    }
+
+    /// Reads the clipboard once the window has the focus, and shows what it
+    /// holds. `refused` is called with why, when there is nothing to send.
+    pub fn read_clipboard(self: &Rc<Self>, refused: impl Fn(&str) + 'static) {
+        let refused = Rc::new(refused);
+        let read = {
+            let weak = Rc::downgrade(self);
+            move || {
+                let (weak, refused) = (weak.clone(), refused.clone());
+                glib::spawn_future_local(async move {
+                    let Some(picker) = weak.upgrade() else { return };
+                    let clipboard = picker.window.clipboard();
+                    match Outgoing::from_clipboard(&clipboard).await {
+                        Ok(outgoing) => {
+                            picker.replace(outgoing);
+                        }
+                        Err(message) => {
+                            picker.window.close();
+                            refused(&message);
+                        }
+                    }
+                });
+            }
+        };
+        if self.window.is_active() {
+            read();
+            return;
+        }
+        // Once only: the focus comes and goes.
+        let handler: Rc<RefCell<Option<glib::SignalHandlerId>>> = Rc::default();
+        let id = {
+            let handler = handler.clone();
+            self.window.connect_is_active_notify(move |window| {
+                if window.is_active()
+                    && let Some(id) = handler.borrow_mut().take()
+                {
+                    window.disconnect(id);
+                    read();
+                }
+            })
+        };
+        *handler.borrow_mut() = Some(id);
     }
 
     /// Takes something else to send, given while the window is open.
