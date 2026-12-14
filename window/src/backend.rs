@@ -54,6 +54,11 @@ pub enum Event {
     Waiting,
     /// The receiver accepted: the upload runs.
     Accepted,
+    /// Bytes uploaded so far, out of `total`.
+    Progress {
+        sent: u64,
+        total: u64,
+    },
     /// The receiver declined, or did not answer in time.
     Declined,
     Done,
@@ -138,12 +143,13 @@ async fn session(events: &Sender<Event>, commands: &Receiver<Command>) -> Result
             daemon.receive_peer_found().await?,
             daemon.receive_peer_lost().await?,
             daemon.receive_send_accepted().await?,
+            daemon.receive_send_progress().await?,
             daemon.receive_send_declined().await?,
             daemon.receive_send_done().await?,
             daemon.receive_send_failed().await?,
         ))
     };
-    let (mut found, mut lost, mut accepted, mut declined, mut done, mut not_sent) =
+    let (mut found, mut lost, mut accepted, mut progress, mut declined, mut done, mut not_sent) =
         subscribed.await.map_err(|e| failed(&e))?;
     daemon
         .browse(BROWSE_SECONDS)
@@ -185,6 +191,12 @@ async fn session(events: &Sender<Event>, commands: &Receiver<Command>) -> Result
                 let Ok(args) = signal.args() else { continue };
                 if !ours(args.id, transfer) { continue }
                 Event::Accepted
+            }
+            signal = progress.next() => {
+                let Some(signal) = signal else { break Err(stopped()) };
+                let Ok(args) = signal.args() else { continue };
+                if !ours(args.id, transfer) { continue }
+                Event::Progress { sent: args.sent, total: args.total }
             }
             signal = declined.next() => {
                 let Some(signal) = signal else { break Err(stopped()) };

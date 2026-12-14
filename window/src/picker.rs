@@ -44,6 +44,12 @@ pub struct Picker {
     retry: gtk::Button,
     help_url: RefCell<Option<String>>,
     transfer: adw::StatusPage,
+    /// While the receiver has to accept.
+    spinner: adw::Spinner,
+    /// Once it accepted: the bar, and under it how far it is.
+    bar: gtk::ProgressBar,
+    sent: gtk::Label,
+    progress: gtk::Box,
     cancel: gtk::Button,
     outcome: adw::StatusPage,
     again: gtk::Button,
@@ -135,7 +141,25 @@ impl Picker {
             .build();
 
         let cancel = pill(&gettext("Cancel"));
-        let transfer_box = column_of(&[spinner().upcast(), cancel.clone().upcast()]);
+        let waiting = spinner();
+        let bar = gtk::ProgressBar::builder()
+            .width_request(240)
+            .halign(gtk::Align::Center)
+            .build();
+        let sent = gtk::Label::builder().css_classes(["body"]).build();
+        // Closer to each other than to the button.
+        let progress = gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .spacing(6)
+            .visible(false)
+            .build();
+        progress.append(&bar);
+        progress.append(&sent);
+        let transfer_box = column_of(&[
+            waiting.clone().upcast(),
+            progress.clone().upcast(),
+            cancel.clone().upcast(),
+        ]);
         let transfer = adw::StatusPage::builder()
             .icon_name(SYMBOLIC.as_str())
             .child(&transfer_box)
@@ -181,6 +205,10 @@ impl Picker {
             retry,
             help_url: RefCell::default(),
             transfer,
+            spinner: waiting,
+            bar,
+            sent,
+            progress,
             cancel,
             outcome,
             again,
@@ -252,10 +280,24 @@ impl Picker {
                 self.transfer.set_title(
                     &gettext("Sending to {name}").replace("{name}", &self.receiver.borrow()),
                 );
+                self.spinner.set_visible(false);
+                self.bar.set_fraction(0.0);
+                self.sent.set_label("");
+                self.progress.set_visible(true);
                 // A cancel asked meanwhile is still under way.
                 if !self.cancelling.get() {
                     self.transfer.set_description(None);
                 }
+            }
+            Event::Progress { sent, total } => {
+                if self.stage.get() != Stage::Sending || total == 0 {
+                    return;
+                }
+                #[allow(clippy::cast_precision_loss)]
+                self.bar
+                    .set_fraction((sent.min(total) as f64) / (total as f64));
+                self.sent
+                    .set_label(&tuxdrop_common::text::progress(sent, total));
             }
             Event::Declined => {
                 let name = self.receiver.borrow().clone();
@@ -343,6 +385,8 @@ impl Picker {
             .set_title(&gettext("Waiting for {name}").replace("{name}", name));
         self.transfer
             .set_description(Some(&gettext("The device has to accept the files.")));
+        self.spinner.set_visible(true);
+        self.progress.set_visible(false);
         self.cancel.set_sensitive(true);
         self.stack.set_visible_child_name("transfer");
     }
