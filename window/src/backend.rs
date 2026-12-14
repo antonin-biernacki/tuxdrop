@@ -9,6 +9,8 @@ use tuxdrop_common::client::{DaemonProxy, Kind, clean, error_message, not_runnin
 use tuxdrop_common::compat::{self, Blocker};
 use tuxdrop_common::i18n::gettext;
 
+use crate::outgoing::Outgoing;
+
 /// How long each `Browse` lasts. It is renewed while the window is open.
 const BROWSE_SECONDS: u32 = 60;
 
@@ -70,7 +72,7 @@ pub enum Event {
 #[derive(Debug)]
 pub enum Command {
     Send {
-        files: Vec<String>,
+        what: Outgoing,
         receiver: String,
     },
     /// Cancel the transfer that runs.
@@ -230,10 +232,11 @@ async fn session(events: &Sender<Event>, commands: &Receiver<Command>) -> Result
                 continue;
             }
             command = commands.recv() => match command {
-                Ok(Command::Send { files, receiver }) => {
+                Ok(Command::Send { what, receiver }) => {
                     if transfer.is_some() {
                         continue;
                     }
+                    let Outgoing::Files(files) = what;
                     let opened = match tuxdrop_common::client::open_files(&files) {
                         Ok(opened) => opened,
                         Err(message) => {

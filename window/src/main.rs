@@ -3,6 +3,7 @@
 //! goes through the session daemon.
 
 mod backend;
+mod outgoing;
 mod picker;
 
 use std::cell::RefCell;
@@ -13,8 +14,9 @@ use adw::prelude::*;
 use gtk::{gio, glib};
 use tokio::task::JoinHandle;
 use tuxdrop_common::WINDOW_ID;
-use tuxdrop_common::i18n::{gettext, ngettext};
+use tuxdrop_common::i18n::gettext;
 
+use crate::outgoing::Outgoing;
 use crate::picker::Picker;
 
 /// The windows open, the latest last.
@@ -86,23 +88,14 @@ fn open(
             return;
         }
     };
-    let subtitle = match files {
-        [file] => file
-            .basename()
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_default(),
-        files => {
-            let n = u32::try_from(files.len()).unwrap_or(u32::MAX);
-            ngettext("{n} item", "{n} items", n).replace("{n}", &n.to_string())
-        }
-    };
+    let outgoing = Outgoing::Files(paths);
     // The open window takes the new files, unless it is sending: then a
     // second window sends them.
     let idle = current
         .borrow()
         .iter()
         .rev()
-        .find(|picker| picker.replace_files(paths.clone(), &subtitle))
+        .find(|picker| picker.replace(outgoing.clone()))
         .cloned();
     if let Some(picker) = idle {
         picker.window.present();
@@ -114,7 +107,7 @@ fn open(
     backends
         .borrow_mut()
         .push(handle.spawn(backend::run(events_tx, commands_rx)));
-    let picker = Picker::new(app, paths, &subtitle, commands);
+    let picker = Picker::new(app, outgoing, commands);
     let weak = Rc::downgrade(&picker);
     glib::spawn_future_local(async move {
         while let Ok(event) = events.recv().await {

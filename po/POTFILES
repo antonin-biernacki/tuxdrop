@@ -28,4 +28,5 @@ shell-extension/visibility.js
 shell-extension/wifiDialog.js
 window/src/backend.rs
 window/src/main.rs
+window/src/outgoing.rs
 window/src/picker.rs

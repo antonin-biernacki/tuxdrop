@@ -14,6 +14,7 @@ use tuxdrop_common::compat::Blocker;
 use tuxdrop_common::i18n::{gettext, n_};
 
 use crate::backend::{Command, Event, Peer};
+use crate::outgoing::Outgoing;
 
 /// When to remind what the device needs, if none answered.
 const HINT_AFTER: Duration = Duration::from_secs(10);
@@ -53,9 +54,10 @@ pub struct Picker {
     cancel: gtk::Button,
     outcome: adw::StatusPage,
     again: gtk::Button,
-    title: adw::WindowTitle,
-    /// The files to send, absolute paths.
-    files: RefCell<Vec<String>>,
+    /// Holds the card that shows what is sent.
+    card: gtk::ListBox,
+    /// What to send.
+    outgoing: RefCell<Outgoing>,
     commands: Sender<Command>,
     stage: Cell<Stage>,
     /// The receiver's name, ready to show.
@@ -78,11 +80,11 @@ static SENT: std::sync::LazyLock<String> =
 impl Picker {
     pub fn new(
         app: &adw::Application,
-        files: Vec<String>,
-        subtitle: &str,
+        outgoing: Outgoing,
         commands: Sender<Command>,
     ) -> Rc<Picker> {
         let searching = adw::StatusPage::builder()
+            .css_classes(["compact"])
             .icon_name(SYMBOLIC.as_str())
             .title(gettext("Looking for Devices"))
             .description(gettext(LOOKING))
@@ -135,6 +137,7 @@ impl Picker {
         let help = pill(&gettext("Help"));
         let problem_box = column_of(&[retry.clone().upcast(), help.clone().upcast()]);
         let problem = adw::StatusPage::builder()
+            .css_classes(["compact"])
             .icon_name("dialog-warning-symbolic")
             .title(gettext("Can't Send"))
             .child(&problem_box)
@@ -161,6 +164,7 @@ impl Picker {
             cancel.clone().upcast(),
         ]);
         let transfer = adw::StatusPage::builder()
+            .css_classes(["compact"])
             .icon_name(SYMBOLIC.as_str())
             .child(&transfer_box)
             .build();
@@ -169,7 +173,10 @@ impl Picker {
         again.add_css_class("suggested-action");
         let close = pill(&gettext("Close"));
         let outcome_box = column_of(&[again.clone().upcast(), close.clone().upcast()]);
-        let outcome = adw::StatusPage::builder().child(&outcome_box).build();
+        let outcome = adw::StatusPage::builder()
+            .css_classes(["compact"])
+            .child(&outcome_box)
+            .build();
 
         let stack = gtk::Stack::builder()
             .transition_type(gtk::StackTransitionType::Crossfade)
@@ -180,11 +187,40 @@ impl Picker {
         stack.add_named(&transfer, Some("transfer"));
         stack.add_named(&outcome, Some("outcome"));
 
-        let title = adw::WindowTitle::new(&gettext("Send with TuxDrop"), subtitle);
-        let header = adw::HeaderBar::builder().title_widget(&title).build();
+        // What is sent, above every page, so that it is seen before a
+        // device is chosen.
+        let card = gtk::ListBox::builder()
+            .selection_mode(gtk::SelectionMode::None)
+            .css_classes(["boxed-list"])
+            .build();
+        card.append(&outgoing.row());
+        let top = gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .spacing(12)
+            .margin_top(24)
+            .margin_start(12)
+            .margin_end(12)
+            .build();
+        top.append(
+            &gtk::Label::builder()
+                .label(gettext("To Send"))
+                .halign(gtk::Align::Start)
+                .css_classes(["heading"])
+                .build(),
+        );
+        top.append(&card);
+        let top = adw::Clamp::builder().maximum_size(480).child(&top).build();
+        stack.set_vexpand(true);
+        let body = gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .build();
+        body.append(&top);
+        body.append(&stack);
+
+        let header = adw::HeaderBar::new();
         let content = adw::ToolbarView::new();
         content.add_top_bar(&header);
-        content.set_content(Some(&stack));
+        content.set_content(Some(&body));
 
         let window = adw::ApplicationWindow::builder()
             .application(app)
@@ -212,8 +248,8 @@ impl Picker {
             cancel,
             outcome,
             again,
-            title,
-            files: RefCell::new(files),
+            card,
+            outgoing: RefCell::new(outgoing),
             commands,
             stage: Cell::new(Stage::Picking),
             receiver: RefCell::default(),
@@ -378,7 +414,7 @@ impl Picker {
         self.cancelling.set(false);
         *self.receiver.borrow_mut() = name.to_owned();
         let _ = self.commands.try_send(Command::Send {
-            files: self.files.borrow().clone(),
+            what: self.outgoing.borrow().clone(),
             receiver: id.to_owned(),
         });
         self.transfer
@@ -391,14 +427,15 @@ impl Picker {
         self.stack.set_visible_child_name("transfer");
     }
 
-    /// Takes other files to send, opened while the window is open. False
-    /// during a transfer, which keeps its files.
-    pub fn replace_files(&self, files: Vec<String>, subtitle: &str) -> bool {
+    /// Takes something else to send, given while the window is open.
+    /// False during a transfer, which keeps what it sends.
+    pub fn replace(&self, outgoing: Outgoing) -> bool {
         if matches!(self.stage.get(), Stage::Waiting | Stage::Sending) {
             return false;
         }
-        *self.files.borrow_mut() = files;
-        self.title.set_subtitle(subtitle);
+        self.card.remove_all();
+        self.card.append(&outgoing.row());
+        *self.outgoing.borrow_mut() = outgoing;
         if self.stack.visible_child_name().as_deref() == Some("outcome") {
             self.pick_again();
         }
