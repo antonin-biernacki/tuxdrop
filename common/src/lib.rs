@@ -9,6 +9,7 @@ pub mod bluetooth;
 pub mod client;
 pub mod compat;
 pub mod i18n;
+pub mod share;
 pub mod text;
 pub mod wifi;
 

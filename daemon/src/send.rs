@@ -1,4 +1,4 @@
-//! Sending files to a receiver found by browsing.
+//! Sending files or links to a receiver found by browsing.
 //!
 //! Each transfer takes a share of the radio and sends the Bluetooth LE
 //! advertisement for its whole length, so sending does not require being
@@ -77,6 +77,7 @@ pub enum SendError {
     TooMany(String),
     UnknownPeer(String),
     InvalidFiles(String),
+    InvalidUrls(String),
     Bluetooth(ble::Error),
     Radio(StartError),
     Failed(String),
@@ -106,8 +107,17 @@ struct Transfer {
     sender: Sender,
     peer: Peer,
     addr: SocketAddrV6,
-    files: Staged,
+    content: Content,
 }
+
+/// What a transfer sends.
+enum Content {
+    Files(Staged),
+    Urls(Vec<String>),
+}
+
+/// The most links one transfer sends.
+const MAX_URLS: usize = 16;
 
 /// The files of a transfer, opened by the client. owly-airdrop takes paths:
 /// each file has a link, under its name, to `/proc/self/fd/N` in a folder
@@ -146,6 +156,28 @@ impl Sending {
         files: Vec<(String, OwnedFd)>,
         receiver: &str,
     ) -> Result<u64, SendError> {
+        self.start(client, || Ok(Content::Files(stage(files)?)), receiver)
+            .await
+    }
+
+    /// Starts sending web links to `receiver`, as `send` does files.
+    pub async fn send_urls(
+        self: &Arc<Self>,
+        client: &str,
+        urls: Vec<String>,
+        receiver: &str,
+    ) -> Result<u64, SendError> {
+        self.start(client, || Ok(Content::Urls(check_urls(urls)?)), receiver)
+            .await
+    }
+
+    /// `content` is checked once the caller may start a transfer.
+    async fn start(
+        self: &Arc<Self>,
+        client: &str,
+        content: impl FnOnce() -> Result<Content, SendError>,
+        receiver: &str,
+    ) -> Result<u64, SendError> {
         // Each transfer keeps its files open until it ends.
         {
             let running = self.running.lock().unwrap();
@@ -164,7 +196,7 @@ impl Sending {
                     .replace("{id}", &format!("{receiver:?}")),
             )
         })?;
-        let files = stage(files)?;
+        let content = content()?;
         let advert = ble::advertise().await.map_err(SendError::Bluetooth)?;
         let sender = browse::new_sender(&self.state_dir)
             .await
@@ -174,9 +206,14 @@ impl Sending {
         // index now.
         let addr = SocketAddrV6::new(*peer.addr.ip(), peer.addr.port(), 0, hold.link.index);
         let id = self.next.fetch_add(1, Ordering::Relaxed);
+        let (files, urls) = match &content {
+            Content::Files(staged) => (staged.paths.len(), 0),
+            Content::Urls(urls) => (0, urls.len()),
+        };
         tracing::info!(
             id,
-            files = files.paths.len(),
+            files,
+            urls,
             "sending to {receiver} ({:?}) at {addr}",
             peer.name
         );
@@ -185,7 +222,7 @@ impl Sending {
             sender,
             peer,
             addr,
-            files,
+            content,
         };
         let (cancel, cancelled) = oneshot::channel();
         // Locked while spawning, so that a transfer that ends at once finds
@@ -282,7 +319,10 @@ impl Sending {
             return Notice::Failed { id, reason };
         }
         let (events, mut updates) = mpsc::unbounded_channel();
-        let payload = Payload::Files(t.files.paths.clone());
+        let payload = match &t.content {
+            Content::Files(staged) => Payload::Files(staged.paths.clone()),
+            Content::Urls(urls) => Payload::Urls(urls.clone()),
+        };
         let send = t.sender.send(t.addr, &payload, t.peer.flags, Some(events));
         tokio::pin!(send);
         let mut last = None;
@@ -360,6 +400,22 @@ async fn knock(sender: &Sender, addr: SocketAddrV6) -> Result<(), String> {
 ///
 /// A folder is refused: its descriptor would lead to its parents through
 /// `..`, which the sandbox hides.
+/// The links to send, as `tuxdrop_common::share::check_url` allows them.
+fn check_urls(urls: Vec<String>) -> Result<Vec<String>, SendError> {
+    if urls.is_empty() {
+        return Err(SendError::InvalidUrls(gettext("No link to send.")));
+    }
+    if urls.len() > MAX_URLS {
+        return Err(SendError::InvalidUrls(
+            gettext("At most {max} links can be sent at once.")
+                .replace("{max}", &MAX_URLS.to_string()),
+        ));
+    }
+    urls.iter()
+        .map(|u| tuxdrop_common::share::check_url(u).map_err(SendError::InvalidUrls))
+        .collect()
+}
+
 fn stage(files: Vec<(String, OwnedFd)>) -> Result<Staged, SendError> {
     let invalid = |m: String| SendError::InvalidFiles(m);
     // A file's name, quoted, in a message.

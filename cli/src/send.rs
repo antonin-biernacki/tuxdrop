@@ -1,4 +1,5 @@
-//! `tuxdrop send`: finds a receiver, sends, and follows the transfer.
+//! `tuxdrop send`: finds a receiver, sends files, a link or a text, and
+//! follows the transfer.
 
 use std::io::IsTerminal;
 use std::path::PathBuf;
@@ -26,9 +27,52 @@ const SAME_NAME_WAIT: Duration = Duration::from_secs(2);
 /// How long the outcome of a cancel can take before giving up on it.
 const CANCEL_TIMEOUT: Duration = Duration::from_secs(10);
 
-pub async fn run(files: Vec<PathBuf>, to: Option<String>, yes: bool) -> Outcome {
-    let files = match absolute(files) {
-        Ok(files) => files,
+/// What to send, as given on the command line.
+pub enum What {
+    Files(Vec<PathBuf>),
+    Url(String),
+    /// The text, or `-` to read it from the standard input.
+    Text(String),
+}
+
+/// What to send, checked before looking for a receiver.
+enum Prepared {
+    /// Absolute paths, opened when sending.
+    Files(Vec<String>),
+    Url(String),
+    /// The text in a file in memory, with its name.
+    Text(Vec<(String, std::fs::File)>),
+}
+
+fn prepare(what: What) -> Result<Prepared, String> {
+    Ok(match what {
+        What::Files(files) => Prepared::Files(absolute(files)?),
+        What::Url(url) => Prepared::Url(tuxdrop_common::share::check_url(&url)?),
+        What::Text(text) => {
+            let text = if text == "-" { read_stdin()? } else { text };
+            Prepared::Text(vec![tuxdrop_common::share::text_file(&text)?])
+        }
+    })
+}
+
+/// The standard input, as text, refused when longer than a text sent.
+fn read_stdin() -> Result<String, String> {
+    use std::io::Read;
+    let limit = tuxdrop_common::share::MAX_TEXT_BYTES as u64;
+    let mut bytes = Vec::new();
+    std::io::stdin()
+        .take(limit + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|e| e.to_string())?;
+    if bytes.len() as u64 > limit {
+        return Err(tuxdrop_common::share::too_long());
+    }
+    String::from_utf8(bytes).map_err(|_| gettext("The standard input is not text in UTF-8."))
+}
+
+pub async fn run(what: What, to: Option<String>, yes: bool) -> Outcome {
+    let prepared = match prepare(what) {
+        Ok(prepared) => prepared,
         Err(message) => return fail(Outcome::Usage, &message),
     };
     let interactive = std::io::stdin().is_terminal() && std::io::stderr().is_terminal();
@@ -92,7 +136,7 @@ pub async fn run(files: Vec<PathBuf>, to: Option<String>, yes: bool) -> Outcome 
             return outcome;
         }
     };
-    send(&daemon, &files, &peer, &mut interrupt).await
+    send(&daemon, &prepared, &peer, &mut interrupt).await
 }
 
 async fn subscribe_peers(
@@ -169,10 +213,10 @@ fn matches_name(announced: &str, wanted: &str) -> bool {
     !shown.is_empty() && shown == wanted
 }
 
-/// Sends `files` to `peer` and follows the transfer to its end.
+/// Sends to `peer` and follows the transfer to its end.
 async fn send(
     daemon: &DaemonProxy<'_>,
-    files: &[String],
+    prepared: &Prepared,
     peer: &Peer,
     interrupt: &mut Signal,
 ) -> Outcome {
@@ -189,16 +233,25 @@ async fn send(
         Ok(streams) => streams,
         Err(e) => return daemon::failed(&e),
     };
-    let opened = match tuxdrop_common::client::open_files(files) {
-        Ok(opened) => opened,
-        Err(message) => {
-            let _ = daemon.browse(0).await;
-            return fail(Outcome::Failed, &message);
+    let sent = match prepared {
+        Prepared::Files(files) => match tuxdrop_common::client::open_files(files) {
+            Ok(opened) => {
+                daemon
+                    .send(&tuxdrop_common::client::send_args(&opened), &peer.id)
+                    .await
+            }
+            Err(message) => {
+                let _ = daemon.browse(0).await;
+                return fail(Outcome::Failed, &message);
+            }
+        },
+        Prepared::Url(url) => daemon.send_urls(&[url.as_str()], &peer.id).await,
+        Prepared::Text(text) => {
+            daemon
+                .send(&tuxdrop_common::client::send_args(text), &peer.id)
+                .await
         }
     };
-    let sent = daemon
-        .send(&tuxdrop_common::client::send_args(&opened), &peer.id)
-        .await;
     // The transfer doesn't need browsing.
     let _ = daemon.browse(0).await;
     let id = match sent {

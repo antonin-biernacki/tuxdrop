@@ -57,6 +57,8 @@ pub enum Error {
     UnknownPeer(String),
     /// No file, a relative path, or a file that can't be read.
     InvalidFiles(String),
+    /// No link, too many, or one that isn't an `http` or `https` link.
+    InvalidUrls(String),
     /// No transfer with this id is running.
     UnknownTransfer(String),
     /// Something else failed.
@@ -94,6 +96,7 @@ impl From<SendError> for Error {
             SendError::TooMany(m) => Error::Busy(m),
             SendError::UnknownPeer(m) => Error::UnknownPeer(m),
             SendError::InvalidFiles(m) => Error::InvalidFiles(m),
+            SendError::InvalidUrls(m) => Error::InvalidUrls(m),
             SendError::Bluetooth(e) => Error::NoBluetooth(e.to_string()),
             SendError::Radio(e) => e.into(),
             SendError::Failed(m) => Error::Failed(m),
@@ -156,6 +159,18 @@ impl Daemon {
             .map(|(name, fd)| (name, std::os::fd::OwnedFd::from(fd)))
             .collect();
         Ok(self.sending.send(&client, files, receiver).await?)
+    }
+
+    /// Sends web links (`http`, `https`, at most 16) to `receiver`, as
+    /// `Send` does files. They open in the receiver's browser.
+    async fn send_urls(
+        &self,
+        #[zbus(header)] header: zbus::message::Header<'_>,
+        urls: Vec<String>,
+        receiver: &str,
+    ) -> Result<u64, Error> {
+        let client = header.sender().map(|s| s.to_string()).unwrap_or_default();
+        Ok(self.sending.send_urls(&client, urls, receiver).await?)
     }
 
     /// Cancels transfer `id`, which ends with `SendFailed`. Only the

@@ -44,6 +44,9 @@ pub trait Daemon {
     /// Cancels transfer `id`, which ends with `SendFailed`.
     fn cancel(&self, id: u64) -> zbus::Result<()>;
 
+    /// Sends web links to `receiver`, as `send` does files.
+    fn send_urls(&self, urls: &[&str], receiver: &str) -> zbus::Result<u64>;
+
     /// A receiver answered while browsing. `name` and `model` are its own.
     #[zbus(signal)]
     fn peer_found(&self, id: &str, name: &str, model: &str) -> zbus::Result<()>;

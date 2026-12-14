@@ -9,6 +9,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Added
 
+- `tuxdrop send --url URL` sends a web link, which opens in Safari, and `tuxdrop send --text TEXT` sends a text as a `.txt` file named after its first words; `--text -` reads it from the standard input. The daemon sends links with the new `SendUrls` method.
 - Sending progress: the send window shows a progress bar with the size sent, and `tuxdrop send` shows `Sending to X... 42 % (12.3 MB / 29.1 MB)` on one line in a terminal. The daemon reports it with the `SendProgress` signal.
 - "Ask Before Receiving" in the Notifications page of the settings, on by default. Turned off, after a confirmation, files and links are accepted without asking, but only while visible for 10 minutes or less; the Quick Settings menu then says "Accepting without asking", and `tuxdrop status` says it too. The setting is `ask-before-receiving`.
 

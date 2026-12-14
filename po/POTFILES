@@ -8,6 +8,7 @@ cli/src/visibility.rs
 common/src/bluetooth.rs
 common/src/client.rs
 common/src/compat.rs
+common/src/share.rs
 common/src/text.rs
 common/src/wifi.rs
 daemon/src/ble.rs

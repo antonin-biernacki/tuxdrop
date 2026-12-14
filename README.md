@@ -126,11 +126,13 @@ To receive, turn on the TuxDrop toggle in Quick Settings, then send from the iPh
 From the terminal:
 
 ```bash
-tuxdrop send photo.jpg              # pick a device in a list, then send
-tuxdrop send --to "My iPhone" a.pdf # send without a list, for scripts
-tuxdrop visible --for 30m           # be visible for 30 minutes
-tuxdrop status                      # say whether TuxDrop can work
-tuxdrop --help                      # every command
+tuxdrop send photo.jpg               # pick a device in a list, then send
+tuxdrop send --to "My iPhone" a.pdf  # send without a list, for scripts
+tuxdrop send --url https://gnome.org # send a link, which opens in Safari
+tuxdrop send --text "Hello"          # send a text, as a .txt file
+tuxdrop visible --for 30m            # be visible for 30 minutes
+tuxdrop status                       # say whether TuxDrop can work
+tuxdrop --help                       # every command
 ```
 
 When something doesn't work, the menu's "Help" entry opens the matching section of the [troubleshooting guide](docs/troubleshooting.md).
