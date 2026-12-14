@@ -179,12 +179,13 @@ async fn send(
     let streams = async {
         Ok::<_, zbus::Error>((
             daemon.receive_send_accepted().await?,
+            daemon.receive_send_progress().await?,
             daemon.receive_send_declined().await?,
             daemon.receive_send_done().await?,
             daemon.receive_send_failed().await?,
         ))
     };
-    let (mut accepted, mut declined, mut done, mut failed) = match streams.await {
+    let (mut accepted, mut progress, mut declined, mut done, mut failed) = match streams.await {
         Ok(streams) => streams,
         Err(e) => return daemon::failed(&e),
     };
@@ -210,6 +211,11 @@ async fn send(
         "{}",
         gettext("Waiting for {name} to accept...").replace("{name}", name)
     );
+    // The progress shows on one line that updates, only in a terminal.
+    let mut line = Line {
+        live: std::io::stderr().is_terminal(),
+        open: false,
+    };
     let mut cancelling = false;
     let cancel_timeout = tokio::time::sleep(Duration::MAX);
     tokio::pin!(cancel_timeout);
@@ -218,14 +224,24 @@ async fn send(
             signal = accepted.next() => match signal {
                 Some(s) if s.args().is_ok_and(|a| a.id == id) => {
                     if !cancelling {
-                        eprintln!("{}", sending_to(name));
+                        line.update(&sending_to(name));
                     }
                 }
                 Some(_) => {}
                 None => return stopped(),
             },
+            signal = progress.next() => match signal {
+                Some(s) => {
+                    let Ok(args) = s.args() else { continue };
+                    if args.id == id && !cancelling && line.live {
+                        line.update(&sending_progress(name, args.sent, args.total));
+                    }
+                }
+                None => return stopped(),
+            },
             signal = declined.next() => match signal {
                 Some(s) if s.args().is_ok_and(|a| a.id == id) => {
+                    line.end();
                     eprintln!("{}", declined_by(name));
                     return Outcome::Declined;
                 }
@@ -234,7 +250,7 @@ async fn send(
             },
             signal = done.next() => match signal {
                 Some(s) if s.args().is_ok_and(|a| a.id == id) => {
-                    eprintln!("{}", gettext("Sent to {name}.").replace("{name}", name));
+                    line.replace(&gettext("Sent to {name}.").replace("{name}", name));
                     return Outcome::Success;
                 }
                 Some(_) => {}
@@ -246,6 +262,7 @@ async fn send(
                     if args.id != id {
                         continue;
                     }
+                    line.end();
                     if cancelling {
                         eprintln!("{}", gettext("Cancelled."));
                         return Outcome::Cancelled;
@@ -263,6 +280,7 @@ async fn send(
                     return Outcome::Cancelled;
                 }
                 cancelling = true;
+                line.end();
                 eprintln!("{}", gettext("Cancelling..."));
                 if let Err(e) = daemon.cancel(id).await {
                     // Most likely the transfer ended meanwhile: its
@@ -274,6 +292,47 @@ async fn send(
                     .reset(tokio::time::Instant::now() + CANCEL_TIMEOUT);
             },
             () = &mut cancel_timeout => return Outcome::Cancelled,
+        }
+    }
+}
+
+/// The line that says how the transfer goes. In a terminal it is written
+/// over as the transfer goes; elsewhere each message is a line of its own.
+struct Line {
+    live: bool,
+    /// A message without its line break is on screen.
+    open: bool,
+}
+
+impl Line {
+    /// Shows `text` in place of the last message, in a terminal.
+    fn update(&mut self, text: &str) {
+        use std::io::Write;
+        if self.live {
+            // Back to the start of the line, which is cleared.
+            eprint!("\r\x1b[K{text}");
+            let _ = std::io::stderr().flush();
+            self.open = true;
+        } else {
+            eprintln!("{text}");
+        }
+    }
+
+    /// Ends the line, so that the next message has its own.
+    fn end(&mut self) {
+        if self.open {
+            eprintln!();
+            self.open = false;
+        }
+    }
+
+    /// Writes `text` over the last message, and ends the line.
+    fn replace(&mut self, text: &str) {
+        if self.open {
+            eprintln!("\r\x1b[K{text}");
+            self.open = false;
+        } else {
+            eprintln!("{text}");
         }
     }
 }
@@ -293,6 +352,15 @@ fn not_found(name: &str) -> String {
 
 fn sending_to(name: &str) -> String {
     gettext("Sending to {name}...").replace("{name}", name)
+}
+
+/// "Sending to X... 42 % (12.3 / 29.1 MB)"
+fn sending_progress(name: &str, sent: u64, total: u64) -> String {
+    format!(
+        "{} {}",
+        sending_to(name),
+        tuxdrop_common::text::progress(sent, total)
+    )
 }
 
 fn declined_by(name: &str) -> String {

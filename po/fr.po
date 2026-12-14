@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tuxdrop\n"
 "Report-Msgid-Bugs-To: https://github.com/antonin-biernacki/tuxdrop/issues\n"
-"POT-Creation-Date: 2026-12-14 15:55-0500\n"
+"POT-Creation-Date: 2026-12-14 16:24-0500\n"
 "PO-Revision-Date: 2026-11-30 16:30-0500\n"
 "Last-Translator: Antonin Biernacki\n"
 "Language-Team: French\n"
@@ -207,52 +207,52 @@ msgstr "Pas de terminal pour choisir un appareil : utilisez --to NAME."
 msgid "Looking for {name}..."
 msgstr "Recherche de {name}..."
 
-#: cli/src/send.rs:211
+#: cli/src/send.rs:212
 #, rust-format
 msgid "Waiting for {name} to accept..."
 msgstr "En attente de l’accord de {name}..."
 
-#: cli/src/send.rs:284
+#: cli/src/send.rs:343
 #, rust-format
 msgid "Several devices are called {name}: run the command without --to to choose one in the list."
 msgstr "Plusieurs appareils s’appellent {name} : lancez la commande sans --to pour en choisir un dans la liste."
 
-#: cli/src/send.rs:289
+#: cli/src/send.rs:348
 #, rust-format
 msgid "No device called {name} was found. {check}"
 msgstr "Aucun appareil nommé {name} trouvé. {check}"
 
-#: cli/src/send.rs:295
+#: cli/src/send.rs:354
 #, rust-format
 msgid "Sending to {name}..."
 msgstr "Envoi à {name}..."
 
-#: cli/src/send.rs:299
+#: cli/src/send.rs:367
 #, rust-format
 msgid "{name} declined."
 msgstr "{name} a refusé."
 
-#: cli/src/send.rs:303
+#: cli/src/send.rs:371
 #, rust-format
 msgid "Not sent: {reason}"
 msgstr "Non envoyé : {reason}"
 
-#: cli/src/send.rs:316
+#: cli/src/send.rs:384
 #, rust-format
 msgid "{file}: no such file or folder."
 msgstr "{file} : fichier ou dossier introuvable."
 
-#: cli/src/send.rs:321 common/src/client.rs:238 window/src/main.rs:183
+#: cli/src/send.rs:389 common/src/client.rs:242 window/src/main.rs:183
 #, rust-format
 msgid "{name} is a folder. Folders can't be sent yet: send the files in it."
 msgstr "{name} est un dossier. Les dossiers ne peuvent pas encore être envoyés : envoyez les fichiers qu’il contient."
 
-#: cli/src/send.rs:327 common/src/client.rs:243 window/src/main.rs:189
+#: cli/src/send.rs:395 common/src/client.rs:247 window/src/main.rs:189
 #, rust-format
 msgid "{name} is not a file."
 msgstr "{name} n’est pas un fichier."
 
-#: cli/src/send.rs:333
+#: cli/src/send.rs:401
 #, rust-format
 msgid "{file}: the name is not valid UTF-8."
 msgstr "{file} : le nom n’est pas en UTF-8 valide."
@@ -330,16 +330,16 @@ msgstr "Le service Bluetooth n’est pas lancé. TuxDrop en a besoin pour cherch
 msgid "Bluetooth is blocked by a switch or a key on this computer. Unblock it to look for devices and send."
 msgstr "Le Bluetooth est bloqué par un interrupteur ou une touche de cet ordinateur. Débloquez-le pour chercher des appareils et envoyer."
 
-#: common/src/client.rs:147
+#: common/src/client.rs:151
 msgid "Check that the device is unlocked, with its screen on, and that AirDrop is set to Everyone for 10 Minutes."
 msgstr "Vérifiez que l’appareil est déverrouillé, écran allumé, et qu’AirDrop est réglé sur « Tout le monde pendant 10 minutes »."
 
-#: common/src/client.rs:201 window/src/main.rs:192
+#: common/src/client.rs:205 window/src/main.rs:192
 #, rust-format
 msgid "{file} has a name that can't be sent."
 msgstr "{file} a un nom qui ne peut pas être envoyé."
 
-#: common/src/client.rs:229
+#: common/src/client.rs:233
 #, rust-format
 msgid "{count} files are too many to send at once: send at most {max} at a time."
 msgstr "{count} fichiers, c’est trop pour un seul envoi : envoyez-en {max} au plus à la fois."
@@ -375,6 +375,12 @@ msgstr "TuxDrop ne peut pas fonctionner sur ce réseau Wi-Fi. Essayez un autre r
 #: common/src/compat.rs:74 shell-extension/compat.js:55
 msgid "TuxDrop needs a little setup on this computer."
 msgstr "TuxDrop a besoin d’un peu de configuration sur cet ordinateur."
+
+#. TRANSLATORS: "42 % (12.3 MB / 29.1 MB)"
+#: common/src/text.rs:53
+#, rust-format
+msgid "{percent} % ({sent} / {total})"
+msgstr "{percent} % ({sent} / {total})"
 
 #: common/src/wifi.rs:16 shell-extension/visibility.js:56
 #: shell-extension/wifiDialog.js:23
@@ -490,25 +496,25 @@ msgstr "TuxDrop redémarre pour utiliser le nouveau dossier de réception. Rées
 msgid "owlyd can't be reached ({error}). Is owly installed?"
 msgstr "Impossible de joindre owlyd ({error}). owly est-il installé ?"
 
-#: daemon/src/send.rs:146
+#: daemon/src/send.rs:157
 msgid "Too many transfers are running: wait for one to end."
 msgstr "Trop d’envois sont en cours : attendez qu’un se termine."
 
-#: daemon/src/send.rs:152
+#: daemon/src/send.rs:163
 #, rust-format
 msgid "No receiver {id} was found: browse first."
 msgstr "Aucun destinataire {id} trouvé : lancez d’abord une recherche."
 
-#: daemon/src/send.rs:316
+#: daemon/src/send.rs:341
 msgid "The receiver does not list this computer."
 msgstr "Le destinataire ne voit pas cet ordinateur."
 
-#: daemon/src/send.rs:323
+#: daemon/src/send.rs:348
 #, rust-format
 msgid "The receiver did not answer within {seconds} s: is it unlocked, with AirDrop on?"
 msgstr "Le destinataire n’a pas répondu en {seconds} s : est-il déverrouillé, avec AirDrop activé ?"
 
-#: daemon/src/send.rs:343
+#: daemon/src/send.rs:368
 msgid "No file to send."
 msgstr "Aucun fichier à envoyer."
 

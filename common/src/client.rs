@@ -56,6 +56,10 @@ pub trait Daemon {
     #[zbus(signal)]
     fn send_accepted(&self, id: u64) -> zbus::Result<()>;
 
+    /// Transfer `id` uploaded `sent` bytes out of `total`.
+    #[zbus(signal)]
+    fn send_progress(&self, id: u64, sent: u64, total: u64) -> zbus::Result<()>;
+
     /// The receiver declined transfer `id`, or did not answer in time.
     #[zbus(signal)]
     fn send_declined(&self, id: u64) -> zbus::Result<()>;
