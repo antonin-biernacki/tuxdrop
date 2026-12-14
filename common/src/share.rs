@@ -21,7 +21,7 @@ const UTF8_BOM: &[u8] = b"\xef\xbb\xbf";
 const NAME_CHARS: usize = 30;
 
 /// A web link to send, without the spaces around it: `http` or `https`,
-/// and nothing else, as only those open in Safari.
+/// and nothing else, as only those open in a browser.
 pub fn check_url(raw: &str) -> Result<String, String> {
     let url = raw.trim();
     let invalid = || {
