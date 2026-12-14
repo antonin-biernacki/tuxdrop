@@ -8,3 +8,8 @@ Terminal=false
 NoDisplay=true
 StartupNotify=true
 Categories=GTK;Network;FileTransfer;
+Actions=send-clipboard;
+
+[Desktop Action send-clipboard]
+Name=Send Clipboard
+Exec=@WINDOW@ --clipboard

@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tuxdrop\n"
 "Report-Msgid-Bugs-To: https://github.com/antonin-biernacki/tuxdrop/issues\n"
-"POT-Creation-Date: 2026-12-14 16:55-0500\n"
+"POT-Creation-Date: 2026-12-14 17:05-0500\n"
 "PO-Revision-Date: 2026-11-30 16:30-0500\n"
 "Last-Translator: Antonin Biernacki\n"
 "Language-Team: French\n"
@@ -432,7 +432,7 @@ msgstr "Le texte dépasse {max}."
 msgid "{percent} % ({sent} / {total})"
 msgstr "{percent} % ({sent} / {total})"
 
-#: common/src/wifi.rs:16 shell-extension/visibility.js:56
+#: common/src/wifi.rs:16 shell-extension/visibility.js:58
 #: shell-extension/wifiDialog.js:23
 msgid "Your Wi-Fi turns off while TuxDrop is visible, and comes back afterwards."
 msgstr "Votre Wi-Fi est coupé tant que TuxDrop est visible, puis revient."
@@ -607,6 +607,10 @@ msgstr "Envoyer avec TuxDrop"
 msgid "Send files to nearby Apple devices"
 msgstr "Envoyer des fichiers aux appareils Apple à proximité"
 
+#: data/window.desktop.in:14 shell-extension/visibility.js:74
+msgid "Send Clipboard"
+msgstr "Envoyer le presse-papiers"
+
 #: shell-extension/compat.js:21
 msgid "Not working"
 msgstr "Ne fonctionne pas"
@@ -676,8 +680,8 @@ msgstr[1] "%d fichiers"
 msgid "Files go to the TuxDrop folder"
 msgstr "Les fichiers vont dans le dossier TuxDrop"
 
-#: shell-extension/notifications.js:167 shell-extension/visibility.js:34
-#: shell-extension/visibility.js:45
+#: shell-extension/notifications.js:167 shell-extension/visibility.js:36
+#: shell-extension/visibility.js:47
 msgid "TuxDrop"
 msgstr "TuxDrop"
 
@@ -748,7 +752,7 @@ msgstr "La réception depuis %s a échoué"
 msgid "Receiving failed"
 msgstr "La réception a échoué"
 
-#: shell-extension/notifications.js:334 shell-extension/visibility.js:180
+#: shell-extension/notifications.js:334 shell-extension/visibility.js:191
 #, javascript-format
 msgid "TuxDrop cannot open %s"
 msgstr "TuxDrop ne peut pas ouvrir %s"
@@ -952,7 +956,7 @@ msgstr "Canal"
 msgid "AirDrop Channels"
 msgstr "Canaux AirDrop"
 
-#: shell-extension/prefs.js:705 shell-extension/visibility.js:52
+#: shell-extension/prefs.js:705 shell-extension/visibility.js:54
 msgid "Compatible Adapters"
 msgstr "Adaptateurs compatibles"
 
@@ -1025,63 +1029,67 @@ msgstr "Prévenir avant de couper le Wi-Fi"
 msgid "When becoming visible turns off the Wi-Fi connection that is up"
 msgstr "Quand devenir visible coupe la connexion Wi-Fi active"
 
-#: shell-extension/visibility.js:26
+#: shell-extension/visibility.js:28
 msgid "Visible for 10 Minutes"
 msgstr "Visible pendant 10 minutes"
 
-#: shell-extension/visibility.js:27
+#: shell-extension/visibility.js:29
 msgid "Visible Until Turned Off"
 msgstr "Visible jusqu’à l’arrêt"
 
-#: shell-extension/visibility.js:45
+#: shell-extension/visibility.js:47
 msgid "Receive files from nearby Apple devices"
 msgstr "Recevoir des fichiers des appareils Apple à proximité"
 
-#: shell-extension/visibility.js:51 window/src/picker.rs:137
+#: shell-extension/visibility.js:53 window/src/picker.rs:137
 msgid "Help"
 msgstr "Aide"
 
-#: shell-extension/visibility.js:67
+#: shell-extension/visibility.js:69
 msgid "Accepting without asking"
 msgstr "Accepte sans demander"
 
-#: shell-extension/visibility.js:71
-msgid "Open the Receive Folder"
-msgstr "Ouvrir le dossier de réception"
-
-#: shell-extension/visibility.js:73
+#: shell-extension/visibility.js:80
 msgid "TuxDrop Settings"
 msgstr "Paramètres de TuxDrop"
 
-#: shell-extension/visibility.js:151
+#: shell-extension/visibility.js:158
 msgid "TuxDrop could not become visible"
 msgstr "TuxDrop n’a pas pu devenir visible"
 
-#: shell-extension/visibility.js:159
+#: shell-extension/visibility.js:166
 msgid "TuxDrop could not stop"
 msgstr "TuxDrop n’a pas pu s’arrêter"
 
-#: shell-extension/visibility.js:240
+#: shell-extension/visibility.js:180
+msgid "TuxDrop cannot send the clipboard"
+msgstr "TuxDrop ne peut pas envoyer le presse-papiers"
+
+#: shell-extension/visibility.js:180
+msgid "The send window is not installed."
+msgstr "La fenêtre d’envoi n’est pas installée."
+
+#: shell-extension/visibility.js:251
 msgid "Starting..."
 msgstr "Démarrage..."
 
-#: shell-extension/visibility.js:243
+#: shell-extension/visibility.js:254
 msgid "Stopping..."
 msgstr "Arrêt..."
 
-#: shell-extension/visibility.js:252
+#: shell-extension/visibility.js:263
 msgid "Turns Wi-Fi off"
 msgstr "Coupe le Wi-Fi"
 
-#: shell-extension/visibility.js:261
+#: shell-extension/visibility.js:272
 msgid "Until turned off"
 msgstr "Jusqu’à l’arrêt"
 
-#: shell-extension/visibility.js:264
+#: shell-extension/visibility.js:275
 msgid "Less than a minute left"
 msgstr "Moins d’une minute restante"
 
-#: shell-extension/visibility.js:266
+#: shell-extension/visibility.js:277
 #, javascript-format
 msgid "%d minute left"
 msgid_plural "%d minutes left"
@@ -1255,6 +1263,9 @@ msgstr "Annuler l’envoi"
 #: window/src/picker.rs:618
 msgid "Send to Another Device"
 msgstr "Envoyer à un autre appareil"
+
+#~ msgid "Open the Receive Folder"
+#~ msgstr "Ouvrir le dossier de réception"
 
 #, rust-format
 #~ msgid "{n} item"

@@ -6,12 +6,15 @@ import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import Shell from 'gi://Shell';
+import St from 'gi://St';
+
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {QuickMenuToggle, SystemIndicator} from 'resource:///org/gnome/shell/ui/quickSettings.js';
 import {gettext as _, ngettext} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {COMPATIBLE_ADAPTERS, blockers} from './compat.js';
-import {DOWNLOAD_DIR} from './config.js';
+import {WINDOW_ID} from './config.js';
 import {errorMessage} from './daemon.js';
 import {NOT_VISIBLE, TEN_MINUTES_ICON, UNTIL_OFF_ICON, VISIBLE} from './icons.js';
 import {WifiDialog} from './wifiDialog.js';
@@ -68,7 +71,12 @@ class VisibilityToggle extends QuickMenuToggle {
             {reactive: false});
         this.menu.addMenuItem(this._unaskedItem);
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-        this.menu.addAction(_('Open the Receive Folder'), () => this._openFolder());
+        // Greyed out while the clipboard is empty, checked as the menu opens.
+        this._clipboardItem = this.menu.addAction(_('Send Clipboard'), () => this._sendClipboard());
+        this.menu.connectObject('open-state-changed', (menu, open) => {
+            if (open)
+                this._syncClipboard();
+        }, this);
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
         this.menu.addAction(_('TuxDrop Settings'), () => {
             Main.panel.closeQuickSettings();
@@ -160,16 +168,20 @@ class VisibilityToggle extends QuickMenuToggle {
         }
     }
 
-    _openFolder() {
-        // The folder the daemon uses, which may not be the one just set.
-        // The daemon checks it, but only a folder is opened, and only the
-        // default one is created.
-        let folder = this._daemon.ReceiveFolder;
-        if (!folder || !GLib.file_test(folder, GLib.FileTest.IS_DIR)) {
-            folder = GLib.build_filenamev([GLib.get_home_dir(), DOWNLOAD_DIR]);
-            GLib.mkdir_with_parents(folder, 0o755);
+    _syncClipboard() {
+        const types = St.Clipboard.get_default().get_mimetypes(St.ClipboardType.CLIPBOARD);
+        this._clipboardItem.setSensitive(types.length > 0);
+    }
+
+    /** Opens the send window, which reads the clipboard itself. */
+    _sendClipboard() {
+        Main.panel.closeQuickSettings();
+        const app = Shell.AppSystem.get_default().lookup_app(`${WINDOW_ID}.desktop`);
+        if (!app) {
+            Main.notifyError(_('TuxDrop cannot send the clipboard'), _('The send window is not installed.'));
+            return;
         }
-        this._openUri(Gio.File.new_for_path(folder).get_uri());
+        app.launch_action('send-clipboard', global.get_current_time(), -1);
     }
 
     _openUri(uri) {
