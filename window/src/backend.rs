@@ -9,6 +9,8 @@ use tuxdrop_common::client::{DaemonProxy, Kind, clean, error_message, not_runnin
 use tuxdrop_common::compat::{self, Blocker};
 use tuxdrop_common::i18n::gettext;
 
+use crate::outgoing::Outgoing;
+
 /// How long each `Browse` lasts. It is renewed while the window is open.
 const BROWSE_SECONDS: u32 = 60;
 
@@ -54,6 +56,11 @@ pub enum Event {
     Waiting,
     /// The receiver accepted: the upload runs.
     Accepted,
+    /// Bytes uploaded so far, out of `total`.
+    Progress {
+        sent: u64,
+        total: u64,
+    },
     /// The receiver declined, or did not answer in time.
     Declined,
     Done,
@@ -65,7 +72,7 @@ pub enum Event {
 #[derive(Debug)]
 pub enum Command {
     Send {
-        files: Vec<String>,
+        what: Outgoing,
         receiver: String,
     },
     /// Cancel the transfer that runs.
@@ -138,12 +145,13 @@ async fn session(events: &Sender<Event>, commands: &Receiver<Command>) -> Result
             daemon.receive_peer_found().await?,
             daemon.receive_peer_lost().await?,
             daemon.receive_send_accepted().await?,
+            daemon.receive_send_progress().await?,
             daemon.receive_send_declined().await?,
             daemon.receive_send_done().await?,
             daemon.receive_send_failed().await?,
         ))
     };
-    let (mut found, mut lost, mut accepted, mut declined, mut done, mut not_sent) =
+    let (mut found, mut lost, mut accepted, mut progress, mut declined, mut done, mut not_sent) =
         subscribed.await.map_err(|e| failed(&e))?;
     daemon
         .browse(BROWSE_SECONDS)
@@ -186,6 +194,12 @@ async fn session(events: &Sender<Event>, commands: &Receiver<Command>) -> Result
                 if !ours(args.id, transfer) { continue }
                 Event::Accepted
             }
+            signal = progress.next() => {
+                let Some(signal) = signal else { break Err(stopped()) };
+                let Ok(args) = signal.args() else { continue };
+                if !ours(args.id, transfer) { continue }
+                Event::Progress { sent: args.sent, total: args.total }
+            }
             signal = declined.next() => {
                 let Some(signal) = signal else { break Err(stopped()) };
                 let Ok(args) = signal.args() else { continue };
@@ -218,20 +232,40 @@ async fn session(events: &Sender<Event>, commands: &Receiver<Command>) -> Result
                 continue;
             }
             command = commands.recv() => match command {
-                Ok(Command::Send { files, receiver }) => {
+                Ok(Command::Send { what, receiver }) => {
                     if transfer.is_some() {
                         continue;
                     }
-                    let opened = match tuxdrop_common::client::open_files(&files) {
-                        Ok(opened) => opened,
-                        Err(message) => {
-                            let _ = events.send(Event::NotSent(message)).await;
-                            continue;
+                    let sent = match what {
+                        Outgoing::Reading => continue,
+                        Outgoing::Url(url) => daemon.send_urls(&[url.as_str()], &receiver).await,
+                        what => {
+                            let opened = match what {
+                                Outgoing::Files(files) => {
+                                    tuxdrop_common::client::open_files(&files)
+                                }
+                                Outgoing::Text { text, .. } => {
+                                    tuxdrop_common::share::text_file(&text).map(|f| vec![f])
+                                }
+                                Outgoing::Image { png, .. } => tuxdrop_common::share::memory_file(
+                                    Outgoing::image_name(),
+                                    &[&png],
+                                )
+                                .map(|f| vec![f]),
+                                Outgoing::Reading | Outgoing::Url(_) => continue,
+                            };
+                            let opened = match opened {
+                                Ok(opened) => opened,
+                                Err(message) => {
+                                    let _ = events.send(Event::NotSent(message)).await;
+                                    continue;
+                                }
+                            };
+                            daemon
+                                .send(&tuxdrop_common::client::send_args(&opened), &receiver)
+                                .await
                         }
                     };
-                    let sent = daemon
-                        .send(&tuxdrop_common::client::send_args(&opened), &receiver)
-                        .await;
                     match sent {
                         Ok(id) => {
                             transfer = Some(id);

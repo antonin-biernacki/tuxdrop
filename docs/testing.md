@@ -21,11 +21,12 @@ If it says it is not enabled, as after installing in `~/.local`, `gnome-extensio
 
 1. Turn on the TuxDrop toggle in Quick Settings. Its subtitle shows the time left, and an icon shows in the top bar.
 2. On the iPhone, share a photo with AirDrop: the computer is listed under GNOME's device name.
-3. A notification shows the sender, the photo's name and size, and Decline and Accept. Accept: a second notification says the photo was received, and a click opens it. The photo is in `~/TuxDrop`.
+3. A notification shows the sender, the photo's name and size, and Decline and Accept. Accept: a second notification says the photo was received, and a click opens `~/TuxDrop` in Files with the photo selected.
 4. Send another photo and click Decline: nothing is written to `~/TuxDrop`.
 5. Send another photo and leave the notification: it goes away after 30 s, and the request is declined.
 6. Share a web page from Safari and accept it: a notification shows the link, and Open Link opens it in the default browser.
-7. Turn the toggle off: the top bar icon goes away.
+7. In TuxDrop Settings, Notifications, turn off "Ask Before Receiving": a dialog asks first; choose Stop Asking. Turn the toggle on with "Visible for 10 Minutes": the menu says "Accepting without asking", and a photo shared from the iPhone arrives without a request, with the notification that says it was received. Pick "Visible Until Turned Off": the next photo asks again. Turn "Ask Before Receiving" back on.
+8. Turn the toggle off: the top bar icon goes away.
 
 To follow what the daemon does meanwhile:
 
@@ -39,10 +40,12 @@ Install TuxDrop as above. `tuxdrop` is installed in the `bin` folder of the pref
 
 1. Run `tuxdrop send /usr/share/pixmaps/faces/bicycle.jpg`. The iPhone shows up in the list within a few seconds, with `(iPhone)` after its name. If no device answers after 10 s, a reminder of what the iPhone needs shows under the list.
 2. Choose it with the arrow keys and press Enter. `Waiting for ... to accept...` shows, and the iPhone shows the request.
-3. Accept on the iPhone: `Sending to ...` then `Sent to ...` show, the exit status is 0, and the photo is in Photos.
+3. Accept on the iPhone: `Sending to ...` shows with the progress on the same line, such as `42 % (1.2 MB / 2.9 MB)`, then `Sent to ...`, the exit status is 0, and the photo is in Photos.
 4. Send again and decline on the iPhone: `... declined.` shows, and the exit status is 3.
 5. Send again and press Ctrl-C while the iPhone shows the request: `Cancelling...` then `Cancelled.` show, the request goes away on the iPhone, and the exit status is 130.
 6. Without the list: `tuxdrop send --to "NAME" FILE`, with the iPhone's name exactly as it shows in the list, case included. If no device has this name after 30 s, the exit status is 4.
+7. `tuxdrop send --to "NAME" --url https://gnome.org`: once accepted, the page opens in the iPhone's browser.
+8. `printf 'Shopping list\nbread, caf\303\251\n' | tuxdrop send --to "NAME" --text -`: it arrives as `Shopping list.txt`, which opens in Files on the iPhone, with the accent of "cafe" shown right (`\303\251` is "e" with an acute accent in UTF-8).
 
 `tuxdrop send --help` lists every exit status.
 
@@ -50,22 +53,31 @@ Install TuxDrop as above. `tuxdrop` is installed in the `bin` folder of the pref
 
 With `nautilus-python` installed (`sudo dnf install nautilus-python` on Fedora), run `nautilus -q`, then open Files again.
 
-1. Right-click a photo: the menu has "Send with TuxDrop". Click it: the TuxDrop window opens with the photo's name under its title, and sends as below.
-2. Select several files: the title says how many items. Select a folder: the window says folders can't be sent yet.
+1. Right-click a photo: the menu has "Send with TuxDrop". Click it: the TuxDrop window opens with the photo in the "To Send" card at its top, with its size, and sends as below.
+2. Select several files: the card says how many files, their size and their names. Select a folder: the window says folders can't be sent yet.
 3. Right-click a photo in Recent or Starred: the entry is there too.
 4. Right-click a file on a remote location, such as an SFTP server: the entry is not there.
-5. With the window open after a transfer, send another file from Nautilus: the same window takes it, with its name under the title. During a transfer, a second window opens instead.
+5. With the window open after a transfer, send another file from Nautilus: the same window takes it, in its card. During a transfer, a second window opens instead.
 
 ## Send with the window
 
-1. Run `~/.local/libexec/tuxdrop-window /usr/share/pixmaps/faces/bicycle.jpg`. The window shows `bicycle.jpg` under its title, and looks for devices. After 10 s without any, it reminds what the iPhone needs.
+1. Run `~/.local/libexec/tuxdrop-window /usr/share/pixmaps/faces/bicycle.jpg`. The window shows `bicycle.jpg` in its card, and looks for devices. After 10 s without any, it reminds what the iPhone needs.
 2. The iPhone shows up in the list within a few seconds, with a phone icon.
 3. Click it: the window shows `Waiting for ...` with Cancel, and the iPhone shows the request.
-4. Accept on the iPhone: the window shows `Sending to ...`, then `Sent`, with Send to Another Device and Close.
+4. Accept on the iPhone: the window shows `Sending to ...` with a progress bar and the size sent under it, then `Sent`, with Send to Another Device and Close.
 5. Click Send to Another Device: the list is back at once, with the iPhone in it. Click it again and decline on the iPhone: the window shows `Declined`.
 6. Choose a Device, click the iPhone, then Cancel while it shows the request: the window shows `Cancelling...`, then `Cancelled`, and the request goes away on the iPhone.
 7. Send again and close the window while the iPhone shows the request: the window asks before cancelling. Cancel Sending closes it and the request goes away.
 8. Close the window: `journalctl --user -u tuxdrop-daemon` shows `browsing stopped`.
+
+## Send the clipboard
+
+1. Copy nothing yet, or clear the clipboard, and open the TuxDrop menu in Quick Settings: "Send Clipboard" is greyed out.
+2. Select two files in Files and press Ctrl+C. "Send Clipboard" opens the window with both in its card.
+3. Take a screenshot with Print Screen, then "Send Clipboard": the card shows it with its size, sent as `Image.png`. It arrives in Photos.
+4. Copy `https://gnome.org`: the card shows the link with a globe, and it opens in the iPhone's browser.
+5. Copy two lines of text with accents: the card shows them, sent as a `.txt` file named after the first words.
+6. `~/.local/libexec/tuxdrop-window --clipboard` does the same from a terminal.
 
 While the window is open, `tuxdrop devices` lists the same devices at once: a program that joins a running browse reads them with `Peers`.
 

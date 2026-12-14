@@ -39,8 +39,16 @@ enum Command {
     Send {
         #[arg(long, value_name = "NAME")]
         to: Option<String>,
-        #[arg(required = true, value_name = "FILE")]
+        #[arg(
+            value_name = "FILE",
+            required_unless_present_any = ["url", "text"],
+            conflicts_with_all = ["url", "text"]
+        )]
         files: Vec<PathBuf>,
+        #[arg(long, value_name = "URL", conflicts_with = "text")]
+        url: Option<String>,
+        #[arg(long, value_name = "TEXT")]
+        text: Option<String>,
         #[arg(short, long)]
         yes: bool,
     },
@@ -74,7 +82,7 @@ fn command() -> clap::Command {
         ))
         .mut_subcommand("send", |c| {
             let c = c
-                .about(gettext("Send files to a nearby device"))
+                .about(gettext("Send files, a link or a text to a nearby device"))
                 .after_help(gettext(
                     "\
 Without --to, the devices found are listed as they answer: choose one with
@@ -82,6 +90,11 @@ the arrow keys and Enter. Ctrl-C cancels.
 
 The device has to be unlocked, with its screen on, and AirDrop set to
 Everyone for 10 Minutes.
+
+A link opens in the device's browser. A text goes as a .txt file named after
+its first words; with --text -, it is read from the standard input, which
+then needs --to:
+  wl-paste | tuxdrop send --to \"My iPhone\" --text -
 
 Exit status:
   0    sent
@@ -103,6 +116,14 @@ Exit status:
                     (
                         "files",
                         gettext("The files to send. Folders can't be sent yet"),
+                    ),
+                    (
+                        "url",
+                        gettext("Send a web link (http or https) instead of files"),
+                    ),
+                    (
+                        "text",
+                        gettext("Send a text, as a .txt file; - reads it from the standard input"),
                     ),
                     ("yes", yes.clone()),
                 ],
@@ -207,7 +228,20 @@ fn main() -> ExitCode {
         }
     };
     let outcome = match cli.command {
-        Command::Send { to, files, yes } => runtime.block_on(send::run(files, to, yes)),
+        Command::Send {
+            to,
+            files,
+            url,
+            text,
+            yes,
+        } => {
+            let what = match (url, text) {
+                (Some(url), _) => send::What::Url(url),
+                (None, Some(text)) => send::What::Text(text),
+                (None, None) => send::What::Files(files),
+            };
+            runtime.block_on(send::run(what, to, yes))
+        }
         Command::Devices { yes } => runtime.block_on(devices::run(yes)),
         Command::Status => runtime.block_on(visibility::status()),
         Command::Visible {

@@ -41,6 +41,21 @@ pub fn shorten(text: &str, max: usize) -> String {
     }
 }
 
+/// A size as GNOME says it, in the user's language: "12.3 MB".
+pub fn size(bytes: u64) -> String {
+    gio::glib::format_size(bytes).to_string()
+}
+
+/// How far a transfer is: "42 % (12.3 / 29.1 MB)", as GNOME writes sizes.
+pub fn progress(sent: u64, total: u64) -> String {
+    let percent = (sent.min(total) * 100).checked_div(total).unwrap_or(0);
+    // TRANSLATORS: "42 % (12.3 MB / 29.1 MB)"
+    crate::i18n::gettext("{percent} % ({sent} / {total})")
+        .replace("{percent}", &percent.to_string())
+        .replace("{sent}", &size(sent))
+        .replace("{total}", &size(total))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -70,6 +85,19 @@ mod tests {
         assert_eq!(
             shorten(&"\u{e9}".repeat(6), 5),
             format!("{}... (12 bytes)", "\u{e9}".repeat(5))
+        );
+    }
+
+    #[test]
+    fn progress_in_percent_and_sizes() {
+        assert_eq!(progress(0, 0), "0 % (0 bytes / 0 bytes)");
+        assert_eq!(
+            progress(12_300_000, 29_100_000),
+            "42 % (12.3\u{a0}MB / 29.1\u{a0}MB)"
+        );
+        assert_eq!(
+            progress(29_100_000, 29_100_000),
+            "100 % (29.1\u{a0}MB / 29.1\u{a0}MB)"
         );
     }
 }

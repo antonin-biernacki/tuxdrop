@@ -1,4 +1,5 @@
-//! `tuxdrop send`: finds a receiver, sends, and follows the transfer.
+//! `tuxdrop send`: finds a receiver, sends files, a link or a text, and
+//! follows the transfer.
 
 use std::io::IsTerminal;
 use std::path::PathBuf;
@@ -26,9 +27,52 @@ const SAME_NAME_WAIT: Duration = Duration::from_secs(2);
 /// How long the outcome of a cancel can take before giving up on it.
 const CANCEL_TIMEOUT: Duration = Duration::from_secs(10);
 
-pub async fn run(files: Vec<PathBuf>, to: Option<String>, yes: bool) -> Outcome {
-    let files = match absolute(files) {
-        Ok(files) => files,
+/// What to send, as given on the command line.
+pub enum What {
+    Files(Vec<PathBuf>),
+    Url(String),
+    /// The text, or `-` to read it from the standard input.
+    Text(String),
+}
+
+/// What to send, checked before looking for a receiver.
+enum Prepared {
+    /// Absolute paths, opened when sending.
+    Files(Vec<String>),
+    Url(String),
+    /// The text in a file in memory, with its name.
+    Text(Vec<(String, std::fs::File)>),
+}
+
+fn prepare(what: What) -> Result<Prepared, String> {
+    Ok(match what {
+        What::Files(files) => Prepared::Files(absolute(files)?),
+        What::Url(url) => Prepared::Url(tuxdrop_common::share::check_url(&url)?),
+        What::Text(text) => {
+            let text = if text == "-" { read_stdin()? } else { text };
+            Prepared::Text(vec![tuxdrop_common::share::text_file(&text)?])
+        }
+    })
+}
+
+/// The standard input, as text, refused when longer than a text sent.
+fn read_stdin() -> Result<String, String> {
+    use std::io::Read;
+    let limit = tuxdrop_common::share::MAX_TEXT_BYTES as u64;
+    let mut bytes = Vec::new();
+    std::io::stdin()
+        .take(limit + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|e| e.to_string())?;
+    if bytes.len() as u64 > limit {
+        return Err(tuxdrop_common::share::too_long());
+    }
+    String::from_utf8(bytes).map_err(|_| gettext("The standard input is not text in UTF-8."))
+}
+
+pub async fn run(what: What, to: Option<String>, yes: bool) -> Outcome {
+    let prepared = match prepare(what) {
+        Ok(prepared) => prepared,
         Err(message) => return fail(Outcome::Usage, &message),
     };
     let interactive = std::io::stdin().is_terminal() && std::io::stderr().is_terminal();
@@ -92,7 +136,7 @@ pub async fn run(files: Vec<PathBuf>, to: Option<String>, yes: bool) -> Outcome 
             return outcome;
         }
     };
-    send(&daemon, &files, &peer, &mut interrupt).await
+    send(&daemon, &prepared, &peer, &mut interrupt).await
 }
 
 async fn subscribe_peers(
@@ -169,35 +213,45 @@ fn matches_name(announced: &str, wanted: &str) -> bool {
     !shown.is_empty() && shown == wanted
 }
 
-/// Sends `files` to `peer` and follows the transfer to its end.
+/// Sends to `peer` and follows the transfer to its end.
 async fn send(
     daemon: &DaemonProxy<'_>,
-    files: &[String],
+    prepared: &Prepared,
     peer: &Peer,
     interrupt: &mut Signal,
 ) -> Outcome {
     let streams = async {
         Ok::<_, zbus::Error>((
             daemon.receive_send_accepted().await?,
+            daemon.receive_send_progress().await?,
             daemon.receive_send_declined().await?,
             daemon.receive_send_done().await?,
             daemon.receive_send_failed().await?,
         ))
     };
-    let (mut accepted, mut declined, mut done, mut failed) = match streams.await {
+    let (mut accepted, mut progress, mut declined, mut done, mut failed) = match streams.await {
         Ok(streams) => streams,
         Err(e) => return daemon::failed(&e),
     };
-    let opened = match tuxdrop_common::client::open_files(files) {
-        Ok(opened) => opened,
-        Err(message) => {
-            let _ = daemon.browse(0).await;
-            return fail(Outcome::Failed, &message);
+    let sent = match prepared {
+        Prepared::Files(files) => match tuxdrop_common::client::open_files(files) {
+            Ok(opened) => {
+                daemon
+                    .send(&tuxdrop_common::client::send_args(&opened), &peer.id)
+                    .await
+            }
+            Err(message) => {
+                let _ = daemon.browse(0).await;
+                return fail(Outcome::Failed, &message);
+            }
+        },
+        Prepared::Url(url) => daemon.send_urls(&[url.as_str()], &peer.id).await,
+        Prepared::Text(text) => {
+            daemon
+                .send(&tuxdrop_common::client::send_args(text), &peer.id)
+                .await
         }
     };
-    let sent = daemon
-        .send(&tuxdrop_common::client::send_args(&opened), &peer.id)
-        .await;
     // The transfer doesn't need browsing.
     let _ = daemon.browse(0).await;
     let id = match sent {
@@ -210,6 +264,11 @@ async fn send(
         "{}",
         gettext("Waiting for {name} to accept...").replace("{name}", name)
     );
+    // The progress shows on one line that updates, only in a terminal.
+    let mut line = Line {
+        live: std::io::stderr().is_terminal(),
+        open: false,
+    };
     let mut cancelling = false;
     let cancel_timeout = tokio::time::sleep(Duration::MAX);
     tokio::pin!(cancel_timeout);
@@ -218,14 +277,24 @@ async fn send(
             signal = accepted.next() => match signal {
                 Some(s) if s.args().is_ok_and(|a| a.id == id) => {
                     if !cancelling {
-                        eprintln!("{}", sending_to(name));
+                        line.update(&sending_to(name));
                     }
                 }
                 Some(_) => {}
                 None => return stopped(),
             },
+            signal = progress.next() => match signal {
+                Some(s) => {
+                    let Ok(args) = s.args() else { continue };
+                    if args.id == id && !cancelling && line.live {
+                        line.update(&sending_progress(name, args.sent, args.total));
+                    }
+                }
+                None => return stopped(),
+            },
             signal = declined.next() => match signal {
                 Some(s) if s.args().is_ok_and(|a| a.id == id) => {
+                    line.end();
                     eprintln!("{}", declined_by(name));
                     return Outcome::Declined;
                 }
@@ -234,7 +303,7 @@ async fn send(
             },
             signal = done.next() => match signal {
                 Some(s) if s.args().is_ok_and(|a| a.id == id) => {
-                    eprintln!("{}", gettext("Sent to {name}.").replace("{name}", name));
+                    line.replace(&gettext("Sent to {name}.").replace("{name}", name));
                     return Outcome::Success;
                 }
                 Some(_) => {}
@@ -246,6 +315,7 @@ async fn send(
                     if args.id != id {
                         continue;
                     }
+                    line.end();
                     if cancelling {
                         eprintln!("{}", gettext("Cancelled."));
                         return Outcome::Cancelled;
@@ -263,6 +333,7 @@ async fn send(
                     return Outcome::Cancelled;
                 }
                 cancelling = true;
+                line.end();
                 eprintln!("{}", gettext("Cancelling..."));
                 if let Err(e) = daemon.cancel(id).await {
                     // Most likely the transfer ended meanwhile: its
@@ -274,6 +345,47 @@ async fn send(
                     .reset(tokio::time::Instant::now() + CANCEL_TIMEOUT);
             },
             () = &mut cancel_timeout => return Outcome::Cancelled,
+        }
+    }
+}
+
+/// The line that says how the transfer goes. In a terminal it is written
+/// over as the transfer goes; elsewhere each message is a line of its own.
+struct Line {
+    live: bool,
+    /// A message without its line break is on screen.
+    open: bool,
+}
+
+impl Line {
+    /// Shows `text` in place of the last message, in a terminal.
+    fn update(&mut self, text: &str) {
+        use std::io::Write;
+        if self.live {
+            // Back to the start of the line, which is cleared.
+            eprint!("\r\x1b[K{text}");
+            let _ = std::io::stderr().flush();
+            self.open = true;
+        } else {
+            eprintln!("{text}");
+        }
+    }
+
+    /// Ends the line, so that the next message has its own.
+    fn end(&mut self) {
+        if self.open {
+            eprintln!();
+            self.open = false;
+        }
+    }
+
+    /// Writes `text` over the last message, and ends the line.
+    fn replace(&mut self, text: &str) {
+        if self.open {
+            eprintln!("\r\x1b[K{text}");
+            self.open = false;
+        } else {
+            eprintln!("{text}");
         }
     }
 }
@@ -293,6 +405,15 @@ fn not_found(name: &str) -> String {
 
 fn sending_to(name: &str) -> String {
     gettext("Sending to {name}...").replace("{name}", name)
+}
+
+/// "Sending to X... 42 % (12.3 / 29.1 MB)"
+fn sending_progress(name: &str, sent: u64, total: u64) -> String {
+    format!(
+        "{} {}",
+        sending_to(name),
+        tuxdrop_common::text::progress(sent, total)
+    )
 }
 
 fn declined_by(name: &str) -> String {

@@ -33,11 +33,11 @@ The TuxDrop toggle in Quick Settings makes the computer visible to nearby iPhone
 
 <img src="docs/screenshots/request.png" width="520" alt="A notification asking to accept a file">
 
-Each incoming request shows a notification with the sender's name, what it offers and its size. Nothing is received without an answer. Files go to `~/TuxDrop`, bookmarked in the sidebar of Files.
+Each incoming request shows a notification with the sender's name, what it offers and its size. Nothing is received without an answer, unless "Ask Before Receiving" is turned off in the settings, and then only while visible for 10 minutes. Files go to `~/TuxDrop`, bookmarked in the sidebar of Files.
 
 <img src="docs/screenshots/nautilus.png" width="380" alt="The &quot;Send with TuxDrop&quot; entry in the right-click menu of Files"> <img src="docs/screenshots/picker.png" width="380" alt="The send window listing a nearby iPhone">
 
-To send, right-click files in Files and pick "Send with TuxDrop", then click a device in the window. The same works from the terminal with `tuxdrop send`.
+To send, right-click files in Files and pick "Send with TuxDrop", then click a device in the window, which shows what is sent at its top and the progress. "Send Clipboard", in the menu, sends what was copied last: files copied in Files, a screenshot, a link or a text. The same works from the terminal with `tuxdrop send`.
 
 "TuxDrop Settings", at the bottom of the menu, sets the name nearby devices show and the receive folder. The interface is in English and French.
 
@@ -121,16 +121,18 @@ First turn off "Show in the Files Sidebar" in the settings, which removes TuxDro
 
 On the iPhone or iPad, set AirDrop to "Everyone for 10 Minutes", and keep it unlocked with its screen on.
 
-To receive, turn on the TuxDrop toggle in Quick Settings, then send from the iPhone's share sheet. To send, right-click files in Files and pick "Send with TuxDrop".
+To receive, turn on the TuxDrop toggle in Quick Settings, then send from the iPhone's share sheet. To send, right-click files in Files and pick "Send with TuxDrop", or copy something and pick "Send Clipboard" in the TuxDrop menu. A link opens in the device's browser, and a text arrives as a `.txt` file. To send something copied earlier, a clipboard manager such as [Clipboard Indicator](https://extensions.gnome.org/extension/779/clipboard-indicator/) can put it back in the clipboard first.
 
 From the terminal:
 
 ```bash
-tuxdrop send photo.jpg              # pick a device in a list, then send
-tuxdrop send --to "My iPhone" a.pdf # send without a list, for scripts
-tuxdrop visible --for 30m           # be visible for 30 minutes
-tuxdrop status                      # say whether TuxDrop can work
-tuxdrop --help                      # every command
+tuxdrop send photo.jpg               # pick a device in a list, then send
+tuxdrop send --to "My iPhone" a.pdf  # send without a list, for scripts
+tuxdrop send --url https://gnome.org # send a link, which opens in a browser
+tuxdrop send --text "Hello"          # send a text, as a .txt file
+tuxdrop visible --for 30m            # be visible for 30 minutes
+tuxdrop status                       # say whether TuxDrop can work
+tuxdrop --help                       # every command
 ```
 
 When something doesn't work, the menu's "Help" entry opens the matching section of the [troubleshooting guide](docs/troubleshooting.md).
@@ -141,7 +143,7 @@ When something doesn't work, the menu's "Help" entry opens the matching section 
 - Apple devices must be set to "Everyone for 10 Minutes": "Contacts Only" needs an identity signed by Apple.
 - Only files can be sent, not folders.
 - Photos and videos arrive in the most compatible formats (JPEG, H.264), not as originals (HEIC, HEVC).
-- No transfer progress yet, and transfers run at about 0.5 to 1 MB/s.
+- No progress while receiving yet, only while sending, and transfers run at about 0.5 to 1 MB/s.
 - The daemon that handles data from nearby devices is sandboxed, but some risks remain: see [security](docs/security-model.md).
 
 ## How it works

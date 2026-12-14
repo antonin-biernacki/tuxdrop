@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tuxdrop\n"
 "Report-Msgid-Bugs-To: https://github.com/antonin-biernacki/tuxdrop/issues\n"
-"POT-Creation-Date: 2026-12-14 15:55-0500\n"
+"POT-Creation-Date: 2026-12-14 17:05-0500\n"
 "PO-Revision-Date: 2026-11-30 16:30-0500\n"
 "Last-Translator: Antonin Biernacki\n"
 "Language-Team: French\n"
@@ -35,7 +35,7 @@ msgstr "Annulé. Utilisez --yes pour ne plus avoir la question, ou désactivez l
 msgid "y|yes"
 msgstr "o|oui"
 
-#: cli/src/daemon.rs:117 window/src/backend.rs:277
+#: cli/src/daemon.rs:117 window/src/backend.rs:311
 msgid "The TuxDrop service stopped."
 msgstr "Le service TuxDrop s’est arrêté."
 
@@ -49,25 +49,30 @@ msgstr "Recherche des appareils à proximité pendant {seconds} s..."
 msgid "No device found. {check}"
 msgstr "Aucun appareil trouvé. {check}"
 
-#: cli/src/main.rs:65
+#: cli/src/main.rs:73
 msgid "Don't ask before turning off Wi-Fi"
 msgstr "Ne pas demander avant de couper le Wi-Fi"
 
-#: cli/src/main.rs:73
+#: cli/src/main.rs:81
 msgid "Send files to nearby Apple devices, and receive from them, with TuxDrop"
 msgstr "Envoyer des fichiers aux appareils Apple à proximité, et en recevoir, avec TuxDrop"
 
-#: cli/src/main.rs:77
-msgid "Send files to a nearby device"
-msgstr "Envoyer des fichiers à un appareil à proximité"
+#: cli/src/main.rs:85
+msgid "Send files, a link or a text to a nearby device"
+msgstr "Envoyer des fichiers, un lien ou un texte à un appareil à proximité"
 
-#: cli/src/main.rs:79
+#: cli/src/main.rs:87
 msgid ""
 "Without --to, the devices found are listed as they answer: choose one with\n"
 "the arrow keys and Enter. Ctrl-C cancels.\n"
 "\n"
 "The device has to be unlocked, with its screen on, and AirDrop set to\n"
 "Everyone for 10 Minutes.\n"
+"\n"
+"A link opens in the device's browser. A text goes as a .txt file named after\n"
+"its first words; with --text -, it is read from the standard input, which\n"
+"then needs --to:\n"
+"  wl-paste | tuxdrop send --to \"My iPhone\" --text -\n"
 "\n"
 "Exit status:\n"
 "  0    sent\n"
@@ -83,6 +88,11 @@ msgstr ""
 "L’appareil doit être déverrouillé, écran allumé, avec AirDrop réglé sur\n"
 "« Tout le monde pendant 10 minutes ».\n"
 "\n"
+"Un lien s’ouvre dans le navigateur de l’appareil. Un texte part en fichier .txt\n"
+"nommé d’après ses premiers mots ; avec --text -, il est lu sur l’entrée\n"
+"standard, ce qui demande alors --to :\n"
+"  wl-paste | tuxdrop send --to \"Mon iPhone\" --text -\n"
+"\n"
 "Code de sortie :\n"
 "  0    envoyé\n"
 "  1    échec\n"
@@ -91,19 +101,27 @@ msgstr ""
 "  4    aucun appareil nommé NAME trouvé (avec --to)\n"
 "  130  annulé"
 
-#: cli/src/main.rs:100
+#: cli/src/main.rs:113
 msgid "Send to the device called exactly NAME, case included, without a list"
 msgstr "Envoyer à l’appareil nommé exactement NAME, majuscules comprises, sans liste"
 
-#: cli/src/main.rs:105
+#: cli/src/main.rs:118
 msgid "The files to send. Folders can't be sent yet"
 msgstr "Les fichiers à envoyer. Les dossiers ne peuvent pas encore être envoyés"
 
-#: cli/src/main.rs:113
+#: cli/src/main.rs:122
+msgid "Send a web link (http or https) instead of files"
+msgstr "Envoyer un lien web (http ou https) au lieu de fichiers"
+
+#: cli/src/main.rs:126
+msgid "Send a text, as a .txt file; - reads it from the standard input"
+msgstr "Envoyer un texte, en fichier .txt ; - le lit sur l’entrée standard"
+
+#: cli/src/main.rs:134
 msgid "List the devices nearby, by the name --to expects"
 msgstr "Lister les appareils à proximité, sous le nom qu’attend --to"
 
-#: cli/src/main.rs:115
+#: cli/src/main.rs:136
 msgid ""
 "Looks for 10 seconds. Each device shows once, by its name, then its kind in\n"
 "brackets when known. Ctrl-C stops early."
@@ -111,15 +129,15 @@ msgstr ""
 "Cherche pendant 10 secondes. Chaque appareil s’affiche une fois, par son\n"
 "nom, puis son type entre parenthèses s’il est connu. Ctrl-C arrête avant."
 
-#: cli/src/main.rs:123
+#: cli/src/main.rs:144
 msgid "Say whether TuxDrop can work, and whether this computer is visible"
 msgstr "Dire si TuxDrop peut fonctionner, et si cet ordinateur est visible"
 
-#: cli/src/main.rs:129
+#: cli/src/main.rs:150
 msgid "Become visible to nearby devices, so that they can send here"
 msgstr "Devenir visible des appareils à proximité, pour qu’ils puissent envoyer ici"
 
-#: cli/src/main.rs:132
+#: cli/src/main.rs:153
 msgid ""
 "Visible for 10 minutes by default, as in the Quick Settings menu. Incoming\n"
 "requests show as notifications. Running it again while visible only changes\n"
@@ -129,47 +147,47 @@ msgstr ""
 "Les demandes reçues s’affichent en notifications. La relancer pendant que\n"
 "l’ordinateur est visible change seulement l’heure de fin."
 
-#: cli/src/main.rs:142
+#: cli/src/main.rs:163
 msgid "Stay visible for DURATION, such as 90s, 10m or 1h"
 msgstr "Rester visible pendant DURATION, par exemple 90s, 10m ou 1h"
 
-#: cli/src/main.rs:144
+#: cli/src/main.rs:165
 msgid "Stay visible until tuxdrop stop"
 msgstr "Rester visible jusqu’à tuxdrop stop"
 
-#: cli/src/main.rs:149
+#: cli/src/main.rs:170
 msgid "Stop being visible"
 msgstr "Ne plus être visible"
 
-#: cli/src/main.rs:155
+#: cli/src/main.rs:176
 msgid "Print this message or the help of the given subcommand(s)"
 msgstr "Afficher ce message ou l’aide des sous-commandes indiquées"
 
-#: cli/src/main.rs:165
+#: cli/src/main.rs:186
 msgid "Usage:"
 msgstr "Utilisation :"
 
-#: cli/src/main.rs:168
+#: cli/src/main.rs:189
 msgid "Commands:"
 msgstr "Commandes :"
 
-#: cli/src/main.rs:171
+#: cli/src/main.rs:192
 msgid "Arguments:"
 msgstr "Arguments :"
 
-#: cli/src/main.rs:173
+#: cli/src/main.rs:194
 msgid "Options:"
 msgstr "Options :"
 
-#: cli/src/main.rs:179
+#: cli/src/main.rs:200
 msgid "Print help"
 msgstr "Afficher l’aide"
 
-#: cli/src/main.rs:187
+#: cli/src/main.rs:208
 msgid "Print version"
 msgstr "Afficher la version"
 
-#: cli/src/picker.rs:38 window/src/backend.rs:32
+#: cli/src/picker.rs:38 window/src/backend.rs:34
 msgid "Unnamed device"
 msgstr "Appareil sans nom"
 
@@ -198,61 +216,65 @@ msgstr "Envoi à {name}."
 msgid "Cancelled."
 msgstr "Annulé."
 
-#: cli/src/send.rs:38
+#: cli/src/send.rs:70
+msgid "The standard input is not text in UTF-8."
+msgstr "L’entrée standard n’est pas du texte en UTF-8."
+
+#: cli/src/send.rs:82
 msgid "No terminal to choose a device in: use --to NAME."
 msgstr "Pas de terminal pour choisir un appareil : utilisez --to NAME."
 
-#: cli/src/send.rs:125
+#: cli/src/send.rs:169
 #, rust-format
 msgid "Looking for {name}..."
 msgstr "Recherche de {name}..."
 
-#: cli/src/send.rs:211
+#: cli/src/send.rs:265
 #, rust-format
 msgid "Waiting for {name} to accept..."
 msgstr "En attente de l’accord de {name}..."
 
-#: cli/src/send.rs:284
+#: cli/src/send.rs:396
 #, rust-format
 msgid "Several devices are called {name}: run the command without --to to choose one in the list."
 msgstr "Plusieurs appareils s’appellent {name} : lancez la commande sans --to pour en choisir un dans la liste."
 
-#: cli/src/send.rs:289
+#: cli/src/send.rs:401
 #, rust-format
 msgid "No device called {name} was found. {check}"
 msgstr "Aucun appareil nommé {name} trouvé. {check}"
 
-#: cli/src/send.rs:295
+#: cli/src/send.rs:407
 #, rust-format
 msgid "Sending to {name}..."
 msgstr "Envoi à {name}..."
 
-#: cli/src/send.rs:299
+#: cli/src/send.rs:420
 #, rust-format
 msgid "{name} declined."
 msgstr "{name} a refusé."
 
-#: cli/src/send.rs:303
+#: cli/src/send.rs:424
 #, rust-format
 msgid "Not sent: {reason}"
 msgstr "Non envoyé : {reason}"
 
-#: cli/src/send.rs:316
+#: cli/src/send.rs:437
 #, rust-format
 msgid "{file}: no such file or folder."
 msgstr "{file} : fichier ou dossier introuvable."
 
-#: cli/src/send.rs:321 common/src/client.rs:238 window/src/main.rs:183
+#: cli/src/send.rs:442 common/src/client.rs:245 window/src/outgoing.rs:228
 #, rust-format
 msgid "{name} is a folder. Folders can't be sent yet: send the files in it."
 msgstr "{name} est un dossier. Les dossiers ne peuvent pas encore être envoyés : envoyez les fichiers qu’il contient."
 
-#: cli/src/send.rs:327 common/src/client.rs:243 window/src/main.rs:189
+#: cli/src/send.rs:448 common/src/client.rs:250 window/src/outgoing.rs:234
 #, rust-format
 msgid "{name} is not a file."
 msgstr "{name} n’est pas un fichier."
 
-#: cli/src/send.rs:333
+#: cli/src/send.rs:454
 #, rust-format
 msgid "{file}: the name is not valid UTF-8."
 msgstr "{file} : le nom n’est pas en UTF-8 valide."
@@ -330,16 +352,16 @@ msgstr "Le service Bluetooth n’est pas lancé. TuxDrop en a besoin pour cherch
 msgid "Bluetooth is blocked by a switch or a key on this computer. Unblock it to look for devices and send."
 msgstr "Le Bluetooth est bloqué par un interrupteur ou une touche de cet ordinateur. Débloquez-le pour chercher des appareils et envoyer."
 
-#: common/src/client.rs:147
+#: common/src/client.rs:154
 msgid "Check that the device is unlocked, with its screen on, and that AirDrop is set to Everyone for 10 Minutes."
 msgstr "Vérifiez que l’appareil est déverrouillé, écran allumé, et qu’AirDrop est réglé sur « Tout le monde pendant 10 minutes »."
 
-#: common/src/client.rs:201 window/src/main.rs:192
+#: common/src/client.rs:208 window/src/outgoing.rs:237
 #, rust-format
 msgid "{file} has a name that can't be sent."
 msgstr "{file} a un nom qui ne peut pas être envoyé."
 
-#: common/src/client.rs:229
+#: common/src/client.rs:236
 #, rust-format
 msgid "{count} files are too many to send at once: send at most {max} at a time."
 msgstr "{count} fichiers, c’est trop pour un seul envoi : envoyez-en {max} au plus à la fois."
@@ -376,7 +398,41 @@ msgstr "TuxDrop ne peut pas fonctionner sur ce réseau Wi-Fi. Essayez un autre r
 msgid "TuxDrop needs a little setup on this computer."
 msgstr "TuxDrop a besoin d’un peu de configuration sur cet ordinateur."
 
-#: common/src/wifi.rs:16 shell-extension/visibility.js:56
+#: common/src/share.rs:28
+#, rust-format
+msgid "{url} is not a web link: it has to start with http:// or https://."
+msgstr "{url} n’est pas un lien web : il doit commencer par http:// ou https://."
+
+#: common/src/share.rs:32
+#, rust-format
+msgid "The link is longer than {max} bytes."
+msgstr "Le lien dépasse {max} octets."
+
+#: common/src/share.rs:96
+msgid "Text"
+msgstr "Texte"
+
+#: common/src/share.rs:106
+msgid "The text is empty."
+msgstr "Le texte est vide."
+
+#: common/src/share.rs:118
+#, rust-format
+msgid "Can't keep what is sent in memory: {error}"
+msgstr "Impossible de garder en mémoire ce qui est envoyé : {error}"
+
+#: common/src/share.rs:132
+#, rust-format
+msgid "The text is longer than {max}."
+msgstr "Le texte dépasse {max}."
+
+#. TRANSLATORS: "42 % (12.3 MB / 29.1 MB)"
+#: common/src/text.rs:53
+#, rust-format
+msgid "{percent} % ({sent} / {total})"
+msgstr "{percent} % ({sent} / {total})"
+
+#: common/src/wifi.rs:16 shell-extension/visibility.js:58
 #: shell-extension/wifiDialog.js:23
 msgid "Your Wi-Fi turns off while TuxDrop is visible, and comes back afterwards."
 msgstr "Votre Wi-Fi est coupé tant que TuxDrop est visible, puis revient."
@@ -422,16 +478,16 @@ msgstr "owlyd n’a pas répondu : {error}"
 msgid "owlyd's report can't be read: {error}"
 msgstr "Le rapport d’owlyd est illisible : {error}"
 
-#: daemon/src/dbus.rs:76
+#: daemon/src/dbus.rs:78
 msgid "Stopped while starting."
 msgstr "Arrêté pendant le démarrage."
 
-#: daemon/src/dbus.rs:173
+#: daemon/src/dbus.rs:188
 #, rust-format
 msgid "No transfer {id} is running."
 msgstr "Aucun transfert {id} en cours."
 
-#: daemon/src/dbus.rs:185
+#: daemon/src/dbus.rs:200
 #, rust-format
 msgid "No request {id} is waiting for an answer."
 msgstr "Aucune demande {id} n’attend de réponse."
@@ -490,25 +546,34 @@ msgstr "TuxDrop redémarre pour utiliser le nouveau dossier de réception. Rées
 msgid "owlyd can't be reached ({error}). Is owly installed?"
 msgstr "Impossible de joindre owlyd ({error}). owly est-il installé ?"
 
-#: daemon/src/send.rs:146
+#: daemon/src/send.rs:189
 msgid "Too many transfers are running: wait for one to end."
 msgstr "Trop d’envois sont en cours : attendez qu’un se termine."
 
-#: daemon/src/send.rs:152
+#: daemon/src/send.rs:195
 #, rust-format
 msgid "No receiver {id} was found: browse first."
 msgstr "Aucun destinataire {id} trouvé : lancez d’abord une recherche."
 
-#: daemon/src/send.rs:316
+#: daemon/src/send.rs:381
 msgid "The receiver does not list this computer."
 msgstr "Le destinataire ne voit pas cet ordinateur."
 
-#: daemon/src/send.rs:323
+#: daemon/src/send.rs:388
 #, rust-format
 msgid "The receiver did not answer within {seconds} s: is it unlocked, with AirDrop on?"
 msgstr "Le destinataire n’a pas répondu en {seconds} s : est-il déverrouillé, avec AirDrop activé ?"
 
-#: daemon/src/send.rs:343
+#: daemon/src/send.rs:406
+msgid "No link to send."
+msgstr "Aucun lien à envoyer."
+
+#: daemon/src/send.rs:410
+#, rust-format
+msgid "At most {max} links can be sent at once."
+msgstr "{max} liens au plus peuvent être envoyés à la fois."
+
+#: daemon/src/send.rs:424
 msgid "No file to send."
 msgstr "Aucun fichier à envoyer."
 
@@ -533,14 +598,18 @@ msgstr "Le dossier de réception a été renommé ou déplacé. TuxDrop redémar
 msgid "Cannot receive on {interface}: {error}"
 msgstr "Impossible de recevoir sur {interface} : {error}"
 
-#: data/window.desktop.in:3 nautilus/tuxdrop.py.in:30 window/src/main.rs:211
-#: window/src/picker.rs:159 window/src/picker.rs:167
+#: data/window.desktop.in:3 nautilus/tuxdrop.py.in:30 window/src/main.rs:243
+#: window/src/picker.rs:227
 msgid "Send with TuxDrop"
 msgstr "Envoyer avec TuxDrop"
 
 #: data/window.desktop.in:4
 msgid "Send files to nearby Apple devices"
 msgstr "Envoyer des fichiers aux appareils Apple à proximité"
+
+#: data/window.desktop.in:14 shell-extension/visibility.js:74
+msgid "Send Clipboard"
+msgstr "Envoyer le presse-papiers"
 
 #: shell-extension/compat.js:21
 msgid "Not working"
@@ -611,8 +680,8 @@ msgstr[1] "%d fichiers"
 msgid "Files go to the TuxDrop folder"
 msgstr "Les fichiers vont dans le dossier TuxDrop"
 
-#: shell-extension/notifications.js:167 shell-extension/visibility.js:34
-#: shell-extension/visibility.js:45
+#: shell-extension/notifications.js:167 shell-extension/visibility.js:36
+#: shell-extension/visibility.js:47
 msgid "TuxDrop"
 msgstr "TuxDrop"
 
@@ -683,7 +752,7 @@ msgstr "La réception depuis %s a échoué"
 msgid "Receiving failed"
 msgstr "La réception a échoué"
 
-#: shell-extension/notifications.js:334 shell-extension/visibility.js:180
+#: shell-extension/notifications.js:334 shell-extension/visibility.js:191
 #, javascript-format
 msgid "TuxDrop cannot open %s"
 msgstr "TuxDrop ne peut pas ouvrir %s"
@@ -887,7 +956,7 @@ msgstr "Canal"
 msgid "AirDrop Channels"
 msgstr "Canaux AirDrop"
 
-#: shell-extension/prefs.js:705 shell-extension/visibility.js:52
+#: shell-extension/prefs.js:705 shell-extension/visibility.js:54
 msgid "Compatible Adapters"
 msgstr "Adaptateurs compatibles"
 
@@ -936,7 +1005,7 @@ msgid "While TuxDrop is visible for 10 minutes or less, any device nearby can se
 msgstr "Tant que TuxDrop est visible 10 minutes ou moins, n’importe quel appareil à proximité peut vous envoyer des fichiers sans que vous les acceptiez."
 
 #: shell-extension/prefs.js:777 shell-extension/wifiDialog.js:28
-#: window/src/picker.rs:137 window/src/picker.rs:431
+#: window/src/picker.rs:146 window/src/picker.rs:555
 msgid "Cancel"
 msgstr "Annuler"
 
@@ -960,197 +1029,249 @@ msgstr "Prévenir avant de couper le Wi-Fi"
 msgid "When becoming visible turns off the Wi-Fi connection that is up"
 msgstr "Quand devenir visible coupe la connexion Wi-Fi active"
 
-#: shell-extension/visibility.js:26
+#: shell-extension/visibility.js:28
 msgid "Visible for 10 Minutes"
 msgstr "Visible pendant 10 minutes"
 
-#: shell-extension/visibility.js:27
+#: shell-extension/visibility.js:29
 msgid "Visible Until Turned Off"
 msgstr "Visible jusqu’à l’arrêt"
 
-#: shell-extension/visibility.js:45
+#: shell-extension/visibility.js:47
 msgid "Receive files from nearby Apple devices"
 msgstr "Recevoir des fichiers des appareils Apple à proximité"
 
-#: shell-extension/visibility.js:51 window/src/picker.rs:129
+#: shell-extension/visibility.js:53 window/src/picker.rs:137
 msgid "Help"
 msgstr "Aide"
 
-#: shell-extension/visibility.js:67
+#: shell-extension/visibility.js:69
 msgid "Accepting without asking"
 msgstr "Accepte sans demander"
 
-#: shell-extension/visibility.js:71
-msgid "Open the Receive Folder"
-msgstr "Ouvrir le dossier de réception"
-
-#: shell-extension/visibility.js:73
+#: shell-extension/visibility.js:80
 msgid "TuxDrop Settings"
 msgstr "Paramètres de TuxDrop"
 
-#: shell-extension/visibility.js:151
+#: shell-extension/visibility.js:158
 msgid "TuxDrop could not become visible"
 msgstr "TuxDrop n’a pas pu devenir visible"
 
-#: shell-extension/visibility.js:159
+#: shell-extension/visibility.js:166
 msgid "TuxDrop could not stop"
 msgstr "TuxDrop n’a pas pu s’arrêter"
 
-#: shell-extension/visibility.js:240
+#: shell-extension/visibility.js:180
+msgid "TuxDrop cannot send the clipboard"
+msgstr "TuxDrop ne peut pas envoyer le presse-papiers"
+
+#: shell-extension/visibility.js:180
+msgid "The send window is not installed."
+msgstr "La fenêtre d’envoi n’est pas installée."
+
+#: shell-extension/visibility.js:251
 msgid "Starting..."
 msgstr "Démarrage..."
 
-#: shell-extension/visibility.js:243
+#: shell-extension/visibility.js:254
 msgid "Stopping..."
 msgstr "Arrêt..."
 
-#: shell-extension/visibility.js:252
+#: shell-extension/visibility.js:263
 msgid "Turns Wi-Fi off"
 msgstr "Coupe le Wi-Fi"
 
-#: shell-extension/visibility.js:261
+#: shell-extension/visibility.js:272
 msgid "Until turned off"
 msgstr "Jusqu’à l’arrêt"
 
-#: shell-extension/visibility.js:264
+#: shell-extension/visibility.js:275
 msgid "Less than a minute left"
 msgstr "Moins d’une minute restante"
 
-#: shell-extension/visibility.js:266
+#: shell-extension/visibility.js:277
 #, javascript-format
 msgid "%d minute left"
 msgid_plural "%d minutes left"
 msgstr[0] "%d minute restante"
 msgstr[1] "%d minutes restantes"
 
-#: shell-extension/wifiDialog.js:21 window/src/picker.rs:423
+#: shell-extension/wifiDialog.js:21 window/src/picker.rs:547
 msgid "Turn Off Wi-Fi?"
 msgstr "Couper le Wi-Fi ?"
 
-#: shell-extension/wifiDialog.js:25 window/src/picker.rs:426
+#: shell-extension/wifiDialog.js:25 window/src/picker.rs:550
 msgid "Don't ask again"
 msgstr "Ne plus demander"
 
-#: shell-extension/wifiDialog.js:33 window/src/picker.rs:432
+#: shell-extension/wifiDialog.js:33 window/src/picker.rs:556
 msgid "Turn Off Wi-Fi"
 msgstr "Couper le Wi-Fi"
 
-#: window/src/main.rs:96
-#, rust-format
-msgid "{n} item"
-msgid_plural "{n} items"
-msgstr[0] "{n} élément"
-msgstr[1] "{n} éléments"
+#: window/src/main.rs:59
+msgid "Send what the clipboard holds"
+msgstr "Envoyer le contenu du presse-papiers"
 
-#: window/src/main.rs:147
+#: window/src/main.rs:211
 msgid "Choose Files to Send"
 msgstr "Choisir les fichiers à envoyer"
 
-#: window/src/main.rs:148
+#: window/src/main.rs:212
 msgid "Choose"
 msgstr "Choisir"
 
-#: window/src/main.rs:177
+#: window/src/main.rs:235 window/src/picker.rs:142
+msgid "Can't Send"
+msgstr "Envoi impossible"
+
+#: window/src/outgoing.rs:42 window/src/outgoing.rs:98
+msgid "Image"
+msgstr "Image"
+
+#: window/src/outgoing.rs:53
+msgid "Reading the clipboard..."
+msgstr "Lecture du presse-papiers..."
+
+#: window/src/outgoing.rs:76
+#, rust-format
+msgid "{n} file ({size})"
+msgid_plural "{n} files ({size})"
+msgstr[0] "{n} fichier ({size})"
+msgstr[1] "{n} fichiers ({size})"
+
+#: window/src/outgoing.rs:88
+msgid "Link"
+msgstr "Lien"
+
+#: window/src/outgoing.rs:94
+#, rust-format
+msgid "Text, sent as {name}"
+msgstr "Texte, envoyé sous le nom {name}"
+
+#: window/src/outgoing.rs:100
+#, rust-format
+msgid "{width} x {height}, sent as {name}"
+msgstr "{width} x {height}, envoyée sous le nom {name}"
+
+#: window/src/outgoing.rs:130
+#, rust-format
+msgid "The clipboard can't be read: {error}"
+msgstr "Le presse-papiers est illisible : {error}"
+
+#: window/src/outgoing.rs:169
+msgid "The clipboard is empty."
+msgstr "Le presse-papiers est vide."
+
+#: window/src/outgoing.rs:222
 #, rust-format
 msgid "{file} is not on this computer. Only local files can be sent."
 msgstr "{file} n’est pas sur cet ordinateur. Seuls les fichiers locaux peuvent être envoyés."
 
-#: window/src/main.rs:203 window/src/picker.rs:133
-msgid "Can't Send"
-msgstr "Envoi impossible"
-
-#: window/src/picker.rs:22
+#: window/src/picker.rs:23
 msgid "Looking for nearby devices. Keep the device unlocked and close by."
 msgstr "Recherche des appareils à proximité. Gardez l’appareil déverrouillé et tout près."
 
-#: window/src/picker.rs:81
+#: window/src/picker.rs:89
 msgid "Looking for Devices"
 msgstr "Recherche d’appareils"
 
-#: window/src/picker.rs:97
+#: window/src/picker.rs:105
 msgid "Looking for more devices"
 msgstr "Recherche d’autres appareils"
 
-#: window/src/picker.rs:111 window/src/picker.rs:144 window/src/picker.rs:496
+#: window/src/picker.rs:119 window/src/picker.rs:172 window/src/picker.rs:620
 msgid "Choose a Device"
 msgstr "Choisir un appareil"
 
-#: window/src/picker.rs:127
+#: window/src/picker.rs:135
 msgid "Try Again"
 msgstr "Réessayer"
 
-#: window/src/picker.rs:146
+#: window/src/picker.rs:174
 msgid "Close"
 msgstr "Fermer"
 
-#: window/src/picker.rs:253
+#: window/src/picker.rs:206
+msgid "To Send"
+msgstr "À envoyer"
+
+#: window/src/picker.rs:317
 #, rust-format
 msgid "Sending to {name}"
 msgstr "Envoi à {name}"
 
-#: window/src/picker.rs:264
+#: window/src/picker.rs:342
 msgid "Declined"
 msgstr "Refusé"
 
-#: window/src/picker.rs:265
+#: window/src/picker.rs:343
 #, rust-format
 msgid "{name} declined, or didn't answer in time."
 msgstr "{name} a refusé, ou n’a pas répondu à temps."
 
-#: window/src/picker.rs:273
+#: window/src/picker.rs:351
 msgid "Sent"
 msgstr "Envoyé"
 
-#: window/src/picker.rs:274
+#: window/src/picker.rs:352
 #, rust-format
 msgid "Sent to {name}."
 msgstr "Envoyé à {name}."
 
-#: window/src/picker.rs:280
+#: window/src/picker.rs:358
 msgid "Cancelled"
 msgstr "Annulé"
 
-#: window/src/picker.rs:284
+#: window/src/picker.rs:362
 msgid "Not Sent"
 msgstr "Non envoyé"
 
-#: window/src/picker.rs:343
+#: window/src/picker.rs:421
 #, rust-format
 msgid "Waiting for {name}"
 msgstr "En attente de {name}"
 
-#: window/src/picker.rs:345
+#: window/src/picker.rs:423
 msgid "The device has to accept the files."
 msgstr "L’appareil doit accepter les fichiers."
 
-#: window/src/picker.rs:371
+#: window/src/picker.rs:495
 msgid "Cancelling..."
 msgstr "Annulation..."
 
-#: window/src/picker.rs:409
+#: window/src/picker.rs:533
 #, rust-format
 msgid "No device yet. {check}"
 msgstr "Aucun appareil pour l’instant. {check}"
 
-#: window/src/picker.rs:457
+#: window/src/picker.rs:581
 msgid "Cancel Sending?"
 msgstr "Annuler l’envoi ?"
 
-#: window/src/picker.rs:458
+#: window/src/picker.rs:582
 msgid "Closing the window stops the transfer."
 msgstr "Fermer la fenêtre arrête le transfert."
 
-#: window/src/picker.rs:461
+#: window/src/picker.rs:585
 msgid "Keep Sending"
 msgstr "Continuer l’envoi"
 
-#: window/src/picker.rs:462
+#: window/src/picker.rs:586
 msgid "Cancel Sending"
 msgstr "Annuler l’envoi"
 
-#: window/src/picker.rs:494
+#: window/src/picker.rs:618
 msgid "Send to Another Device"
 msgstr "Envoyer à un autre appareil"
+
+#~ msgid "Open the Receive Folder"
+#~ msgstr "Ouvrir le dossier de réception"
+
+#, rust-format
+#~ msgid "{n} item"
+#~ msgid_plural "{n} items"
+#~ msgstr[0] "{n} élément"
+#~ msgstr[1] "{n} éléments"
 
 #~ msgid "Open Folder"
 #~ msgstr "Ouvrir le dossier"

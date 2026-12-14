@@ -14,6 +14,7 @@ use tuxdrop_common::compat::Blocker;
 use tuxdrop_common::i18n::{gettext, n_};
 
 use crate::backend::{Command, Event, Peer};
+use crate::outgoing::Outgoing;
 
 /// When to remind what the device needs, if none answered.
 const HINT_AFTER: Duration = Duration::from_secs(10);
@@ -44,12 +45,19 @@ pub struct Picker {
     retry: gtk::Button,
     help_url: RefCell<Option<String>>,
     transfer: adw::StatusPage,
+    /// While the receiver has to accept.
+    spinner: adw::Spinner,
+    /// Once it accepted: the bar, and under it how far it is.
+    bar: gtk::ProgressBar,
+    sent: gtk::Label,
+    progress: gtk::Box,
     cancel: gtk::Button,
     outcome: adw::StatusPage,
     again: gtk::Button,
-    title: adw::WindowTitle,
-    /// The files to send, absolute paths.
-    files: RefCell<Vec<String>>,
+    /// Holds the card that shows what is sent.
+    card: gtk::ListBox,
+    /// What to send.
+    outgoing: RefCell<Outgoing>,
     commands: Sender<Command>,
     stage: Cell<Stage>,
     /// The receiver's name, ready to show.
@@ -72,11 +80,11 @@ static SENT: std::sync::LazyLock<String> =
 impl Picker {
     pub fn new(
         app: &adw::Application,
-        files: Vec<String>,
-        subtitle: &str,
+        outgoing: Outgoing,
         commands: Sender<Command>,
     ) -> Rc<Picker> {
         let searching = adw::StatusPage::builder()
+            .css_classes(["compact"])
             .icon_name(SYMBOLIC.as_str())
             .title(gettext("Looking for Devices"))
             .description(gettext(LOOKING))
@@ -129,14 +137,34 @@ impl Picker {
         let help = pill(&gettext("Help"));
         let problem_box = column_of(&[retry.clone().upcast(), help.clone().upcast()]);
         let problem = adw::StatusPage::builder()
+            .css_classes(["compact"])
             .icon_name("dialog-warning-symbolic")
             .title(gettext("Can't Send"))
             .child(&problem_box)
             .build();
 
         let cancel = pill(&gettext("Cancel"));
-        let transfer_box = column_of(&[spinner().upcast(), cancel.clone().upcast()]);
+        let waiting = spinner();
+        let bar = gtk::ProgressBar::builder()
+            .width_request(240)
+            .halign(gtk::Align::Center)
+            .build();
+        let sent = gtk::Label::builder().css_classes(["body"]).build();
+        // Closer to each other than to the button.
+        let progress = gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .spacing(6)
+            .visible(false)
+            .build();
+        progress.append(&bar);
+        progress.append(&sent);
+        let transfer_box = column_of(&[
+            waiting.clone().upcast(),
+            progress.clone().upcast(),
+            cancel.clone().upcast(),
+        ]);
         let transfer = adw::StatusPage::builder()
+            .css_classes(["compact"])
             .icon_name(SYMBOLIC.as_str())
             .child(&transfer_box)
             .build();
@@ -145,7 +173,10 @@ impl Picker {
         again.add_css_class("suggested-action");
         let close = pill(&gettext("Close"));
         let outcome_box = column_of(&[again.clone().upcast(), close.clone().upcast()]);
-        let outcome = adw::StatusPage::builder().child(&outcome_box).build();
+        let outcome = adw::StatusPage::builder()
+            .css_classes(["compact"])
+            .child(&outcome_box)
+            .build();
 
         let stack = gtk::Stack::builder()
             .transition_type(gtk::StackTransitionType::Crossfade)
@@ -156,11 +187,40 @@ impl Picker {
         stack.add_named(&transfer, Some("transfer"));
         stack.add_named(&outcome, Some("outcome"));
 
-        let title = adw::WindowTitle::new(&gettext("Send with TuxDrop"), subtitle);
-        let header = adw::HeaderBar::builder().title_widget(&title).build();
+        // What is sent, above every page, so that it is seen before a
+        // device is chosen.
+        let card = gtk::ListBox::builder()
+            .selection_mode(gtk::SelectionMode::None)
+            .css_classes(["boxed-list"])
+            .build();
+        card.append(&outgoing.row());
+        let top = gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .spacing(12)
+            .margin_top(24)
+            .margin_start(12)
+            .margin_end(12)
+            .build();
+        top.append(
+            &gtk::Label::builder()
+                .label(gettext("To Send"))
+                .halign(gtk::Align::Start)
+                .css_classes(["heading"])
+                .build(),
+        );
+        top.append(&card);
+        let top = adw::Clamp::builder().maximum_size(480).child(&top).build();
+        stack.set_vexpand(true);
+        let body = gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .build();
+        body.append(&top);
+        body.append(&stack);
+
+        let header = adw::HeaderBar::new();
         let content = adw::ToolbarView::new();
         content.add_top_bar(&header);
-        content.set_content(Some(&stack));
+        content.set_content(Some(&body));
 
         let window = adw::ApplicationWindow::builder()
             .application(app)
@@ -181,11 +241,15 @@ impl Picker {
             retry,
             help_url: RefCell::default(),
             transfer,
+            spinner: waiting,
+            bar,
+            sent,
+            progress,
             cancel,
             outcome,
             again,
-            title,
-            files: RefCell::new(files),
+            card,
+            outgoing: RefCell::new(outgoing),
             commands,
             stage: Cell::new(Stage::Picking),
             receiver: RefCell::default(),
@@ -252,10 +316,24 @@ impl Picker {
                 self.transfer.set_title(
                     &gettext("Sending to {name}").replace("{name}", &self.receiver.borrow()),
                 );
+                self.spinner.set_visible(false);
+                self.bar.set_fraction(0.0);
+                self.sent.set_label("");
+                self.progress.set_visible(true);
                 // A cancel asked meanwhile is still under way.
                 if !self.cancelling.get() {
                     self.transfer.set_description(None);
                 }
+            }
+            Event::Progress { sent, total } => {
+                if self.stage.get() != Stage::Sending || total == 0 {
+                    return;
+                }
+                #[allow(clippy::cast_precision_loss)]
+                self.bar
+                    .set_fraction((sent.min(total) as f64) / (total as f64));
+                self.sent
+                    .set_label(&tuxdrop_common::text::progress(sent, total));
             }
             Event::Declined => {
                 let name = self.receiver.borrow().clone();
@@ -329,32 +407,78 @@ impl Picker {
     }
 
     fn send(&self, id: &str, name: &str) {
-        if self.stage.get() != Stage::Picking {
+        if self.stage.get() != Stage::Picking || !self.outgoing.borrow().ready() {
             return;
         }
         self.stage.set(Stage::Waiting);
         self.cancelling.set(false);
         *self.receiver.borrow_mut() = name.to_owned();
         let _ = self.commands.try_send(Command::Send {
-            files: self.files.borrow().clone(),
+            what: self.outgoing.borrow().clone(),
             receiver: id.to_owned(),
         });
         self.transfer
             .set_title(&gettext("Waiting for {name}").replace("{name}", name));
         self.transfer
             .set_description(Some(&gettext("The device has to accept the files.")));
+        self.spinner.set_visible(true);
+        self.progress.set_visible(false);
         self.cancel.set_sensitive(true);
         self.stack.set_visible_child_name("transfer");
     }
 
-    /// Takes other files to send, opened while the window is open. False
-    /// during a transfer, which keeps its files.
-    pub fn replace_files(&self, files: Vec<String>, subtitle: &str) -> bool {
+    /// Reads the clipboard once the window has the focus, and shows what it
+    /// holds. `refused` is called with why, when there is nothing to send.
+    pub fn read_clipboard(self: &Rc<Self>, refused: impl Fn(&str) + 'static) {
+        let refused = Rc::new(refused);
+        let read = {
+            let weak = Rc::downgrade(self);
+            move || {
+                let (weak, refused) = (weak.clone(), refused.clone());
+                glib::spawn_future_local(async move {
+                    let Some(picker) = weak.upgrade() else { return };
+                    let clipboard = picker.window.clipboard();
+                    match Outgoing::from_clipboard(&clipboard).await {
+                        Ok(outgoing) => {
+                            picker.replace(outgoing);
+                        }
+                        Err(message) => {
+                            picker.window.close();
+                            refused(&message);
+                        }
+                    }
+                });
+            }
+        };
+        if self.window.is_active() {
+            read();
+            return;
+        }
+        // Once only: the focus comes and goes.
+        let handler: Rc<RefCell<Option<glib::SignalHandlerId>>> = Rc::default();
+        let id = {
+            let handler = handler.clone();
+            self.window.connect_is_active_notify(move |window| {
+                if window.is_active()
+                    && let Some(id) = handler.borrow_mut().take()
+                {
+                    window.disconnect(id);
+                    read();
+                }
+            })
+        };
+        *handler.borrow_mut() = Some(id);
+    }
+
+    /// Takes something else to send, given while the window is open.
+    /// False during a transfer, which keeps what it sends.
+    pub fn replace(&self, outgoing: Outgoing) -> bool {
         if matches!(self.stage.get(), Stage::Waiting | Stage::Sending) {
             return false;
         }
-        *self.files.borrow_mut() = files;
-        self.title.set_subtitle(subtitle);
+        self.card.remove_all();
+        self.card.append(&outgoing.row());
+        *self.outgoing.borrow_mut() = outgoing;
         if self.stack.visible_child_name().as_deref() == Some("outcome") {
             self.pick_again();
         }

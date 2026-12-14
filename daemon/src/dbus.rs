@@ -57,6 +57,8 @@ pub enum Error {
     UnknownPeer(String),
     /// No file, a relative path, or a file that can't be read.
     InvalidFiles(String),
+    /// No link, too many, or one that isn't an `http` or `https` link.
+    InvalidUrls(String),
     /// No transfer with this id is running.
     UnknownTransfer(String),
     /// Something else failed.
@@ -94,6 +96,7 @@ impl From<SendError> for Error {
             SendError::TooMany(m) => Error::Busy(m),
             SendError::UnknownPeer(m) => Error::UnknownPeer(m),
             SendError::InvalidFiles(m) => Error::InvalidFiles(m),
+            SendError::InvalidUrls(m) => Error::InvalidUrls(m),
             SendError::Bluetooth(e) => Error::NoBluetooth(e.to_string()),
             SendError::Radio(e) => e.into(),
             SendError::Failed(m) => Error::Failed(m),
@@ -156,6 +159,18 @@ impl Daemon {
             .map(|(name, fd)| (name, std::os::fd::OwnedFd::from(fd)))
             .collect();
         Ok(self.sending.send(&client, files, receiver).await?)
+    }
+
+    /// Sends web links (`http`, `https`, at most 16) to `receiver`, as
+    /// `Send` does files. They open in the receiver's browser.
+    async fn send_urls(
+        &self,
+        #[zbus(header)] header: zbus::message::Header<'_>,
+        urls: Vec<String>,
+        receiver: &str,
+    ) -> Result<u64, Error> {
+        let client = header.sender().map(|s| s.to_string()).unwrap_or_default();
+        Ok(self.sending.send_urls(&client, urls, receiver).await?)
     }
 
     /// Cancels transfer `id`, which ends with `SendFailed`. Only the
@@ -262,6 +277,16 @@ impl Daemon {
     /// The receiver accepted transfer `id`: the upload starts.
     #[zbus(signal)]
     async fn send_accepted(emitter: &SignalEmitter<'_>, id: u64) -> zbus::Result<()>;
+
+    /// Transfer `id` uploaded `sent` bytes out of `total`, a few times a
+    /// second at most, and once all are sent.
+    #[zbus(signal)]
+    async fn send_progress(
+        emitter: &SignalEmitter<'_>,
+        id: u64,
+        sent: u64,
+        total: u64,
+    ) -> zbus::Result<()>;
 
     /// The receiver declined transfer `id`, or did not answer in time.
     #[zbus(signal)]
@@ -485,6 +510,9 @@ pub async fn emit(emitter: &SignalEmitter<'_>, signal: Signal) -> zbus::Result<(
         }
         Signal::Browse(browse::Notice::Lost { id }) => Daemon::peer_lost(emitter, &id).await,
         Signal::Send(send::Notice::Accepted { id }) => Daemon::send_accepted(emitter, id).await,
+        Signal::Send(send::Notice::Progress { id, sent, total }) => {
+            Daemon::send_progress(emitter, id, sent, total).await
+        }
         Signal::Send(send::Notice::Declined { id }) => Daemon::send_declined(emitter, id).await,
         Signal::Send(send::Notice::Done { id }) => Daemon::send_done(emitter, id).await,
         Signal::Send(send::Notice::Failed { id, reason }) => {

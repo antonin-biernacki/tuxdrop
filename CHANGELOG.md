@@ -9,6 +9,9 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Added
 
+- "Send Clipboard" in the Quick Settings menu, in place of "Open the Receive Folder", which stays in the Files sidebar and in the notification of received files. It sends the files copied in Files, an image such as a screenshot, a web link, or a text as a `.txt` file. The send window shows what is sent in a card at its top, for files sent from Files too. `tuxdrop-window --clipboard` does the same.
+- `tuxdrop send --url URL` sends a web link, which opens in the device's browser, and `tuxdrop send --text TEXT` sends a text as a `.txt` file named after its first words; `--text -` reads it from the standard input. The daemon sends links with the new `SendUrls` method.
+- Sending progress: the send window shows a progress bar with the size sent, and `tuxdrop send` shows `Sending to X... 42 % (12.3 MB / 29.1 MB)` on one line in a terminal. The daemon reports it with the `SendProgress` signal.
 - "Ask Before Receiving" in the Notifications page of the settings, on by default. Turned off, after a confirmation, files and links are accepted without asking, but only while visible for 10 minutes or less; the Quick Settings menu then says "Accepting without asking", and `tuxdrop status` says it too. The setting is `ask-before-receiving`.
 
 ### Changed

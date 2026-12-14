@@ -8,6 +8,8 @@ cli/src/visibility.rs
 common/src/bluetooth.rs
 common/src/client.rs
 common/src/compat.rs
+common/src/share.rs
+common/src/text.rs
 common/src/wifi.rs
 daemon/src/ble.rs
 daemon/src/browse.rs
@@ -26,4 +28,5 @@ shell-extension/visibility.js
 shell-extension/wifiDialog.js
 window/src/backend.rs
 window/src/main.rs
+window/src/outgoing.rs
 window/src/picker.rs
