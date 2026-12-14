@@ -18,6 +18,11 @@
       <summary>Show the receive folder in the Files sidebar</summary>
       <description>Bookmark the receive folder in GTK's bookmarks, and move the bookmark when the folder changes. Turned off when the user removes the bookmark.</description>
     </key>
+    <key name="ask-before-receiving" type="b">
+      <default>true</default>
+      <summary>Ask before receiving</summary>
+      <description>Ask before accepting what a nearby device sends. When false, requests are accepted without asking, but only while visible for 10 minutes or less; visible for longer, or until turned off, always asks.</description>
+    </key>
     <key name="warn-wifi-off" type="b">
       <default>true</default>
       <summary>Warn before turning off Wi-Fi</summary>

@@ -33,12 +33,6 @@ const MAX_WAITING = 3;
 /** How long an accepted request is kept for, when nothing more comes. */
 const ACCEPTED_FOR_US = 3600 * GLib.USEC_PER_SEC;
 
-/**
- * What a received file may be opened as with a click. For anything else,
- * such as a disk image or a program, its folder opens instead.
- */
-const OPENED_TYPES = /^(image|video|audio|text)\/|^application\/pdf$/;
-
 const PHOTO_TYPES = new Set([
     'public.jpeg', 'public.heic', 'public.heif', 'public.png', 'public.tiff',
     'public.image', 'public.camera-raw-image', 'com.compuserve.gif',
@@ -99,8 +93,7 @@ function isWebLink(url) {
 /**
  * What a request offers, in a few words: "3 photos", "a link", "report.pdf".
  * The name of a single file always shows. A file counts as a photo or a
- * video by its name, which decides how it opens, and only if its type,
- * when given, says so too.
+ * video by its name, and only if its type, when given, says so too.
  *
  * @param {Array} files name and type of each file, the type possibly empty
  * @param {string[]} urls the links
@@ -123,19 +116,6 @@ export function describe(files, urls) {
     return ngettext('%d file', '%d files', n).format(n);
 }
 
-/**
- * Whether a received file may open with a click, by its name, as Files
- * would open it.
- *
- * @param {string} path the file
- * @returns {boolean} whether it is an image, a video, a sound, a PDF or text
- */
-function opensSafely(path) {
-    const [type] = Gio.content_type_guess(GLib.path_get_basename(path), null);
-    const mime = Gio.content_type_get_mime_type(type) ?? '';
-    return OPENED_TYPES.test(mime) && GLib.file_test(path, GLib.FileTest.IS_REGULAR);
-}
-
 // The last reason given for not using the receive folder. Kept outside the
 // notifier, which the lock screen destroys and creates again, so that the
 // same reason is said once a session.
@@ -151,6 +131,10 @@ export class Notifier {
         this._signals = [
             ['IncomingRequest', (id, sender, model, files, urls) =>
                 this._incoming(id, clean(sender), files, urls)],
+            // Accepted by the daemon: the user chose not to be asked. Only
+            // what was received is said, with the sender's name.
+            ['RequestAccepted', (id, sender) => this._requests.set(id,
+                {sender: clean(sender), notification: null, since: GLib.get_monotonic_time()})],
             ['RequestWithdrawn', id => this._withdrawn(id)],
             ['TransferDone', (id, paths) => this._done(id, paths)],
             ['UrlsReceived', (id, urls) => this._urls(id, urls)],
@@ -276,17 +260,40 @@ export class Notifier {
         const title = request
             ? _('Received from %s').format(request.sender)
             : _('Files received');
-        // One file opens itself if it is safe to; otherwise, and for
-        // several, the folder opens.
-        const single = paths.length === 1 ? paths[0] : null;
-        const openFolder = () => this._launch(folder.get_uri());
-        const onClick = single && opensSafely(single)
-            ? () => this._launch(Gio.File.new_for_path(single).get_uri())
-            : openFolder;
-        const actions = single ? [[_('Open Folder'), openFolder]] : [];
+        // A click shows the files in their folder; none is opened, even
+        // one alone.
         // TRANSLATORS: "2 photos in the Pictures folder"
         this._notify({title, body: _('%s in the %s folder').format(summary, clean(folder.get_basename()))},
-            actions, onClick);
+            [], () => this._showItems(folder, paths));
+    }
+
+    /**
+     * Opens the folder with the files selected, through the file manager's
+     * D-Bus interface; the folder alone if no file manager answers.
+     *
+     * @param {Gio.File} folder the receive folder
+     * @param {string[]} paths the files in it
+     */
+    _showItems(folder, paths) {
+        const uris = paths.map(p => Gio.File.new_for_path(p).get_uri());
+        // Lets the file manager's window come to the front.
+        let startupId = '';
+        try {
+            const app = Gio.AppInfo.get_default_for_type('inode/directory', false);
+            if (app)
+                startupId = global.create_app_launch_context(0, -1).get_startup_notify_id(app, []) ?? '';
+        } catch {
+            // Without one, the window may open behind.
+        }
+        Gio.DBus.session.call('org.freedesktop.FileManager1', '/org/freedesktop/FileManager1',
+            'org.freedesktop.FileManager1', 'ShowItems', new GLib.Variant('(ass)', [uris, startupId]),
+            null, Gio.DBusCallFlags.NONE, -1, null, (bus, result) => {
+                try {
+                    bus.call_finish(result);
+                } catch {
+                    this._launch(folder.get_uri());
+                }
+            });
     }
 
     _urls(id, urls) {

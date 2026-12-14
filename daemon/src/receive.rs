@@ -30,6 +30,10 @@ const RECEIVE_PORT: u16 = 8771;
 /// wait about 45 s (owly's docs/SPEC.md, ASK-2a).
 const ASK_TIMEOUT: Duration = Duration::from_secs(30);
 
+/// The longest visibility period, in seconds, during which requests can be
+/// accepted without asking, when the user chose not to be asked.
+pub const UNASKED_MAX_SECONDS: u32 = 600;
+
 /// The longest sender or model name passed on, in characters. A sender can
 /// send megabytes.
 const NAME_MAX_CHARS: usize = 128;
@@ -39,6 +43,9 @@ const NAME_MAX_CHARS: usize = 128;
 #[derive(Debug)]
 pub enum Notice {
     Incoming(Incoming),
+    /// Accepted without asking: the user chose not to be asked, and the
+    /// computer is visible for a short while.
+    Accepted(Incoming),
     /// The sender left, or the request timed out, before an answer.
     Withdrawn {
         id: u64,
@@ -144,6 +151,9 @@ pub struct Receiving {
     pub folder_gone: Arc<tokio::sync::Notify>,
     /// The folder was renamed or moved, to the trash or elsewhere.
     folder_moved: Arc<AtomicBool>,
+    /// The visibility period running is short enough to accept requests
+    /// without asking, if the user chose not to be asked.
+    short_period: Arc<AtomicBool>,
 }
 
 impl Receiving {
@@ -160,7 +170,19 @@ impl Receiving {
             periods: AtomicU64::new(0),
             folder_gone: Arc::default(),
             folder_moved: Arc::default(),
+            short_period: Arc::default(),
         }
+    }
+
+    /// Sets the visibility period: `seconds`, 0 meaning until turned off.
+    pub fn set_period(&self, seconds: u32) {
+        let short = (1..=UNASKED_MAX_SECONDS).contains(&seconds);
+        self.short_period.store(short, Ordering::Relaxed);
+    }
+
+    /// Whether requests are accepted without asking now, while visible.
+    pub fn accepts_without_asking(&self) -> bool {
+        self.short_period.load(Ordering::Relaxed) && !crate::settings::asks_before_receiving()
     }
 
     /// Whether the folder mounted for receiving was deleted while the
@@ -263,6 +285,7 @@ impl Receiving {
         let forward = tokio::spawn(forward(
             events,
             base,
+            self.short_period.clone(),
             self.inbox.clone(),
             self.notices.clone(),
             self.destination.clone(),
@@ -301,6 +324,7 @@ impl Drop for Session {
 async fn forward(
     mut events: mpsc::Receiver<ReceiverEvent>,
     base: u64,
+    short_period: Arc<AtomicBool>,
     inbox: Arc<Inbox>,
     notices: mpsc::UnboundedSender<Notice>,
     destination: Destination,
@@ -314,15 +338,27 @@ async fn forward(
             ReceiverEvent::Request(request) => {
                 let id = base + request.id;
                 let incoming = describe(id, &request);
+                // Checked for each request: the setting or the period may
+                // have changed since visibility started. A request that
+                // offers nothing is left to the user's client to decline.
+                let unasked = short_period.load(Ordering::Relaxed)
+                    && !crate::settings::asks_before_receiving()
+                    && !(incoming.files.is_empty() && incoming.urls.is_empty());
                 tracing::info!(
                     id,
                     sender = ?incoming.sender,
                     files = incoming.files.len(),
                     urls = incoming.urls.len(),
+                    unasked,
                     "incoming request"
                 );
-                inbox.insert(id, request);
-                Notice::Incoming(incoming)
+                if unasked {
+                    request.accept();
+                    Notice::Accepted(incoming)
+                } else {
+                    inbox.insert(id, request);
+                    Notice::Incoming(incoming)
+                }
             }
             ReceiverEvent::Withdrawn { id } => {
                 let id = base + id;

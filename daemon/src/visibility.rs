@@ -272,7 +272,13 @@ impl Visibility {
         })
     }
 
+    /// Whether requests are accepted without asking now.
+    pub fn accepts_without_asking(&self) -> bool {
+        self.inner.lock().unwrap().visible.is_some() && self.receiving.accepts_without_asking()
+    }
+
     fn set_timer(self: &Arc<Self>, visible: &mut Visible, seconds: u32) {
+        self.receiving.set_period(seconds);
         if let Some(timer) = visible.timer.take() {
             timer.abort();
         }

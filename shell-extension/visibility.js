@@ -63,6 +63,10 @@ class VisibilityToggle extends QuickMenuToggle {
             const item = this.menu.addAction(period.label(), () => this._pick(period.seconds), period.icon);
             return {period: period.seconds, item};
         });
+        // When the user chose not to be asked, and the period is short.
+        this._unaskedItem = new PopupMenu.PopupMenuItem(_('Accepting without asking'),
+            {reactive: false});
+        this.menu.addMenuItem(this._unaskedItem);
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
         this.menu.addAction(_('Open the Receive Folder'), () => this._openFolder());
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
@@ -205,6 +209,7 @@ class VisibilityToggle extends QuickMenuToggle {
                 ? PopupMenu.Ornament.CHECK
                 : PopupMenu.Ornament.NONE);
         }
+        this._unaskedItem.visible = state === 'visible' && Boolean(this._daemon.AcceptsWithoutAsking);
         this._syncSubtitle();
 
         const ticking = state === 'visible' && this._daemon.VisibleUntil > 0;

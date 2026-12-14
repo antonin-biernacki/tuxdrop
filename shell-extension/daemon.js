@@ -31,6 +31,13 @@ const DaemonXml = `
       <arg type="as" name="urls"/>
       <arg type="ay" name="thumbnail"/>
     </signal>
+    <signal name="RequestAccepted">
+      <arg type="t" name="id"/>
+      <arg type="s" name="sender"/>
+      <arg type="s" name="model"/>
+      <arg type="a(sst)" name="files"/>
+      <arg type="as" name="urls"/>
+    </signal>
     <signal name="RequestWithdrawn">
       <arg type="t" name="id"/>
     </signal>
@@ -49,6 +56,8 @@ const DaemonXml = `
     <property name="Version" type="s" access="read"/>
     <property name="State" type="s" access="read"/>
     <property name="VisibleUntil" type="t" access="read"/>
+    <property name="AskBeforeReceiving" type="b" access="read"/>
+    <property name="AcceptsWithoutAsking" type="b" access="read"/>
     <property name="Browsing" type="b" access="read"/>
     <property name="Busy" type="b" access="read"/>
     <property name="Compatibility" type="s" access="read"/>

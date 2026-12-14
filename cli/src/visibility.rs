@@ -12,6 +12,10 @@ use crate::daemon::{self, fail};
 /// Settings menu.
 pub const DEFAULT_SECONDS: u32 = 600;
 
+/// The longest visibility period during which files can be accepted
+/// without asking, as the daemon has it.
+const UNASKED_MAX_SECONDS: u32 = 600;
+
 /// The visibility period: a number followed by `s`, `m` or `h`, such as
 /// `90s`, `10m` or `1h`.
 pub fn parse_duration(text: &str) -> Result<u32, String> {
@@ -67,7 +71,23 @@ pub async fn status() -> Outcome {
         Ok(Visibility::Until(Some(left))) => println!("{}", visible_for(left)),
         Err(e) => return daemon::failed(&e),
     }
+    if let Some(line) = asking(&daemon).await {
+        println!("{line}");
+    }
     Outcome::Success
+}
+
+/// Whether TuxDrop asks before receiving, when it doesn't always.
+async fn asking(daemon: &DaemonProxy<'_>) -> Option<String> {
+    if daemon.accepts_without_asking().await.unwrap_or(false) {
+        Some(gettext("Accepting files without asking."))
+    } else if !daemon.ask_before_receiving().await.unwrap_or(true) {
+        Some(gettext(
+            "Files are accepted without asking while visible for 10 minutes or less.",
+        ))
+    } else {
+        None
+    }
 }
 
 pub async fn visible(seconds: u32, yes: bool) -> Outcome {
@@ -88,6 +108,14 @@ pub async fn visible(seconds: u32, yes: bool) -> Outcome {
         );
     } else {
         println!("{}", visible_for(Duration::from_secs(seconds.into())));
+    }
+    // From the setting, which doesn't change here: the cached state may
+    // not have followed yet.
+    if seconds > 0
+        && seconds <= UNASKED_MAX_SECONDS
+        && !daemon.ask_before_receiving().await.unwrap_or(true)
+    {
+        println!("{}", gettext("Accepting files without asking."));
     }
     Outcome::Success
 }
