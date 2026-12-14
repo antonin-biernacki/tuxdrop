@@ -263,6 +263,16 @@ impl Daemon {
     #[zbus(signal)]
     async fn send_accepted(emitter: &SignalEmitter<'_>, id: u64) -> zbus::Result<()>;
 
+    /// Transfer `id` uploaded `sent` bytes out of `total`, a few times a
+    /// second at most, and once all are sent.
+    #[zbus(signal)]
+    async fn send_progress(
+        emitter: &SignalEmitter<'_>,
+        id: u64,
+        sent: u64,
+        total: u64,
+    ) -> zbus::Result<()>;
+
     /// The receiver declined transfer `id`, or did not answer in time.
     #[zbus(signal)]
     async fn send_declined(emitter: &SignalEmitter<'_>, id: u64) -> zbus::Result<()>;
@@ -485,6 +495,9 @@ pub async fn emit(emitter: &SignalEmitter<'_>, signal: Signal) -> zbus::Result<(
         }
         Signal::Browse(browse::Notice::Lost { id }) => Daemon::peer_lost(emitter, &id).await,
         Signal::Send(send::Notice::Accepted { id }) => Daemon::send_accepted(emitter, id).await,
+        Signal::Send(send::Notice::Progress { id, sent, total }) => {
+            Daemon::send_progress(emitter, id, sent, total).await
+        }
         Signal::Send(send::Notice::Declined { id }) => Daemon::send_declined(emitter, id).await,
         Signal::Send(send::Notice::Done { id }) => Daemon::send_done(emitter, id).await,
         Signal::Send(send::Notice::Failed { id, reason }) => {

@@ -104,6 +104,7 @@ Name and object path come from `identifiers.env`: name `io.github.antonin_bierna
 | `PeerFound(s id, s name, s model)` | Signal | A receiver answered while browsing. `model` may be empty. Sent again if its name or model changes |
 | `PeerLost(s id)` | Signal | The receiver went away, or a new browse started |
 | `SendAccepted(t id)` | Signal | The receiver accepted the transfer: the upload starts |
+| `SendProgress(t id, t sent, t total)` | Signal | Bytes uploaded so far, out of `total`, the size of the compressed archive: at most four times a second, and once all are sent |
 | `SendDeclined(t id)` | Signal | The receiver declined, or did not answer in time |
 | `SendDone(t id)` | Signal | The files reached the receiver |
 | `SendFailed(t id, s reason)` | Signal | The transfer failed, or was cancelled |
@@ -136,7 +137,7 @@ busctl --user call io.github.antonin_biernacki.TuxDrop /io/github/antonin_bierna
 
 ### Planned
 
-- Signal: `TransferProgress`, for transfer progress in notifications (after 1.0).
+- Signal: progress while receiving, once owly reports it.
 
 ## Compatibility
 

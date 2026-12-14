@@ -35,12 +35,23 @@ const KNOCK_PAUSE: Duration = Duration::from_millis(500);
 /// back after a cancel. Without it, the receiver keeps showing the request.
 const CLOSE_DELAY: Duration = Duration::from_secs(1);
 
+/// The shortest time between two progress notices of a transfer: owly
+/// reports every 64 KiB.
+const PROGRESS_INTERVAL: Duration = Duration::from_millis(250);
+
 /// What happened to a transfer, for the session API.
 #[derive(Debug)]
 pub enum Notice {
     /// The receiver accepted. The upload starts.
     Accepted {
         id: u64,
+    },
+    /// Bytes uploaded so far, out of `total`, at most every
+    /// `PROGRESS_INTERVAL`, and always once all are sent.
+    Progress {
+        id: u64,
+        sent: u64,
+        total: u64,
     },
     /// The receiver declined, or did not answer in time.
     Declined {
@@ -247,7 +258,7 @@ impl Sending {
                     Notice::Done { .. } => tracing::info!(id, "sent"),
                     Notice::Declined { .. } => tracing::info!(id, "declined"),
                     Notice::Failed { reason, .. } => tracing::warn!(id, "sending failed: {reason}"),
-                    Notice::Accepted { .. } => {}
+                    Notice::Accepted { .. } | Notice::Progress { .. } => {}
                 }
                 outcome
             }
@@ -274,15 +285,16 @@ impl Sending {
         let payload = Payload::Files(t.files.paths.clone());
         let send = t.sender.send(t.addr, &payload, t.peer.flags, Some(events));
         tokio::pin!(send);
+        let mut last = None;
         let result = loop {
             tokio::select! {
                 result = &mut send => break result,
-                Some(event) = updates.recv() => self.on_event(id, event),
+                Some(event) = updates.recv() => self.on_event(id, event, &mut last),
             }
         };
         // Events sent just before the end.
         while let Ok(event) = updates.try_recv() {
-            self.on_event(id, event);
+            self.on_event(id, event, &mut last);
         }
         match result {
             Ok(Outcome::Delivered) => Notice::Done { id },
@@ -295,13 +307,26 @@ impl Sending {
         }
     }
 
-    fn on_event(&self, id: u64, event: Event) {
+    /// `last`: when the last progress notice of this transfer went out.
+    fn on_event(&self, id: u64, event: Event, last: &mut Option<tokio::time::Instant>) {
         match event {
             Event::Accepted => {
                 tracing::info!(id, "accepted");
                 let _ = self.notices.send(Notice::Accepted { id });
             }
-            Event::Progress(p) => tracing::trace!(id, "{} / {} bytes", p.sent, p.total),
+            Event::Progress(p) => {
+                tracing::trace!(id, "{} / {} bytes", p.sent, p.total);
+                let now = tokio::time::Instant::now();
+                let due = last.is_none_or(|t| now - t >= PROGRESS_INTERVAL);
+                if due || p.sent >= p.total {
+                    *last = Some(now);
+                    let _ = self.notices.send(Notice::Progress {
+                        id,
+                        sent: p.sent,
+                        total: p.total,
+                    });
+                }
+            }
         }
     }
 }
