@@ -233,6 +233,7 @@ export default class TuxDropPreferences extends ExtensionPreferences {
             icon_name: 'preferences-system-notifications-symbolic',
         });
         notifications.add(this._warningsGroup());
+        notifications.add(this._receivingGroup());
         window.add(notifications);
         const card = new Adw.PreferencesPage({
             title: _('Wi-Fi Card'),
@@ -737,6 +738,50 @@ export default class TuxDropPreferences extends ExtensionPreferences {
         show(this._modeRow, card.mode && (modes[card.mode] ?? card.mode));
         show(this._channelRow, card.channel ? String(card.channel) : '');
         show(this._channelsRow, card.channels?.join(', ') ?? '');
+    }
+
+    _receivingGroup() {
+        const group = new Adw.PreferencesGroup({title: _('Receiving')});
+        const ask = new Adw.SwitchRow({
+            title: _('Ask Before Receiving'),
+            subtitle: _('When off, files are accepted without asking, only while visible for 10 minutes'),
+            active: this._settings.get_boolean('ask-before-receiving'),
+        });
+        // Turning it off asks first; the switch follows the setting, which
+        // `gsettings set` can change too.
+        this._follow(this._settings, 'changed::ask-before-receiving', () => {
+            ask.active = this._settings.get_boolean('ask-before-receiving');
+        });
+        ask.connect('notify::active', () => {
+            const set = this._settings.get_boolean('ask-before-receiving');
+            if (ask.active === set)
+                return;
+            if (ask.active) {
+                this._settings.set_boolean('ask-before-receiving', true);
+                return;
+            }
+            ask.active = true;
+            this._confirmUnasked();
+        });
+        group.add(ask);
+        return group;
+    }
+
+    _confirmUnasked() {
+        const dialog = new Adw.AlertDialog({
+            heading: _('Receive Without Asking?'),
+            body: _('While TuxDrop is visible for 10 minutes or less, any device nearby can send you files without you accepting them.'),
+            close_response: 'cancel',
+            default_response: 'cancel',
+        });
+        dialog.add_response('cancel', _('Cancel'));
+        dialog.add_response('stop', _('Stop Asking'));
+        dialog.set_response_appearance('stop', Adw.ResponseAppearance.DESTRUCTIVE);
+        dialog.connect('response', (d, response) => {
+            if (response === 'stop')
+                this._settings.set_boolean('ask-before-receiving', false);
+        });
+        dialog.present(this._window);
     }
 
     _warningsGroup() {

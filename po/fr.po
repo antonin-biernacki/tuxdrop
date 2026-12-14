@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tuxdrop\n"
 "Report-Msgid-Bugs-To: https://github.com/antonin-biernacki/tuxdrop/issues\n"
-"POT-Creation-Date: 2026-11-30 19:24-0500\n"
+"POT-Creation-Date: 2026-12-14 15:55-0500\n"
 "PO-Revision-Date: 2026-11-30 16:30-0500\n"
 "Last-Translator: Antonin Biernacki\n"
 "Language-Team: French\n"
@@ -198,107 +198,120 @@ msgstr "Envoi à {name}."
 msgid "Cancelled."
 msgstr "Annulé."
 
-#: cli/src/send.rs:35
+#: cli/src/send.rs:38
 msgid "No terminal to choose a device in: use --to NAME."
 msgstr "Pas de terminal pour choisir un appareil : utilisez --to NAME."
 
-#: cli/src/send.rs:117
+#: cli/src/send.rs:125
 #, rust-format
 msgid "Looking for {name}..."
 msgstr "Recherche de {name}..."
 
-#: cli/src/send.rs:189
+#: cli/src/send.rs:211
 #, rust-format
 msgid "Waiting for {name} to accept..."
 msgstr "En attente de l’accord de {name}..."
 
-#: cli/src/send.rs:262
+#: cli/src/send.rs:284
+#, rust-format
+msgid "Several devices are called {name}: run the command without --to to choose one in the list."
+msgstr "Plusieurs appareils s’appellent {name} : lancez la commande sans --to pour en choisir un dans la liste."
+
+#: cli/src/send.rs:289
 #, rust-format
 msgid "No device called {name} was found. {check}"
 msgstr "Aucun appareil nommé {name} trouvé. {check}"
 
-#: cli/src/send.rs:290
-msgid "Several devices are called {name}: run the command without --to to choose one in the list."
-msgstr "Plusieurs appareils s’appellent {name} : lancez la commande sans --to pour en choisir un dans la liste."
-
-#: cli/src/send.rs:268
+#: cli/src/send.rs:295
 #, rust-format
 msgid "Sending to {name}..."
 msgstr "Envoi à {name}..."
 
-#: cli/src/send.rs:272
+#: cli/src/send.rs:299
 #, rust-format
 msgid "{name} declined."
 msgstr "{name} a refusé."
 
-#: cli/src/send.rs:276
+#: cli/src/send.rs:303
 #, rust-format
 msgid "Not sent: {reason}"
 msgstr "Non envoyé : {reason}"
 
-#: cli/src/send.rs:289
+#: cli/src/send.rs:316
 #, rust-format
 msgid "{file}: no such file or folder."
 msgstr "{file} : fichier ou dossier introuvable."
 
-#: cli/src/send.rs:294 common/src/client.rs:216 window/src/main.rs:183
+#: cli/src/send.rs:321 common/src/client.rs:238 window/src/main.rs:183
 #, rust-format
 msgid "{name} is a folder. Folders can't be sent yet: send the files in it."
 msgstr "{name} est un dossier. Les dossiers ne peuvent pas encore être envoyés : envoyez les fichiers qu’il contient."
 
-#: cli/src/send.rs:300 common/src/client.rs:221 window/src/main.rs:189
+#: cli/src/send.rs:327 common/src/client.rs:243 window/src/main.rs:189
 #, rust-format
 msgid "{name} is not a file."
 msgstr "{name} n’est pas un fichier."
 
-#: cli/src/send.rs:306
+#: cli/src/send.rs:333
 #, rust-format
 msgid "{file}: the name is not valid UTF-8."
 msgstr "{file} : le nom n’est pas en UTF-8 valide."
 
-#: cli/src/visibility.rs:19
+#: cli/src/visibility.rs:23
 #, rust-format
 msgid "{text} is not a duration: use for example 90s, 10m or 1h."
 msgstr "{text} n’est pas une durée : utilisez par exemple 90s, 10m ou 1h."
 
-#: cli/src/visibility.rs:33
+#: cli/src/visibility.rs:37
 msgid "The duration can't be 0: use --until-off to stay visible."
 msgstr "La durée ne peut pas être 0 : utilisez --until-off pour rester visible."
 
-#: cli/src/visibility.rs:54
+#: cli/src/visibility.rs:58
 msgid "TuxDrop is ready, and not visible."
 msgstr "TuxDrop est prêt, et n’est pas visible."
 
-#: cli/src/visibility.rs:62
+#: cli/src/visibility.rs:66
 msgid "TuxDrop is becoming visible."
 msgstr "TuxDrop devient visible."
 
-#: cli/src/visibility.rs:64
+#: cli/src/visibility.rs:67
+msgid "TuxDrop is stopping."
+msgstr "TuxDrop s’arrête."
+
+#: cli/src/visibility.rs:69
 msgid "TuxDrop is visible until turned off."
 msgstr "TuxDrop est visible jusqu’à ce qu’on l’arrête."
 
+#: cli/src/visibility.rs:83 cli/src/visibility.rs:118
+msgid "Accepting files without asking."
+msgstr "Les fichiers sont acceptés sans demander."
+
 #: cli/src/visibility.rs:86
+msgid "Files are accepted without asking while visible for 10 minutes or less."
+msgstr "Les fichiers sont acceptés sans demander pendant une visibilité de 10 minutes ou moins."
+
+#: cli/src/visibility.rs:107
 msgid "TuxDrop is visible until turned off. Run tuxdrop stop to stop."
 msgstr "TuxDrop est visible jusqu’à ce qu’on l’arrête. Lancez tuxdrop stop pour arrêter."
 
-#: cli/src/visibility.rs:104
+#: cli/src/visibility.rs:134
 msgid "TuxDrop wasn't visible."
 msgstr "TuxDrop n’était pas visible."
 
-#: cli/src/visibility.rs:105
+#: cli/src/visibility.rs:136
 msgid "TuxDrop is no longer visible."
 msgstr "TuxDrop n’est plus visible."
 
-#: cli/src/visibility.rs:139
+#: cli/src/visibility.rs:173
 #, rust-format
 msgid "TuxDrop is visible, {time_left}."
 msgstr "TuxDrop est visible, {time_left}."
 
-#: cli/src/visibility.rs:146
+#: cli/src/visibility.rs:180
 msgid "less than a minute left"
 msgstr "moins d’une minute restante"
 
-#: cli/src/visibility.rs:149
+#: cli/src/visibility.rs:183
 #, rust-format
 msgid "{n} minute left"
 msgid_plural "{n} minutes left"
@@ -313,20 +326,20 @@ msgstr "Aucun Bluetooth trouvé. TuxDrop en a besoin pour chercher des appareils
 msgid "The Bluetooth service isn't running. TuxDrop needs it to look for devices and send. Start it with: sudo systemctl enable --now bluetooth"
 msgstr "Le service Bluetooth n’est pas lancé. TuxDrop en a besoin pour chercher des appareils et envoyer. Lancez-le avec : sudo systemctl enable --now bluetooth"
 
-#: common/src/bluetooth.rs:29
+#: common/src/bluetooth.rs:30
 msgid "Bluetooth is blocked by a switch or a key on this computer. Unblock it to look for devices and send."
 msgstr "Le Bluetooth est bloqué par un interrupteur ou une touche de cet ordinateur. Débloquez-le pour chercher des appareils et envoyer."
 
-#: common/src/client.rs:136
+#: common/src/client.rs:147
 msgid "Check that the device is unlocked, with its screen on, and that AirDrop is set to Everyone for 10 Minutes."
 msgstr "Vérifiez que l’appareil est déverrouillé, écran allumé, et qu’AirDrop est réglé sur « Tout le monde pendant 10 minutes »."
 
-#: common/src/client.rs:188 window/src/main.rs:192
+#: common/src/client.rs:201 window/src/main.rs:192
 #, rust-format
 msgid "{file} has a name that can't be sent."
 msgstr "{file} a un nom qui ne peut pas être envoyé."
 
-#: common/src/client.rs:207
+#: common/src/client.rs:229
 #, rust-format
 msgid "{count} files are too many to send at once: send at most {max} at a time."
 msgstr "{count} fichiers, c’est trop pour un seul envoi : envoyez-en {max} au plus à la fois."
@@ -387,24 +400,24 @@ msgstr "Le Bluetooth est éteint et n’a pas pu être allumé ({error})."
 msgid "Bluetooth advertising failed ({error})."
 msgstr "L’annonce Bluetooth a échoué ({error})."
 
-#: daemon/src/browse.rs:219 daemon/src/visibility.rs:129
+#: daemon/src/browse.rs:225 daemon/src/visibility.rs:142
 msgid "The radio went down."
 msgstr "La radio s’est arrêtée."
 
-#: daemon/src/compat.rs:295
+#: daemon/src/compat.rs:325
 msgid "owlyd did not answer in time."
 msgstr "owlyd n’a pas répondu à temps."
 
-#: daemon/src/compat.rs:305
+#: daemon/src/compat.rs:335
 msgid "owly is not installed, or its owlyd service is not running."
 msgstr "owly n’est pas installé, ou son service owlyd ne tourne pas."
 
-#: daemon/src/compat.rs:307
+#: daemon/src/compat.rs:337
 #, rust-format
 msgid "owlyd did not answer: {error}"
 msgstr "owlyd n’a pas répondu : {error}"
 
-#: daemon/src/compat.rs:322
+#: daemon/src/compat.rs:352
 #, rust-format
 msgid "owlyd's report can't be read: {error}"
 msgstr "Le rapport d’owlyd est illisible : {error}"
@@ -413,104 +426,109 @@ msgstr "Le rapport d’owlyd est illisible : {error}"
 msgid "Stopped while starting."
 msgstr "Arrêté pendant le démarrage."
 
-#: daemon/src/dbus.rs:164
+#: daemon/src/dbus.rs:173
 #, rust-format
 msgid "No transfer {id} is running."
 msgstr "Aucun transfert {id} en cours."
 
-#: daemon/src/send.rs:131
-msgid "Too many transfers are running: wait for one to end."
-msgstr "Trop d’envois sont en cours : attendez qu’un se termine."
-
-#: daemon/src/dbus.rs:176
+#: daemon/src/dbus.rs:185
 #, rust-format
 msgid "No request {id} is waiting for an answer."
 msgstr "Aucune demande {id} n’attend de réponse."
 
-#: daemon/src/folder.rs:143
+#: daemon/src/folder.rs:171
 #, rust-format
 msgid "{folder} {problem}."
 msgstr "{folder} {problem}."
 
-#: daemon/src/folder.rs:159
+#: daemon/src/folder.rs:186
 msgid "is not an absolute path"
 msgstr "n’est pas un chemin absolu"
 
-#: daemon/src/folder.rs:163
-#, rust-format
-msgid "cannot be created: {error}"
-msgstr "ne peut pas être créé : {error}"
-
-#: daemon/src/folder.rs:167
+#: daemon/src/folder.rs:194 daemon/src/folder.rs:198 daemon/src/folder.rs:201
+#: daemon/src/folder.rs:206
 #, rust-format
 msgid "cannot be opened: {error}"
 msgstr "ne peut pas être ouvert : {error}"
 
-#: daemon/src/folder.rs:171
+#: daemon/src/folder.rs:203
 msgid "is not a folder"
 msgstr "n’est pas un dossier"
 
-#: daemon/src/folder.rs:174
+#: daemon/src/folder.rs:209
 #, rust-format
 msgid "is not writable: {error}"
 msgstr "n’est pas accessible en écriture : {error}"
 
-#: daemon/src/folder.rs:180 shell-extension/prefs.js:113
-msgid "is not in the home folder"
-msgstr "n’est pas dans le dossier personnel"
-
-#: daemon/src/folder.rs:186 shell-extension/prefs.js:118
-msgid "is in a hidden folder"
-msgstr "est dans un dossier caché"
-
-#: daemon/src/folder.rs:187
+#: daemon/src/folder.rs:221 daemon/src/folder.rs:261
 msgid "is not a plain path"
 msgstr "n’est pas un chemin simple"
 
-#: daemon/src/folder.rs:191 shell-extension/prefs.js:116
+#: daemon/src/folder.rs:230
+#, rust-format
+msgid "cannot be created: {error}"
+msgstr "ne peut pas être créé : {error}"
+
+#: daemon/src/folder.rs:254 shell-extension/prefs.js:172
+msgid "is not in the home folder"
+msgstr "n’est pas dans le dossier personnel"
+
+#: daemon/src/folder.rs:260 shell-extension/prefs.js:177
+msgid "is in a hidden folder"
+msgstr "est dans un dossier caché"
+
+#: daemon/src/folder.rs:265 shell-extension/prefs.js:175
 msgid "is the home folder itself"
 msgstr "est le dossier personnel lui-même"
 
-#: daemon/src/radio.rs:114
+#: daemon/src/radio.rs:141
 msgid "TuxDrop is restarting to use the new receive folder. Try again in a few seconds."
 msgstr "TuxDrop redémarre pour utiliser le nouveau dossier de réception. Réessayez dans quelques secondes."
 
-#: daemon/src/radio.rs:301
+#: daemon/src/radio.rs:331
 #, rust-format
 msgid "owlyd can't be reached ({error}). Is owly installed?"
 msgstr "Impossible de joindre owlyd ({error}). owly est-il installé ?"
 
-#: daemon/src/send.rs:131
+#: daemon/src/send.rs:146
+msgid "Too many transfers are running: wait for one to end."
+msgstr "Trop d’envois sont en cours : attendez qu’un se termine."
+
+#: daemon/src/send.rs:152
 #, rust-format
 msgid "No receiver {id} was found: browse first."
 msgstr "Aucun destinataire {id} trouvé : lancez d’abord une recherche."
 
-#: daemon/src/send.rs:292
+#: daemon/src/send.rs:316
 msgid "The receiver does not list this computer."
 msgstr "Le destinataire ne voit pas cet ordinateur."
 
-#: daemon/src/send.rs:299
+#: daemon/src/send.rs:323
 #, rust-format
 msgid "The receiver did not answer within {seconds} s: is it unlocked, with AirDrop on?"
 msgstr "Le destinataire n’a pas répondu en {seconds} s : est-il déverrouillé, avec AirDrop activé ?"
 
-#: daemon/src/send.rs:319
+#: daemon/src/send.rs:343
 msgid "No file to send."
 msgstr "Aucun fichier à envoyer."
 
-#: daemon/src/visibility.rs:105
+#: daemon/src/visibility.rs:113
 msgid "Visibility is already starting."
 msgstr "La visibilité est déjà en train de démarrer."
 
-#: daemon/src/visibility.rs:221
+#: daemon/src/visibility.rs:117
+msgid "TuxDrop is stopping. Try again in a few seconds."
+msgstr "TuxDrop s’arrête. Réessayez dans quelques secondes."
+
+#: daemon/src/visibility.rs:238
 msgid "The receive folder was deleted. TuxDrop is restarting to create it again. Try again in a few seconds."
 msgstr "Le dossier de réception a été supprimé. TuxDrop redémarre pour le recréer. Réessayez dans quelques secondes."
 
-#: daemon/src/visibility.rs:227
+#: daemon/src/visibility.rs:243
 msgid "The receive folder was renamed or moved. TuxDrop is restarting to use the folder set. Try again in a few seconds."
 msgstr "Le dossier de réception a été renommé ou déplacé. TuxDrop redémarre pour utiliser le dossier choisi. Réessayez dans quelques secondes."
 
-#: daemon/src/visibility.rs:228
+#: daemon/src/visibility.rs:250
 #, rust-format
 msgid "Cannot receive on {interface}: {error}"
 msgstr "Impossible de recevoir sur {interface} : {error}"
@@ -556,348 +574,389 @@ msgstr "Pas sur ce réseau"
 msgid "Needs setup"
 msgstr "À configurer"
 
-#: shell-extension/notifications.js:68
+#: shell-extension/notifications.js:104
 #, javascript-format
 msgid "a link"
 msgid_plural "%d links"
 msgstr[0] "un lien"
 msgstr[1] "%d liens"
 
-#: shell-extension/notifications.js:73
+#: shell-extension/notifications.js:111
 #, javascript-format
 msgid "%d photo"
 msgid_plural "%d photos"
 msgstr[0] "%d photo"
 msgstr[1] "%d photos"
 
-#: shell-extension/notifications.js:75
+#: shell-extension/notifications.js:113
 #, javascript-format
 msgid "%d video"
 msgid_plural "%d videos"
 msgstr[0] "%d vidéo"
 msgstr[1] "%d vidéos"
 
-#: shell-extension/notifications.js:77
+#: shell-extension/notifications.js:115
 #, javascript-format
 msgid "%d photos and videos"
 msgstr "%d photos et vidéos"
 
-#: shell-extension/notifications.js:80
+#: shell-extension/notifications.js:116
 #, javascript-format
 msgid "%d file"
 msgid_plural "%d files"
 msgstr[0] "%d fichier"
 msgstr[1] "%d fichiers"
 
-#: shell-extension/notifications.js:119
+#: shell-extension/notifications.js:159
 msgid "Files go to the TuxDrop folder"
 msgstr "Les fichiers vont dans le dossier TuxDrop"
 
-#: shell-extension/notifications.js:127 shell-extension/visibility.js:34
+#: shell-extension/notifications.js:167 shell-extension/visibility.js:34
 #: shell-extension/visibility.js:45
 msgid "TuxDrop"
 msgstr "TuxDrop"
 
-#: shell-extension/notifications.js:150
+#: shell-extension/notifications.js:202
 #, javascript-format
 msgid "Wants to send you %s"
 msgstr "Veut vous envoyer %s"
 
-#: shell-extension/notifications.js:316
-#, javascript-format
-msgid "and %d more"
-msgid_plural "and %d more"
-msgstr[0] "et %d autre"
-msgstr[1] "et %d autres"
-
-#: shell-extension/notifications.js:157
+#: shell-extension/notifications.js:208
 msgid "Decline"
 msgstr "Refuser"
 
-#: shell-extension/notifications.js:158
+#: shell-extension/notifications.js:209
 msgid "Accept"
 msgstr "Accepter"
 
-#: shell-extension/notifications.js:176
+#: shell-extension/notifications.js:236
 msgid "This request is no longer waiting"
 msgstr "Cette demande n’attend plus"
 
-#: shell-extension/notifications.js:196
+#: shell-extension/notifications.js:261
 #, javascript-format
 msgid "Received from %s"
 msgstr "Reçu de %s"
 
-#: shell-extension/notifications.js:197
+#: shell-extension/notifications.js:262
 msgid "Files received"
 msgstr "Fichiers reçus"
 
-#: shell-extension/notifications.js:201
-msgid "Open Folder"
-msgstr "Ouvrir le dossier"
-
 #. TRANSLATORS: "2 photos in the Pictures folder"
-#: shell-extension/notifications.js:204
+#: shell-extension/notifications.js:266
 #, javascript-format
 msgid "%s in the %s folder"
 msgstr "%s dans le dossier %s"
 
-#: shell-extension/notifications.js:212
+#: shell-extension/notifications.js:303
 #, javascript-format
 msgid "Link from %s"
 msgid_plural "Links from %s"
 msgstr[0] "Lien de %s"
 msgstr[1] "Liens de %s"
 
-#: shell-extension/notifications.js:213
+#: shell-extension/notifications.js:304
 msgid "Link received"
 msgid_plural "Links received"
 msgstr[0] "Lien reçu"
 msgstr[1] "Liens reçus"
 
-#: shell-extension/notifications.js:219
+#: shell-extension/notifications.js:310
+#, javascript-format
+msgid "and %d more"
+msgid_plural "and %d more"
+msgstr[0] "et %d autre"
+msgstr[1] "et %d autres"
+
+#: shell-extension/notifications.js:315
 msgid "Open Link"
 msgid_plural "Open Links"
 msgstr[0] "Ouvrir le lien"
 msgstr[1] "Ouvrir les liens"
 
-#: shell-extension/notifications.js:229
+#: shell-extension/notifications.js:325
 #, javascript-format
 msgid "Receiving from %s failed"
 msgstr "La réception depuis %s a échoué"
 
-#: shell-extension/notifications.js:230
+#: shell-extension/notifications.js:326
 msgid "Receiving failed"
 msgstr "La réception a échoué"
 
-#: shell-extension/notifications.js:242 shell-extension/visibility.js:169
+#: shell-extension/notifications.js:334 shell-extension/visibility.js:180
 #, javascript-format
 msgid "TuxDrop cannot open %s"
 msgstr "TuxDrop ne peut pas ouvrir %s"
 
-#: shell-extension/prefs.js:93
+#: shell-extension/prefs.js:150
 msgid "The name cannot contain line breaks or tabs."
 msgstr "Le nom ne peut pas contenir de retours à la ligne ni de tabulations."
 
-#: shell-extension/prefs.js:95
+#: shell-extension/prefs.js:152
 msgid "The name cannot contain invisible characters."
 msgstr "Le nom ne peut pas contenir de caractères invisibles."
 
 #. TRANSLATORS: accented letters take 2 bytes, emoji 4.
-#: shell-extension/prefs.js:97
+#: shell-extension/prefs.js:156
 #, javascript-format
 msgid "The name is too long: %d bytes, at most %d. Accented letters count twice."
 msgstr "Le nom est trop long : %d octets, %d au plus. Les lettres accentuées comptent double."
 
-#: shell-extension/prefs.js:164
+#: shell-extension/prefs.js:223
 msgid "General"
 msgstr "Général"
 
-#: shell-extension/prefs.js:171
+#: shell-extension/prefs.js:232
 msgid "Notifications"
 msgstr "Notifications"
 
-#: shell-extension/prefs.js:177
+#: shell-extension/prefs.js:239
 msgid "Wi-Fi Card"
 msgstr "Carte Wi-Fi"
 
-#: shell-extension/prefs.js:214 shell-extension/prefs.js:219
+#: shell-extension/prefs.js:281 shell-extension/prefs.js:286
 msgid "Name"
 msgstr "Nom"
 
-#: shell-extension/prefs.js:215
+#: shell-extension/prefs.js:282
 msgid "The name nearby devices show."
 msgstr "Le nom qu’affichent les appareils à proximité."
 
-#: shell-extension/prefs.js:222
+#: shell-extension/prefs.js:289
 msgid "Reset to the Device Name"
 msgstr "Revenir au nom de l’appareil"
 
-#: shell-extension/prefs.js:244 shell-extension/prefs.js:389
+#: shell-extension/prefs.js:311 shell-extension/prefs.js:521
 msgid "Receive Folder"
 msgstr "Dossier de réception"
 
-#: shell-extension/prefs.js:245
-msgid ""
-"Where received files go. A new folder is used once TuxDrop is no longer "
-"visible, searching or sending."
-msgstr ""
-"Où vont les fichiers reçus. Un nouveau dossier est utilisé dès que TuxDrop "
-"n’est plus visible et ne cherche ni n’envoie plus."
+#: shell-extension/prefs.js:312
+msgid "Where received files go. A new folder is used once TuxDrop is no longer visible, searching or sending."
+msgstr "Où vont les fichiers reçus. Un nouveau dossier est utilisé dès que TuxDrop n’est plus visible et ne cherche ni n’envoie plus."
 
-#: shell-extension/prefs.js:248
+#: shell-extension/prefs.js:315
 msgid "Folder"
 msgstr "Dossier"
 
-#: shell-extension/prefs.js:257
+#: shell-extension/prefs.js:324
 msgid "Reset to TuxDrop"
 msgstr "Revenir à TuxDrop"
 
-#: shell-extension/prefs.js:262
+#: shell-extension/prefs.js:329
 msgid "Choose a Folder"
 msgstr "Choisir un dossier"
 
-#: shell-extension/prefs.js:272
+#: shell-extension/prefs.js:339
 msgid "Used once TuxDrop is no longer visible, searching or sending."
 msgstr "Utilisé dès que TuxDrop n’est plus visible et ne cherche ni n’envoie plus."
 
-#: shell-extension/prefs.js:318
-msgid "Security"
-msgstr "Sécurité"
-
-#: shell-extension/prefs.js:322
-msgid "Reduced Sandbox"
-msgstr "Bac à sable réduit"
-
-#: shell-extension/prefs.js:323
-msgid "This system does not let TuxDrop hide your other files from its service."
-msgstr "Ce système ne permet pas à TuxDrop de cacher vos autres fichiers à son service."
-
-#: shell-extension/prefs.js:283
+#: shell-extension/prefs.js:350
 msgid "Show in the Files Sidebar"
 msgstr "Afficher dans le panneau latéral de Fichiers"
 
-#: shell-extension/prefs.js:329
+#: shell-extension/prefs.js:378
+msgid "Firewall"
+msgstr "Pare-feu"
+
+#: shell-extension/prefs.js:382
+msgid "ufw Is On"
+msgstr "ufw est actif"
+
+#: shell-extension/prefs.js:383
+msgid "Unless it lets the iPhone in on TCP port 8771, the iPhone does not see this computer. Copy the command that allows it, and run it in a terminal."
+msgstr "S’il ne laisse pas entrer l’iPhone sur le port TCP 8771, l’iPhone ne voit pas cet ordinateur. Copiez la commande qui l’autorise et lancez-la dans un terminal."
+
+#: shell-extension/prefs.js:387
+msgid "Copy the Command"
+msgstr "Copier la commande"
+
+#: shell-extension/prefs.js:393
+msgid "Command copied"
+msgstr "Commande copiée"
+
+#: shell-extension/prefs.js:419
+msgid "Security"
+msgstr "Sécurité"
+
+#: shell-extension/prefs.js:423
+msgid "Reduced Sandbox"
+msgstr "Bac à sable réduit"
+
+#: shell-extension/prefs.js:424
+msgid "This system does not let TuxDrop hide your other files from its service."
+msgstr "Ce système ne permet pas à TuxDrop de cacher vos autres fichiers à son service."
+
+#: shell-extension/prefs.js:461
 #, javascript-format
 msgid "The sidebar could not be updated: %s"
 msgstr "Le panneau latéral n’a pas pu être mis à jour : %s"
 
-#: shell-extension/prefs.js:354
+#: shell-extension/prefs.js:486
 #, javascript-format
 msgid "Without a name, nearby devices show the device name, %s."
 msgstr "Sans nom, les appareils à proximité affichent le nom de l’appareil, %s."
 
-#: shell-extension/prefs.js:403
+#: shell-extension/prefs.js:535
 msgid "Choose a folder on this computer."
 msgstr "Choisissez un dossier sur cet ordinateur."
 
 #. TRANSLATORS: "~/.config is in a hidden folder."
-#: shell-extension/prefs.js:409
+#: shell-extension/prefs.js:541
 #, javascript-format
 msgid "%s %s."
 msgstr "%s %s."
 
-#: shell-extension/prefs.js:444
+#: shell-extension/prefs.js:576
 #, javascript-format
 msgid "Files go to %s instead."
 msgstr "Les fichiers vont plutôt dans %s."
 
-#: shell-extension/prefs.js:451
+#: shell-extension/prefs.js:583
 msgid "About"
 msgstr "À propos"
 
-#: shell-extension/prefs.js:469
+#: shell-extension/prefs.js:601
 msgid "Send and receive files with Apple devices, on top of owly."
 msgstr "Envoyer et recevoir des fichiers avec les appareils Apple, grâce à owly."
 
-#: shell-extension/prefs.js:478
+#: shell-extension/prefs.js:610
 msgid "Source Code on GitHub"
 msgstr "Code source sur GitHub"
 
-#: shell-extension/prefs.js:479
+#: shell-extension/prefs.js:611
 msgid "Report an Issue"
 msgstr "Signaler un problème"
 
-#: shell-extension/prefs.js:482
+#: shell-extension/prefs.js:614
 msgid "Debug Information"
 msgstr "Informations de débogage"
 
-#: shell-extension/prefs.js:483
+#: shell-extension/prefs.js:615
 msgid "Versions and Wi-Fi card, to paste in an issue. Nothing personal."
 msgstr "Versions et carte Wi-Fi, à coller dans un signalement. Rien de personnel."
 
-#: shell-extension/prefs.js:487
+#: shell-extension/prefs.js:619
 msgid "Copy"
 msgstr "Copier"
 
-#: shell-extension/prefs.js:497
+#: shell-extension/prefs.js:629
 msgid "Credits"
 msgstr "Crédits"
 
-#: shell-extension/prefs.js:498
+#: shell-extension/prefs.js:630
 msgid "Based on owly"
 msgstr "Basé sur owly"
 
-#: shell-extension/prefs.js:499
+#: shell-extension/prefs.js:631
 msgid "Contributors"
 msgstr "Contributeurs"
 
-#: shell-extension/prefs.js:500
+#: shell-extension/prefs.js:632
 msgid "MIT License"
 msgstr "Licence MIT"
 
-#: shell-extension/prefs.js:515
+#: shell-extension/prefs.js:647
 msgid "Debug information copied"
 msgstr "Informations de débogage copiées"
 
-#: shell-extension/prefs.js:556
+#: shell-extension/prefs.js:690
 msgid "The card owly uses. It is set in /etc/owly/radio.toml, with the station setting."
 msgstr "La carte qu’utilise owly. Elle se règle dans /etc/owly/radio.toml, avec le réglage station."
 
-#: shell-extension/prefs.js:564
+#: shell-extension/prefs.js:698
 msgid "State"
 msgstr "État"
 
-#: shell-extension/prefs.js:565
+#: shell-extension/prefs.js:699
 msgid "Card"
 msgstr "Carte"
 
-#: shell-extension/prefs.js:566
+#: shell-extension/prefs.js:700
 msgid "Tested with owly"
 msgstr "Testée avec owly"
 
-#: shell-extension/prefs.js:567
+#: shell-extension/prefs.js:701
 msgid "Mode"
 msgstr "Mode"
 
-#: shell-extension/prefs.js:568
+#: shell-extension/prefs.js:702
 msgid "Channel"
 msgstr "Canal"
 
-#: shell-extension/prefs.js:569
+#: shell-extension/prefs.js:703
 msgid "AirDrop Channels"
 msgstr "Canaux AirDrop"
 
-#: shell-extension/prefs.js:571 shell-extension/visibility.js:52
+#: shell-extension/prefs.js:705 shell-extension/visibility.js:52
 msgid "Compatible Adapters"
 msgstr "Adaptateurs compatibles"
 
-#: shell-extension/prefs.js:583
+#: shell-extension/prefs.js:717
 msgid "Ready"
 msgstr "Prête"
 
-#: shell-extension/prefs.js:597
+#: shell-extension/prefs.js:731
 msgid "Yes"
 msgstr "Oui"
 
-#: shell-extension/prefs.js:597
+#: shell-extension/prefs.js:731
 msgid "No"
 msgstr "Non"
 
-#: shell-extension/prefs.js:599
+#: shell-extension/prefs.js:733
 msgid "Shared: Wi-Fi stays connected"
 msgstr "Partagé : le Wi-Fi reste connecté"
 
-#: shell-extension/prefs.js:600 shell-extension/prefs.js:601
+#: shell-extension/prefs.js:734 shell-extension/prefs.js:735
 msgid "Exclusive: Wi-Fi on this card turns off while TuxDrop is visible"
 msgstr "Exclusif : le Wi-Fi de cette carte est coupé tant que TuxDrop est visible"
 
-#: shell-extension/prefs.js:602
+#: shell-extension/prefs.js:736
 msgid "Concurrent: Wi-Fi stays connected, TuxDrop uses a channel of its own"
 msgstr "Simultané : le Wi-Fi reste connecté, TuxDrop utilise son propre canal"
 
-#: shell-extension/prefs.js:611
+#: shell-extension/prefs.js:744
+msgid "Receiving"
+msgstr "Réception"
+
+#: shell-extension/prefs.js:746
+msgid "Ask Before Receiving"
+msgstr "Demander avant de recevoir"
+
+#: shell-extension/prefs.js:747
+msgid "When off, files are accepted without asking, only while visible for 10 minutes"
+msgstr "Désactivé, les fichiers sont acceptés sans demander, seulement pendant une visibilité de 10 minutes"
+
+#: shell-extension/prefs.js:772
+msgid "Receive Without Asking?"
+msgstr "Recevoir sans demander ?"
+
+#: shell-extension/prefs.js:773
+msgid "While TuxDrop is visible for 10 minutes or less, any device nearby can send you files without you accepting them."
+msgstr "Tant que TuxDrop est visible 10 minutes ou moins, n’importe quel appareil à proximité peut vous envoyer des fichiers sans que vous les acceptiez."
+
+#: shell-extension/prefs.js:777 shell-extension/wifiDialog.js:28
+#: window/src/picker.rs:137 window/src/picker.rs:431
+msgid "Cancel"
+msgstr "Annuler"
+
+#: shell-extension/prefs.js:778
+msgid "Stop Asking"
+msgstr "Ne plus demander"
+
+#: shell-extension/prefs.js:789
 msgid "Warnings"
 msgstr "Avertissements"
 
-#: shell-extension/prefs.js:612
+#: shell-extension/prefs.js:790
 msgid "Turn a warning back on after choosing not to be asked again."
 msgstr "Réactiver un avertissement après avoir choisi de ne plus être prévenu."
 
-#: shell-extension/prefs.js:615
+#: shell-extension/prefs.js:793
 msgid "Warn Before Turning Off Wi-Fi"
 msgstr "Prévenir avant de couper le Wi-Fi"
 
-#: shell-extension/prefs.js:616
+#: shell-extension/prefs.js:794
 msgid "When becoming visible turns off the Wi-Fi connection that is up"
 msgstr "Quand devenir visible coupe la connexion Wi-Fi active"
 
@@ -918,38 +977,46 @@ msgid "Help"
 msgstr "Aide"
 
 #: shell-extension/visibility.js:67
+msgid "Accepting without asking"
+msgstr "Accepte sans demander"
+
+#: shell-extension/visibility.js:71
 msgid "Open the Receive Folder"
 msgstr "Ouvrir le dossier de réception"
 
-#: shell-extension/visibility.js:69
+#: shell-extension/visibility.js:73
 msgid "TuxDrop Settings"
 msgstr "Paramètres de TuxDrop"
 
-#: shell-extension/visibility.js:144
+#: shell-extension/visibility.js:151
 msgid "TuxDrop could not become visible"
 msgstr "TuxDrop n’a pas pu devenir visible"
 
-#: shell-extension/visibility.js:152
+#: shell-extension/visibility.js:159
 msgid "TuxDrop could not stop"
 msgstr "TuxDrop n’a pas pu s’arrêter"
 
-#: shell-extension/visibility.js:228
+#: shell-extension/visibility.js:240
 msgid "Starting..."
 msgstr "Démarrage..."
 
-#: shell-extension/visibility.js:237
+#: shell-extension/visibility.js:243
+msgid "Stopping..."
+msgstr "Arrêt..."
+
+#: shell-extension/visibility.js:252
 msgid "Turns Wi-Fi off"
 msgstr "Coupe le Wi-Fi"
 
-#: shell-extension/visibility.js:246
+#: shell-extension/visibility.js:261
 msgid "Until turned off"
 msgstr "Jusqu’à l’arrêt"
 
-#: shell-extension/visibility.js:249
+#: shell-extension/visibility.js:264
 msgid "Less than a minute left"
 msgstr "Moins d’une minute restante"
 
-#: shell-extension/visibility.js:251
+#: shell-extension/visibility.js:266
 #, javascript-format
 msgid "%d minute left"
 msgid_plural "%d minutes left"
@@ -963,11 +1030,6 @@ msgstr "Couper le Wi-Fi ?"
 #: shell-extension/wifiDialog.js:25 window/src/picker.rs:426
 msgid "Don't ask again"
 msgstr "Ne plus demander"
-
-#: shell-extension/wifiDialog.js:28 window/src/picker.rs:137
-#: window/src/picker.rs:431
-msgid "Cancel"
-msgstr "Annuler"
 
 #: shell-extension/wifiDialog.js:33 window/src/picker.rs:432
 msgid "Turn Off Wi-Fi"
@@ -1090,33 +1152,5 @@ msgstr "Annuler l’envoi"
 msgid "Send to Another Device"
 msgstr "Envoyer à un autre appareil"
 
-#: daemon/src/visibility.rs
-msgid "TuxDrop is stopping. Try again in a few seconds."
-msgstr "TuxDrop s’arrête. Réessayez dans quelques secondes."
-
-#: cli/src/visibility.rs
-msgid "TuxDrop is stopping."
-msgstr "TuxDrop s’arrête."
-
-#: shell-extension/visibility.js
-msgid "Stopping..."
-msgstr "Arrêt..."
-
-#: shell-extension/prefs.js
-msgid "Firewall"
-msgstr "Pare-feu"
-
-#: shell-extension/prefs.js
-msgid "ufw Is On"
-msgstr "ufw est actif"
-
-msgid "Unless it lets the iPhone in on TCP port 8771, the iPhone does not see this computer. Copy the command that allows it, and run it in a terminal."
-msgstr "S’il ne laisse pas entrer l’iPhone sur le port TCP 8771, l’iPhone ne voit pas cet ordinateur. Copiez la commande qui l’autorise et lancez-la dans un terminal."
-
-#: shell-extension/prefs.js
-msgid "Copy the Command"
-msgstr "Copier la commande"
-
-#: shell-extension/prefs.js
-msgid "Command copied"
-msgstr "Commande copiée"
+#~ msgid "Open Folder"
+#~ msgstr "Ouvrir le dossier"

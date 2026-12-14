@@ -96,6 +96,15 @@ pub trait Daemon {
     /// or when visible until `Stop`.
     #[zbus(property)]
     fn visible_until(&self) -> zbus::Result<u64>;
+
+    /// False when requests are accepted without asking while visible for
+    /// 10 minutes or less.
+    #[zbus(property)]
+    fn ask_before_receiving(&self) -> zbus::Result<bool>;
+
+    /// Whether requests are accepted without asking now.
+    #[zbus(property)]
+    fn accepts_without_asking(&self) -> zbus::Result<bool>;
 }
 
 /// The kind of Apple device, from the model a receiver announces, such as

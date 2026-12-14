@@ -7,6 +7,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added
+
+- "Ask Before Receiving" in the Notifications page of the settings, on by default. Turned off, after a confirmation, files and links are accepted without asking, but only while visible for 10 minutes or less; the Quick Settings menu then says "Accepting without asking", and `tuxdrop status` says it too. The setting is `ask-before-receiving`.
+
+### Changed
+
+- A click on the notification of received files opens the receive folder with the files selected, even for a single file, which no longer opens in its application. The Open Folder button goes away.
+
 ## [0.6.1] - 2026-12-07
 
 ### Added

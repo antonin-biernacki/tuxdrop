@@ -21,6 +21,8 @@ pub struct Settings {
     /// The receive folder as set, checked by `tuxdrop-daemon --prepare`
     /// before the daemon starts.
     folder: watch::Sender<String>,
+    /// Whether to ask before accepting a request.
+    ask: watch::Sender<bool>,
 }
 
 static SETTINGS: OnceLock<Arc<Settings>> = OnceLock::new();
@@ -36,6 +38,7 @@ impl Settings {
                 let settings = Arc::new(Settings {
                     name: RwLock::new(None),
                     folder: watch::Sender::new(String::new()),
+                    ask: watch::Sender::new(true),
                 });
                 let (ready, wait) = std::sync::mpsc::channel();
                 let watched = settings.clone();
@@ -81,12 +84,29 @@ impl Settings {
             self.folder
                 .send_replace(gsettings.string("receive-folder").into());
         }
+        if key.is_none_or(|k| k == "ask-before-receiving") {
+            let ask = gsettings.boolean("ask-before-receiving");
+            if self.ask.send_replace(ask) != ask {
+                tracing::info!("ask-before-receiving: {ask}");
+            }
+        }
     }
 
     /// The receive folder as set now: changes once the user picks another.
     pub fn folder(&self) -> watch::Receiver<String> {
         self.folder.subscribe()
     }
+
+    /// Whether to ask before accepting a request, as set now.
+    pub fn ask(&self) -> watch::Receiver<bool> {
+        self.ask.subscribe()
+    }
+}
+
+/// Whether to ask before accepting a request. True until the settings are
+/// read, and without them.
+pub fn asks_before_receiving() -> bool {
+    SETTINGS.get().is_none_or(|s| *s.ask.borrow())
 }
 
 /// The settings, for a program that only reads them once, as

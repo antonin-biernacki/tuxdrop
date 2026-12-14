@@ -203,6 +203,19 @@ impl Daemon {
         thumbnail: Vec<u8>,
     ) -> zbus::Result<()>;
 
+    /// The request `id` was accepted without asking: the user chose not to
+    /// be asked, and the computer is visible for 10 minutes or less. Its
+    /// files or links follow, as for an accepted `IncomingRequest`.
+    #[zbus(signal)]
+    async fn request_accepted(
+        emitter: &SignalEmitter<'_>,
+        id: u64,
+        sender: &str,
+        model: &str,
+        files: Vec<(String, String, u64)>,
+        urls: Vec<String>,
+    ) -> zbus::Result<()>;
+
     /// The request `id` ended before an answer: the sender left, or it
     /// timed out and was declined.
     #[zbus(signal)]
@@ -279,6 +292,19 @@ impl Daemon {
     #[zbus(property)]
     fn visible_until(&self) -> u64 {
         self.visibility.visible_until()
+    }
+
+    /// The `ask-before-receiving` setting: false when requests are accepted
+    /// without asking while visible for 10 minutes or less.
+    #[zbus(property)]
+    fn ask_before_receiving(&self) -> bool {
+        crate::settings::asks_before_receiving()
+    }
+
+    /// Whether requests are accepted without asking now.
+    #[zbus(property)]
+    fn accepts_without_asking(&self) -> bool {
+        self.visibility.accepts_without_asking()
     }
 
     /// Whether browsing is starting or running.
@@ -386,10 +412,12 @@ impl Daemon {
 }
 
 /// Emits `PropertiesChanged` for the properties that follow visibility,
-/// browsing, compatibility and Bluetooth.
+/// the settings, browsing, compatibility and Bluetooth.
 pub async fn emit_changes(emitter: &SignalEmitter<'_>, daemon: &Daemon) {
     let _ = daemon.state_changed(emitter).await;
     let _ = daemon.visible_until_changed(emitter).await;
+    let _ = daemon.ask_before_receiving_changed(emitter).await;
+    let _ = daemon.accepts_without_asking_changed(emitter).await;
     let _ = daemon.browsing_changed(emitter).await;
     let _ = daemon.busy_changed(emitter).await;
     let _ = daemon.compatibility_changed(emitter).await;
@@ -438,6 +466,9 @@ pub async fn emit(emitter: &SignalEmitter<'_>, signal: Signal) -> zbus::Result<(
                 i.thumbnail,
             )
             .await
+        }
+        Signal::Receive(Notice::Accepted(i)) => {
+            Daemon::request_accepted(emitter, i.id, &i.sender, &i.model, i.files, i.urls).await
         }
         Signal::Receive(Notice::Withdrawn { id }) => Daemon::request_withdrawn(emitter, id).await,
         Signal::Receive(Notice::Done { id, paths }) => {

@@ -149,6 +149,16 @@ async fn run() -> Result<ExitCode, String> {
         return Err(format!("{DBUS_NAME} is already owned: another daemon runs"));
     }
     let _ = session.set(connection.clone());
+    // `AskBeforeReceiving` and `AcceptsWithoutAsking` follow the setting.
+    {
+        let notify = notifier(session.clone());
+        let mut ask = settings.ask();
+        tokio::spawn(async move {
+            while ask.changed().await.is_ok() {
+                notify();
+            }
+        });
+    }
     // `Busy` follows the radio.
     {
         let notify = notifier(session.clone());

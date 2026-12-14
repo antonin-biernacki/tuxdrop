@@ -52,6 +52,7 @@ The daemon's `Sandbox` property says `reduced` then, and the settings window say
 
 These are known and not fixed, because the fix would cost more than the risk, or because nothing can be done from TuxDrop.
 
+- With "Ask Before Receiving" turned off, any device nearby can send files without being accepted, while the computer is visible for 10 minutes or less. Turning it off asks for confirmation first, visible for longer always asks, a notification says what was received and from whom, and received links are never opened by themselves.
 - A program in the session can call `Answer` and accept every request, after making the computer visible with `SetVisible(0)`. It runs as the user already, and could read the same files without TuxDrop.
 - A program in the session can take the daemon's D-Bus name before it starts, and would then receive the files clients send. Same reason.
 - If the daemon were taken over, it could still turn every radio off through GNOME's rfkill settings, and bring up any NetworkManager connection, a VPN included, or read their settings: the D-Bus filter allows what the Bluetooth advertisement and the return of Wi-Fi need, and is not finer than that yet.
