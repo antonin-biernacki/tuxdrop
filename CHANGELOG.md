@@ -17,7 +17,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 ### Changed
 
 - A click on the notification of received files opens the receive folder with the files selected, even for a single file, which no longer opens in its application. The Open Folder button goes away.
-- The send window animates TuxDrop's logo while looking for devices, waiting and sending, in place of the spinner. It stays still when GNOME's animations are turned off. Building needs GTK 4.14 or later.
+- The icon of the top bar also shows while looking for devices and sending, when the Wi-Fi card is in use without being visible, and is animated while sending or receiving. The daemon says so with the new `Transferring` property.
+- The send window animates TuxDrop's logo while looking for devices, waiting and sending, in place of the spinner. It stays still when GNOME's animations are turned off or reduced. Building needs GTK 4.14 or later.
 - A device that doesn't give its model, as an iPhone, gets its icon in the send window, and its type in the terminal, from its name when it holds iPhone, iPad or Mac, in any case. Otherwise the window shows a computer and a phone, in place of the share icon.
 
 ## [0.6.1] - 2026-12-07

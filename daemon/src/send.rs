@@ -22,6 +22,7 @@ use tokio::task::JoinHandle;
 use crate::ble;
 use crate::browse::{self, Browsing, Peer};
 use crate::radio::{Hold, Radio, StartError};
+use crate::transfers::Transfers;
 use tuxdrop_common::i18n::gettext;
 
 /// How long a receiver has to answer `/Discover` before sending. An iPhone
@@ -91,6 +92,7 @@ pub struct Sending {
     next: AtomicU64,
     /// Transfers still running, by id. Each removes itself when it ends.
     running: Mutex<HashMap<u64, Running>>,
+    transfers: Arc<Transfers>,
 }
 
 struct Running {
@@ -136,6 +138,7 @@ impl Sending {
         browsing: Arc<Browsing>,
         notices: mpsc::UnboundedSender<Notice>,
         state_dir: PathBuf,
+        transfers: Arc<Transfers>,
     ) -> Arc<Self> {
         Arc::new(Sending {
             radio,
@@ -144,6 +147,7 @@ impl Sending {
             state_dir,
             next: AtomicU64::new(1),
             running: Mutex::default(),
+            transfers,
         })
     }
 
@@ -289,6 +293,7 @@ impl Sending {
         cancelled: oneshot::Receiver<()>,
     ) {
         let id = transfer.id;
+        let under_way = self.transfers.begin();
         let outcome = tokio::select! {
             outcome = self.transfer(transfer) => {
                 match &outcome {
@@ -307,6 +312,7 @@ impl Sending {
                 Notice::Failed { id, reason: "Cancelled.".into() }
             }
         };
+        drop(under_way);
         advert.withdraw().await;
         hold.release().await;
         self.running.lock().unwrap().remove(&id);

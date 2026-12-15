@@ -124,7 +124,7 @@ glib::wrapper! {
 
 impl Logo {
     /// A logo to show in `widget`, animated while `widget` is on screen.
-    /// It stays still when GNOME's animations are turned off.
+    /// It stays still when GNOME's animations are turned off or reduced.
     pub fn animated_in(widget: &impl IsA<gtk::Widget>) -> Logo {
         let logo: Logo = glib::Object::new();
         let tick: Rc<RefCell<Option<gtk::TickCallbackId>>> = Rc::default();
@@ -138,7 +138,7 @@ impl Logo {
                     if started.get().is_none() {
                         started.set(Some(now));
                     }
-                    let at = adw::is_animations_enabled(widget)
+                    let at = moves(widget.upcast_ref())
                         .then(|| part_of_round(now - started.get().unwrap_or(now)));
                     if logo.imp().at.replace(at) != at {
                         logo.invalidate_contents();
@@ -157,6 +157,20 @@ impl Logo {
         });
         logo
     }
+}
+
+/// Whether animations are wanted: turned on, and not reduced, which GNOME 51
+/// sets apart. GTK knows the latter since 4.22 only.
+fn moves(widget: &gtk::Widget) -> bool {
+    let settings = widget.settings();
+    let reduced = settings
+        .find_property("gtk-interface-reduced-motion")
+        .and_then(|_| {
+            let value = settings.property_value("gtk-interface-reduced-motion");
+            glib::EnumValue::from_value(&value).map(|(_, value)| value.nick() == "reduce")
+        })
+        .unwrap_or(false);
+    adw::is_animations_enabled(widget) && !reduced
 }
 
 /// Where a round is after `elapsed` microseconds, from 0 to 1.

@@ -16,6 +16,7 @@ mod receive;
 mod sandbox;
 mod send;
 mod settings;
+mod transfers;
 mod visibility;
 mod wifi;
 
@@ -98,6 +99,7 @@ async fn run() -> Result<ExitCode, String> {
         tracing::warn!("{problem} Receiving into {}.", folder.path.display());
     }
     let (notices, notices_rx) = tokio::sync::mpsc::unbounded_channel();
+    let transfers = Arc::<transfers::Transfers>::default();
     let receiving = Arc::new(receive::Receiving::new(
         notices,
         receive::Destination {
@@ -105,6 +107,7 @@ async fn run() -> Result<ExitCode, String> {
             folder: folder.path.clone(),
         },
         state_dir()?,
+        transfers.clone(),
     ));
     receiving.watch_folder();
     let (found, found_rx) = tokio::sync::mpsc::unbounded_channel();
@@ -119,7 +122,13 @@ async fn run() -> Result<ExitCode, String> {
         state_dir()?,
     );
     let (sent, sent_rx) = tokio::sync::mpsc::unbounded_channel();
-    let sending = send::Sending::new(radio.clone(), browsing.clone(), sent, state_dir()?);
+    let sending = send::Sending::new(
+        radio.clone(),
+        browsing.clone(),
+        sent,
+        state_dir()?,
+        transfers.clone(),
+    );
     let compatibility =
         compat::Compatibility::start(notifier(session.clone()), radio.clone()).await;
     let bluetooth = bluetooth::Bluetooth::start(notifier(session.clone())).await;
@@ -135,6 +144,7 @@ async fn run() -> Result<ExitCode, String> {
                 compatibility,
                 bluetooth,
                 radio: radio.clone(),
+                transfers: transfers.clone(),
                 folder: folder.clone(),
             },
         )
@@ -165,6 +175,16 @@ async fn run() -> Result<ExitCode, String> {
         let mut busy = radio.busy();
         tokio::spawn(async move {
             while busy.changed().await.is_ok() {
+                notify();
+            }
+        });
+    }
+    // `Transferring` follows the transfers.
+    {
+        let notify = notifier(session.clone());
+        let mut running = transfers.watch();
+        tokio::spawn(async move {
+            while running.changed().await.is_ok() {
                 notify();
             }
         });

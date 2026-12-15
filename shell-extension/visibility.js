@@ -1,5 +1,5 @@
 // The Quick Settings toggle that makes the computer visible to nearby Apple
-// devices, and the top bar icon shown while it is.
+// devices, and the top bar icon shown while the Wi-Fi card is in use.
 
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -17,6 +17,7 @@ import {COMPATIBLE_ADAPTERS, blockers} from './compat.js';
 import {WINDOW_ID} from './config.js';
 import {errorMessage} from './daemon.js';
 import {NOT_VISIBLE, TEN_MINUTES_ICON, UNTIL_OFF_ICON, VISIBLE} from './icons.js';
+import {AnimatedLogo} from './logo.js';
 import {WifiDialog} from './wifiDialog.js';
 
 /** How long "Visible for 10 minutes" lasts, in seconds. */
@@ -293,8 +294,8 @@ class VisibilityIndicator extends SystemIndicator {
     _init(daemon, settings, url, openPreferences) {
         super._init();
         this._daemon = daemon;
-        this._icon = this._addIndicator();
-        this._icon.gicon = VISIBLE;
+        this._logo = new AnimatedLogo();
+        this.add_child(this._logo);
         this.quickSettingsItems.push(new VisibilityToggle(daemon, settings, url, openPreferences));
 
         this._daemon.connectObject(
@@ -305,8 +306,13 @@ class VisibilityIndicator extends SystemIndicator {
     }
 
     _sync() {
-        this._icon.visible = Boolean(this._daemon.g_name_owner) &&
-            this._daemon.State === 'visible';
+        const running = Boolean(this._daemon.g_name_owner);
+        const transferring = running && Boolean(this._daemon.Transferring);
+        // Shown while looking for devices and sending too, as the card is
+        // in use then.
+        this.visible = transferring ||
+            running && (this._daemon.State === 'visible' || Boolean(this._daemon.Browsing));
+        this._logo.animated = transferring;
     }
 
     destroy() {
