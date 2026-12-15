@@ -20,17 +20,17 @@ const DIMS: (f64, f64) = (0.68, 0.93);
 const DIM: f64 = 0.25;
 
 /// The side of the grid the logo is drawn on.
-const GRID: f32 = 16.0;
+pub const GRID: f32 = 16.0;
 
 /// `data/icons/tuxdrop-symbolic.svg`, in its three parts.
-const DOT: &str = "M8 6a2 2 0 1 1 0 4 2 2 0 0 1 0-4Z";
-const NEAR: &str = "M8 3.2A4.8 4.8 0 0 1 12.8 8 .8.8 0 0 1 11.2 8 3.2 3.2 0 0 0 8 4.8a.8.8 0 0 1 0-1.6Z \
+pub const DOT: &str = "M8 6a2 2 0 1 1 0 4 2 2 0 0 1 0-4Z";
+pub const NEAR: &str = "M8 3.2A4.8 4.8 0 0 1 12.8 8 .8.8 0 0 1 11.2 8 3.2 3.2 0 0 0 8 4.8a.8.8 0 0 1 0-1.6Z \
                     M8 12.8A4.8 4.8 0 0 1 3.2 8a.8.8 0 0 1 1.6 0A3.2 3.2 0 0 0 8 11.2a.8.8 0 0 1 0 1.6Z";
 const FAR: &str = "M8 .2A7.8 7.8 0 0 1 15.8 8a.8.8 0 0 1-1.6 0A6.2 6.2 0 0 0 8 1.8a.8.8 0 0 1 0-1.6Z \
                    M8 15.8A7.8 7.8 0 0 1 .2 8a.8.8 0 0 1 1.6 0A6.2 6.2 0 0 0 8 14.2a.8.8 0 0 1 0 1.6Z";
 
 /// How far `at` is between the two times, eased at both ends.
-fn ease(at: f64, (from, to): (f64, f64)) -> f64 {
+pub fn ease(at: f64, (from, to): (f64, f64)) -> f64 {
     let t = ((at - from) / (to - from)).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
 }
@@ -40,6 +40,33 @@ fn opacities(at: f64) -> (f64, f64) {
     let dims = 1.0 - ease(at, DIMS);
     let arcs = |lights| DIM + (1.0 - DIM) * ease(at, lights) * dims;
     (arcs(NEAR_LIGHTS), arcs(FAR_LIGHTS))
+}
+
+/// Draws on the grid, scaled to `width` and `height`, in the foreground
+/// color, the first of `colors`.
+pub fn on_grid(
+    snapshot: &gdk::Snapshot,
+    width: f64,
+    height: f64,
+    colors: &[gdk::RGBA],
+    draw: impl FnOnce(&gtk::Snapshot, &gdk::RGBA),
+) {
+    let Some(snapshot) = snapshot.downcast_ref::<gtk::Snapshot>() else {
+        return;
+    };
+    let side = width.min(height);
+    snapshot.save();
+    #[allow(clippy::cast_possible_truncation)]
+    {
+        snapshot.translate(&graphene::Point::new(
+            ((width - side) / 2.0) as f32,
+            ((height - side) / 2.0) as f32,
+        ));
+        let scale = side as f32 / GRID;
+        snapshot.scale(scale, scale);
+    }
+    draw(snapshot, colors.first().unwrap_or(&gdk::RGBA::BLACK));
+    snapshot.restore();
 }
 
 mod imp {
@@ -91,28 +118,14 @@ mod imp {
             height: f64,
             colors: &[gdk::RGBA],
         ) {
-            let Some(snapshot) = snapshot.downcast_ref::<gtk::Snapshot>() else {
-                return;
-            };
-            // The first one is the foreground.
-            let color = colors.first().copied().unwrap_or(gdk::RGBA::BLACK);
             let (near, far) = self.at.get().map_or((1.0, 1.0), opacities);
-            snapshot.save();
-            #[allow(clippy::cast_possible_truncation)]
-            {
-                let side = width.min(height);
-                snapshot.translate(&graphene::Point::new(
-                    ((width - side) / 2.0) as f32,
-                    ((height - side) / 2.0) as f32,
-                ));
-                let scale = side as f32 / GRID;
-                snapshot.scale(scale, scale);
+            on_grid(snapshot, width, height, colors, |snapshot, color| {
                 for (path, shown) in self.paths.borrow().iter().zip([1.0, near, far]) {
+                    #[allow(clippy::cast_possible_truncation)]
                     let color = color.with_alpha(color.alpha() * shown as f32);
                     snapshot.append_fill(path, gsk::FillRule::Winding, &color);
                 }
-            }
-            snapshot.restore();
+            });
         }
     }
 }
@@ -161,7 +174,7 @@ impl Logo {
 
 /// Whether animations are wanted: turned on, and not reduced, which GNOME 51
 /// sets apart. GTK knows the latter since 4.22 only.
-fn moves(widget: &gtk::Widget) -> bool {
+pub fn moves(widget: &gtk::Widget) -> bool {
     let settings = widget.settings();
     let reduced = settings
         .find_property("gtk-interface-reduced-motion")

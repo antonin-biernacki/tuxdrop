@@ -7,6 +7,7 @@ mod backend;
 mod logo;
 mod outgoing;
 mod picker;
+mod sent;
 
 use std::cell::{Cell, RefCell};
 use std::ops::ControlFlow;
@@ -51,7 +52,9 @@ fn main() -> glib::ExitCode {
         gtk::Window::set_default_icon_name(tuxdrop_common::APP_ID);
         // The animated logo of the status pages, which dim their icon.
         let css = gtk::CssProvider::new();
-        css.load_from_string("statuspage.logo .icon { color: @accent_color; opacity: 1; }");
+        css.load_from_string(
+            "statuspage.logo .icon { color: var(--accent-bg-color); opacity: 1; }",
+        );
         if let Some(display) = gtk::gdk::Display::default() {
             gtk::style_context_add_provider_for_display(
                 &display,

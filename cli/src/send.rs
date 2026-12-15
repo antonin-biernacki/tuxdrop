@@ -303,7 +303,7 @@ async fn send(
             },
             signal = done.next() => match signal {
                 Some(s) if s.args().is_ok_and(|a| a.id == id) => {
-                    line.replace(&gettext("Sent to {name}.").replace("{name}", name));
+                    line.replace(&sent_to(name));
                     return Outcome::Success;
                 }
                 Some(_) => {}
@@ -405,6 +405,10 @@ fn not_found(name: &str) -> String {
 
 fn sending_to(name: &str) -> String {
     gettext("Sending to {name}...").replace("{name}", name)
+}
+
+fn sent_to(name: &str) -> String {
+    gettext("Sent to {name}.").replace("{name}", name)
 }
 
 /// "Sending to X... 42 % (12.3 / 29.1 MB)"

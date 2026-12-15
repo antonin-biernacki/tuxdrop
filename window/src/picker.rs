@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use adw::prelude::*;
 use async_channel::Sender;
-use gtk::{gio, glib};
+use gtk::{gdk, gio, glib};
 use tuxdrop_common::client::{CHECK_DEVICE, Kind};
 use tuxdrop_common::compat::Blocker;
 use tuxdrop_common::i18n::{gettext, n_};
@@ -16,6 +16,7 @@ use tuxdrop_common::i18n::{gettext, n_};
 use crate::backend::{Command, Event, Peer};
 use crate::logo::Logo;
 use crate::outgoing::Outgoing;
+use crate::sent::Sent;
 
 /// When to remind what the device needs, if none answered.
 const HINT_AFTER: Duration = Duration::from_secs(10);
@@ -53,7 +54,9 @@ pub struct Picker {
     progress: gtk::Box,
     cancel: gtk::Button,
     outcome: adw::StatusPage,
+    outcome_box: gtk::Box,
     again: gtk::Button,
+    close: gtk::Button,
     /// Holds the card that shows what is sent.
     card: gtk::ListBox,
     /// What to send.
@@ -68,10 +71,6 @@ pub struct Picker {
     /// Counts the searches, so that the hint of an earlier one is ignored.
     search: Cell<u32>,
 }
-
-/// A check mark in a circle, once the files are sent.
-static SENT: std::sync::LazyLock<String> =
-    std::sync::LazyLock::new(|| format!("{}-sent-symbolic", tuxdrop_common::APP_ID));
 
 /// A computer and a phone, for a device of an unknown kind.
 static DEVICE: std::sync::LazyLock<String> =
@@ -169,7 +168,6 @@ impl Picker {
         transfer.set_paintable(Some(&Logo::animated_in(&transfer)));
 
         let again = pill(&gettext("Choose a Device"));
-        again.add_css_class("suggested-action");
         let close = pill(&gettext("Close"));
         let outcome_box = column_of(&[again.clone().upcast(), close.clone().upcast()]);
         let outcome = adw::StatusPage::builder()
@@ -255,7 +253,9 @@ impl Picker {
             progress,
             cancel,
             outcome,
+            outcome_box,
             again,
+            close,
             card,
             outgoing: RefCell::new(outgoing),
             commands,
@@ -291,7 +291,7 @@ impl Picker {
             }
         });
         let weak = picker.window.downgrade();
-        close.connect_clicked(move |_| {
+        picker.close.connect_clicked(move |_| {
             if let Some(window) = weak.upgrade() {
                 window.close();
             }
@@ -348,28 +348,16 @@ impl Picker {
                     "action-unavailable-symbolic",
                     &gettext("Declined"),
                     &gettext("{name} declined, or didn't answer in time.").replace("{name}", &name),
-                    false,
                 );
             }
             Event::Done => {
-                let name = self.receiver.borrow().clone();
-                self.show_outcome(
-                    SENT.as_str(),
-                    &gettext("Sent"),
-                    &gettext("Sent to {name}.").replace("{name}", &name),
-                    true,
-                );
+                self.show_sent();
             }
             Event::NotSent(reason) => {
                 if self.cancelling.get() {
-                    self.show_outcome("process-stop-symbolic", &gettext("Cancelled"), "", false);
+                    self.show_outcome("process-stop-symbolic", &gettext("Cancelled"), "");
                 } else {
-                    self.show_outcome(
-                        "dialog-warning-symbolic",
-                        &gettext("Not Sent"),
-                        &reason,
-                        false,
-                    );
+                    self.show_outcome("dialog-warning-symbolic", &gettext("Not Sent"), &reason);
                 }
             }
         }
@@ -613,20 +601,39 @@ impl Picker {
         glib::Propagation::Proceed
     }
 
-    fn show_outcome(&self, icon: &str, title: &str, description: &str, sent: bool) {
-        self.stage.set(Stage::Ended);
+    /// Why nothing was sent.
+    fn show_outcome(&self, icon: &str, title: &str, description: &str) {
+        self.outcome.set_paintable(gdk::Paintable::NONE);
         self.outcome.set_icon_name(Some(icon));
+        self.outcome.remove_css_class("logo");
         self.outcome.set_title(title);
         self.outcome.set_description(
             (!description.is_empty())
                 .then(|| glib::markup_escape_text(description))
                 .as_deref(),
         );
-        self.again.set_label(&if sent {
-            gettext("Send to Another Device")
-        } else {
-            gettext("Choose a Device")
-        });
+        self.again.set_label(&gettext("Choose a Device"));
+        self.end(&self.again, &self.close);
+    }
+
+    fn show_sent(&self) {
+        self.outcome.set_icon_name(None);
+        self.outcome
+            .set_paintable(Some(&Sent::played_in(&self.outcome)));
+        self.outcome.add_css_class("logo");
+        self.outcome
+            .set_title(&gettext("Sent to {name}").replace("{name}", &self.receiver.borrow()));
+        self.outcome.set_description(None);
+        self.again.set_label(&gettext("Send to Another Device"));
+        self.end(&self.close, &self.again);
+    }
+
+    /// Shows the outcome, with the likeliest button first.
+    fn end(&self, first: &gtk::Button, second: &gtk::Button) {
+        self.stage.set(Stage::Ended);
+        first.add_css_class("suggested-action");
+        second.remove_css_class("suggested-action");
+        self.outcome_box.reorder_child_after(second, Some(first));
         self.stack.set_visible_child_name("outcome");
     }
 
