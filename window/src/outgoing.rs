@@ -121,8 +121,8 @@ impl Outgoing {
         row
     }
 
-    /// What the clipboard holds: files copied in Files, an image, a single
-    /// web link, or a text. The window has to have the focus: a Wayland
+    /// What the clipboard holds: files copied in Files, an image, the paths
+    /// of files, a single web link, or a text. The window has to have the focus: a Wayland
     /// client only sees the clipboard then.
     pub async fn from_clipboard(clipboard: &gdk::Clipboard) -> Result<Outgoing, String> {
         let formats = clipboard.formats();
@@ -168,6 +168,9 @@ impl Outgoing {
         if text.trim().is_empty() {
             return Err(gettext("The clipboard is empty."));
         }
+        if let Some(files) = files_in_text(&text) {
+            return Ok(Outgoing::Files(local_paths(&files)?));
+        }
         if let Ok(url) = share::check_url(&text) {
             return Ok(Outgoing::Url(url));
         }
@@ -177,6 +180,28 @@ impl Outgoing {
         let name = share::text_file_name(&text);
         Ok(Outgoing::Text { text, name })
     }
+}
+
+/// The files a text names, when it holds nothing else: one absolute path or
+/// `file://` address per line, all of existing files. Files copies the paths
+/// as text too, and a clipboard manager may keep only that text: picked from
+/// its history, copied files come back as their paths.
+fn files_in_text(text: &str) -> Option<Vec<gio::File>> {
+    let files = text
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(|line| {
+            let file = if line.starts_with('/') {
+                gio::File::for_path(line)
+            } else if line.starts_with("file:///") {
+                gio::File::for_uri(line)
+            } else {
+                return None;
+            };
+            file.path().is_some_and(|p| p.is_file()).then_some(file)
+        })
+        .collect::<Option<Vec<_>>>()?;
+    (!files.is_empty()).then_some(files)
 }
 
 /// The first two lines of a text that aren't empty, to show: without
@@ -239,4 +264,46 @@ pub fn local_paths(files: &[gio::File]) -> Result<Vec<String>, String> {
             })
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn paths_of_existing_files_are_files() {
+        let dir = std::env::temp_dir().join(format!("tuxdrop-paths-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let photo = dir.join("IMG 1 (1).jpg");
+        let other = dir.join("b.png");
+        std::fs::write(&photo, "a").unwrap();
+        std::fs::write(&other, "b").unwrap();
+        let (a, b) = (photo.to_str().unwrap(), other.to_str().unwrap());
+        let found = |text: &str| {
+            files_in_text(text)
+                .map(|files| files.iter().map(|f| f.path().unwrap()).collect::<Vec<_>>())
+        };
+
+        assert_eq!(found(a), Some(vec![photo.clone()]));
+        assert_eq!(
+            found(&format!("{a}\n{b}\n")),
+            Some(vec![photo.clone(), other.clone()])
+        );
+        let uri = gio::File::for_path(&photo).uri();
+        assert_eq!(found(&uri), Some(vec![photo.clone()]));
+
+        // Anything else stays a text.
+        for text in [
+            String::new(),
+            "b.png".into(),
+            format!("See {a}"),
+            format!("{a}\nand a note"),
+            format!("{a}.gone"),
+            dir.to_str().unwrap().into(),
+            "https://example.com/b.png".into(),
+        ] {
+            assert_eq!(found(&text), None, "{text:?}");
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }
