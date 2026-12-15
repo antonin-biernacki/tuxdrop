@@ -1,6 +1,7 @@
 //! The window's side of the daemon. It runs on the tokio runtime, which
 //! zbus needs, and talks with the window through channels.
 
+use std::collections::HashSet;
 use std::time::Duration;
 
 use async_channel::{Receiver, Sender};
@@ -150,10 +151,19 @@ async fn session(events: &Sender<Event>, commands: &Receiver<Command>) -> Result
             daemon.receive_send_declined().await?,
             daemon.receive_send_done().await?,
             daemon.receive_send_failed().await?,
+            daemon.inner().receive_owner_changed().await?,
         ))
     };
-    let (mut found, mut lost, mut accepted, mut progress, mut declined, mut done, mut not_sent) =
-        subscribed.await.map_err(|e| failed(&e))?;
+    let (
+        mut found,
+        mut lost,
+        mut accepted,
+        mut progress,
+        mut declined,
+        mut done,
+        mut not_sent,
+        mut owner,
+    ) = subscribed.await.map_err(|e| failed(&e))?;
     daemon
         .browse(BROWSE_SECONDS)
         .await
@@ -166,7 +176,10 @@ async fn session(events: &Sender<Event>, commands: &Receiver<Command>) -> Result
             return Err(failed(&e));
         }
     };
+    // The receivers in the window's list.
+    let mut listed = HashSet::new();
     for (id, name, model) in known {
+        listed.insert(id.clone());
         let _ = events
             .send(Event::Found(Peer::new(&id, &name, &model)))
             .await;
@@ -179,14 +192,18 @@ async fn session(events: &Sender<Event>, commands: &Receiver<Command>) -> Result
 
     let result = loop {
         let event = tokio::select! {
+            // In order: what the daemon said before it stopped comes first.
+            biased;
             signal = found.next() => {
                 let Some(signal) = signal else { break Err(stopped()) };
                 let Ok(args) = signal.args() else { continue };
+                listed.insert(args.id.to_owned());
                 Event::Found(Peer::new(args.id, args.name, args.model))
             }
             signal = lost.next() => {
                 let Some(signal) = signal else { break Err(stopped()) };
                 let Ok(args) = signal.args() else { continue };
+                listed.remove(args.id);
                 Event::Lost(args.id.to_owned())
             }
             signal = accepted.next() => {
@@ -221,6 +238,19 @@ async fn session(events: &Sender<Event>, commands: &Receiver<Command>) -> Result
                 if !ours(args.id, transfer) { continue }
                 transfer = None;
                 Event::NotSent(args.reason.to_owned())
+            }
+            change = owner.next() => {
+                // Started again, or the connection closed, which the
+                // others say.
+                if !matches!(change, Some(None)) { continue }
+                // It crashed, or was stopped: its transfer and its
+                // receivers went with it. Browsing starts it again.
+                for id in listed.drain() {
+                    let _ = events.send(Event::Lost(id)).await;
+                }
+                renew.reset_immediately();
+                if transfer.take().is_none() { continue }
+                Event::NotSent(service_stopped())
             }
             _ = renew.tick() => {
                 // The list only helps the next transfer: a failure must not
@@ -309,7 +339,11 @@ fn failed(e: &zbus::Error) -> Event {
 }
 
 fn stopped() -> Event {
-    Event::Failed(gettext("The TuxDrop service stopped."))
+    Event::Failed(service_stopped())
+}
+
+fn service_stopped() -> String {
+    gettext("The TuxDrop service stopped.")
 }
 
 #[cfg(test)]

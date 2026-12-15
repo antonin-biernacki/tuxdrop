@@ -24,6 +24,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 ### Fixed
 
 - A transfer that the other device cancels, or that loses the connection, says so in the user's language, in place of an error for developers.
+- When the TuxDrop service stops during a sending, the send window and `tuxdrop send` say so, in place of waiting without end, and the window looks for devices again at once.
 - The TuxDrop toggle is next to Bluetooth after every login. It came last when the extension started before GNOME Shell had added its own toggles.
 
 ## [0.6.1] - 2026-12-07

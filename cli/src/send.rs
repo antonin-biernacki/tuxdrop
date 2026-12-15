@@ -227,12 +227,14 @@ async fn send(
             daemon.receive_send_declined().await?,
             daemon.receive_send_done().await?,
             daemon.receive_send_failed().await?,
+            daemon.inner().receive_owner_changed().await?,
         ))
     };
-    let (mut accepted, mut progress, mut declined, mut done, mut failed) = match streams.await {
-        Ok(streams) => streams,
-        Err(e) => return daemon::failed(&e),
-    };
+    let (mut accepted, mut progress, mut declined, mut done, mut failed, mut owner) =
+        match streams.await {
+            Ok(streams) => streams,
+            Err(e) => return daemon::failed(&e),
+        };
     let sent = match prepared {
         Prepared::Files(files) => match tuxdrop_common::client::open_files(files) {
             Ok(opened) => {
@@ -274,6 +276,8 @@ async fn send(
     tokio::pin!(cancel_timeout);
     loop {
         tokio::select! {
+            // In order: what the daemon said before it stopped comes first.
+            biased;
             signal = accepted.next() => match signal {
                 Some(s) if s.args().is_ok_and(|a| a.id == id) => {
                     if !cancelling {
@@ -326,6 +330,11 @@ async fn send(
                     );
                 }
                 None => return stopped(),
+            },
+            // It crashed, or was stopped: the transfer went with it.
+            Some(None) = owner.next() => {
+                line.end();
+                return stopped();
             },
             _ = interrupt.recv() => {
                 if cancelling {
