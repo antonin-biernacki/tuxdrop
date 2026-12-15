@@ -108,11 +108,13 @@ icon_dir = get_option('datadir') / 'icons' / 'hicolor'
 install_data('icons/tuxdrop.svg', install_dir: icon_dir / 'scalable' / 'apps', rename: ids['APP_ID'] + '.svg')
 install_data(
   'icons/tuxdrop-symbolic.svg', 'icons/tuxdrop-disabled-symbolic.svg', 'icons/tuxdrop-sent-symbolic.svg',
+  'icons/tuxdrop-device-symbolic.svg',
   install_dir: icon_dir / 'symbolic' / 'apps',
   rename: [
     ids['APP_ID'] + '-symbolic.svg',
     ids['APP_ID'] + '-disabled-symbolic.svg',
     ids['APP_ID'] + '-sent-symbolic.svg',
+    ids['APP_ID'] + '-device-symbolic.svg',
   ],
 )
 # ~/TuxDrop's icon in Files, set by `tuxdrop-daemon --prepare`.

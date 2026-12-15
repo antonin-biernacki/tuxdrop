@@ -28,6 +28,7 @@ pub struct Peer {
 impl Peer {
     pub fn new(id: &str, name: &str, model: &str) -> Peer {
         let name = clean(name);
+        let kind = Kind::new(model, &name);
         Peer {
             id: id.to_owned(),
             name: if name.is_empty() {
@@ -35,7 +36,7 @@ impl Peer {
             } else {
                 name
             },
-            kind: Kind::from_model(model),
+            kind,
         }
     }
 }

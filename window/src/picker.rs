@@ -39,7 +39,8 @@ pub struct Picker {
     stack: gtk::Stack,
     searching: adw::StatusPage,
     list: gtk::ListBox,
-    rows: RefCell<HashMap<String, adw::ActionRow>>,
+    /// Each device's row, and the icon in it.
+    rows: RefCell<HashMap<String, (adw::ActionRow, gtk::Image)>>,
     problem: adw::StatusPage,
     help: gtk::Button,
     retry: gtk::Button,
@@ -76,6 +77,10 @@ static SYMBOLIC: std::sync::LazyLock<String> =
 /// A check mark in a circle, once the files are sent.
 static SENT: std::sync::LazyLock<String> =
     std::sync::LazyLock::new(|| format!("{}-sent-symbolic", tuxdrop_common::APP_ID));
+
+/// A computer and a phone, for a device of an unknown kind.
+static DEVICE: std::sync::LazyLock<String> =
+    std::sync::LazyLock::new(|| format!("{}-device-symbolic", tuxdrop_common::APP_ID));
 
 impl Picker {
     pub fn new(
@@ -379,8 +384,9 @@ impl Picker {
     }
 
     fn found(self: &Rc<Self>, peer: Peer) {
-        if let Some(row) = self.rows.borrow().get(&peer.id) {
+        if let Some((row, image)) = self.rows.borrow().get(&peer.id) {
             row.set_title(&peer.name);
+            image.set_icon_name(Some(icon(peer.kind)));
             return;
         }
         let row = adw::ActionRow::builder()
@@ -388,7 +394,8 @@ impl Picker {
             .use_markup(false)
             .activatable(true)
             .build();
-        row.add_prefix(&gtk::Image::from_icon_name(icon(peer.kind)));
+        let image = gtk::Image::from_icon_name(icon(peer.kind));
+        row.add_prefix(&image);
         row.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
         let weak = Rc::downgrade(self);
         let id = peer.id.clone();
@@ -398,14 +405,14 @@ impl Picker {
             }
         });
         self.list.append(&row);
-        self.rows.borrow_mut().insert(peer.id, row);
+        self.rows.borrow_mut().insert(peer.id, (row, image));
         if self.stack.visible_child_name().as_deref() == Some("searching") {
             self.stack.set_visible_child_name("list");
         }
     }
 
     fn lost(&self, id: &str) {
-        let Some(row) = self.rows.borrow_mut().remove(id) else {
+        let Some((row, _)) = self.rows.borrow_mut().remove(id) else {
             return;
         };
         self.list.remove(&row);
@@ -520,7 +527,7 @@ impl Picker {
 
     /// Starts again from an empty list, after a failure.
     fn retry(self: &Rc<Self>) {
-        for (_, row) in self.rows.borrow_mut().drain() {
+        for (_, (row, _)) in self.rows.borrow_mut().drain() {
             self.list.remove(&row);
         }
         self.stage.set(Stage::Picking);
@@ -661,7 +668,7 @@ fn icon(kind: Kind) -> &'static str {
         Kind::Phone => "phone-symbolic",
         Kind::Tablet => "tablet-symbolic",
         Kind::Computer => "computer-symbolic",
-        Kind::Other => "send-to-symbolic",
+        Kind::Other => DEVICE.as_str(),
     }
 }
 
