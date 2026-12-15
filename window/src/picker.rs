@@ -187,8 +187,8 @@ impl Picker {
         stack.add_named(&transfer, Some("transfer"));
         stack.add_named(&outcome, Some("outcome"));
 
-        // What is sent, above every page, so that it is seen before a
-        // device is chosen.
+        // What is sent, above the devices, so that it is seen before one is
+        // chosen. It goes away once one is.
         let card = gtk::ListBox::builder()
             .selection_mode(gtk::SelectionMode::None)
             .css_classes(["boxed-list"])
@@ -209,7 +209,17 @@ impl Picker {
                 .build(),
         );
         top.append(&card);
-        let top = adw::Clamp::builder().maximum_size(480).child(&top).build();
+        let top = gtk::Revealer::builder()
+            .transition_type(gtk::RevealerTransitionType::SlideDown)
+            .transition_duration(stack.transition_duration())
+            .reveal_child(true)
+            .child(&adw::Clamp::builder().maximum_size(480).child(&top).build())
+            .build();
+        let revealer = top.clone();
+        stack.connect_visible_child_name_notify(move |stack| {
+            let page = stack.visible_child_name();
+            revealer.set_reveal_child(!matches!(page.as_deref(), Some("transfer" | "outcome")));
+        });
         stack.set_vexpand(true);
         let body = gtk::Box::builder()
             .orientation(gtk::Orientation::Vertical)

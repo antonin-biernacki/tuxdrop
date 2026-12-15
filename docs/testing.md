@@ -63,9 +63,9 @@ With `nautilus-python` installed (`sudo dnf install nautilus-python` on Fedora),
 
 1. Run `~/.local/libexec/tuxdrop-window /usr/share/pixmaps/faces/bicycle.jpg`. The window shows `bicycle.jpg` in its card, and looks for devices. After 10 s without any, it reminds what the iPhone needs.
 2. The iPhone shows up in the list within a few seconds, with a phone icon.
-3. Click it: the window shows `Waiting for ...` with Cancel, and the iPhone shows the request.
+3. Click it: the card goes away, the window shows `Waiting for ...` with Cancel, and the iPhone shows the request.
 4. Accept on the iPhone: the window shows `Sending to ...` with a progress bar and the size sent under it, then `Sent`, with Send to Another Device and Close.
-5. Click Send to Another Device: the list is back at once, with the iPhone in it. Click it again and decline on the iPhone: the window shows `Declined`.
+5. Click Send to Another Device: the card and the list are back at once, with the iPhone in it. Click it again and decline on the iPhone: the window shows `Declined`.
 6. Choose a Device, click the iPhone, then Cancel while it shows the request: the window shows `Cancelling...`, then `Cancelled`, and the request goes away on the iPhone.
 7. Send again and close the window while the iPhone shows the request: the window asks before cancelling. Cancel Sending closes it and the request goes away.
 8. Close the window: `journalctl --user -u tuxdrop-daemon` shows `browsing stopped`.
