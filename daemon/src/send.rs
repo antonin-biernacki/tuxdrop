@@ -22,7 +22,7 @@ use tokio::task::JoinHandle;
 use crate::ble;
 use crate::browse::{self, Browsing, Peer};
 use crate::radio::{Hold, Radio, StartError};
-use crate::transfers::Transfers;
+use crate::transfers::{Transfers, explain};
 use tuxdrop_common::i18n::gettext;
 
 /// How long a receiver has to answer `/Discover` before sending. An iPhone
@@ -302,14 +302,18 @@ impl Sending {
                     Notice::Failed { reason, .. } => tracing::warn!(id, "sending failed: {reason}"),
                     Notice::Accepted { .. } | Notice::Progress { .. } => {}
                 }
-                outcome
+                // Logged above as owly said it.
+                match outcome {
+                    Notice::Failed { id, reason } => Notice::Failed { id, reason: explain(&reason) },
+                    outcome => outcome,
+                }
             }
             Ok(()) = cancelled => {
                 // The transfer, and its connection, are dropped: leave the
                 // close time to reach the receiver.
                 tracing::info!(id, "sending cancelled");
                 tokio::time::sleep(CLOSE_DELAY).await;
-                Notice::Failed { id, reason: "Cancelled.".into() }
+                Notice::Failed { id, reason: gettext("Cancelled.") }
             }
         };
         drop(under_way);

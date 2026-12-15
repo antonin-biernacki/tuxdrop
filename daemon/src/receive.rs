@@ -412,7 +412,10 @@ async fn forward(
                 let id = base + id;
                 inbox.remove(id);
                 tracing::warn!(id, "transfer failed: {reason}");
-                Notice::Failed { id, reason }
+                Notice::Failed {
+                    id,
+                    reason: crate::transfers::explain(&reason),
+                }
             }
         };
         if notices.send(notice).is_err() {
