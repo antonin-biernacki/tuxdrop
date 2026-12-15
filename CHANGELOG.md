@@ -21,6 +21,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - The send window animates TuxDrop's logo while looking for devices, waiting and sending, in place of the spinner, and turns it into a check mark once sent, with Close as the first button. It stays still when GNOME's animations are turned off or reduced. Building needs GTK 4.14 or later.
 - A device that doesn't give its model, as an iPhone, gets its icon in the send window, and its type in the terminal, from its name when it holds iPhone, iPad or Mac, in any case. Otherwise the window shows a computer and a phone, in place of the share icon.
 
+### Fixed
+
+- The TuxDrop toggle is next to Bluetooth after every login. It came last when the extension started before GNOME Shell had added its own toggles.
+
 ## [0.6.1] - 2026-12-07
 
 ### Added
