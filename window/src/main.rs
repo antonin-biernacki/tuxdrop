@@ -4,6 +4,7 @@
 //! the session daemon.
 
 mod backend;
+mod logo;
 mod outgoing;
 mod picker;
 
@@ -46,7 +47,19 @@ fn main() -> glib::ExitCode {
         .build();
 
     // The logo, for windows whose .desktop file GNOME doesn't match.
-    app.connect_startup(|_| gtk::Window::set_default_icon_name(tuxdrop_common::APP_ID));
+    app.connect_startup(|_| {
+        gtk::Window::set_default_icon_name(tuxdrop_common::APP_ID);
+        // The animated logo of the status pages, which dim their icon.
+        let css = gtk::CssProvider::new();
+        css.load_from_string("statuspage.logo .icon { color: @accent_color; opacity: 1; }");
+        if let Some(display) = gtk::gdk::Display::default() {
+            gtk::style_context_add_provider_for_display(
+                &display,
+                &css,
+                gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+            );
+        }
+    });
 
     let pickers: Pickers = Rc::default();
     // `--clipboard`, in the first instance: the window opens once it runs.

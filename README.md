@@ -94,7 +94,7 @@ Bluetooth isn't started after it is installed: `sudo systemctl enable --now blue
 <details>
 <summary>From source</summary>
 
-Install [owly](https://github.com/t4t5/owly#install), `xdg-dbus-proxy`, `nautilus-python` for the entry in Files, and what building needs: Rust 1.92 or later, Meson 1.4 or later, gettext, and the development files of GTK 4.12 and libadwaita 1.6 or later. Then:
+Install [owly](https://github.com/t4t5/owly#install), `xdg-dbus-proxy`, `nautilus-python` for the entry in Files, and what building needs: Rust 1.92 or later, Meson 1.4 or later, gettext, and the development files of GTK 4.14 and libadwaita 1.6 or later. Then:
 
 ```bash
 git clone https://github.com/antonin-biernacki/tuxdrop.git

@@ -14,6 +14,7 @@ use tuxdrop_common::compat::Blocker;
 use tuxdrop_common::i18n::{gettext, n_};
 
 use crate::backend::{Command, Event, Peer};
+use crate::logo::Logo;
 use crate::outgoing::Outgoing;
 
 /// When to remind what the device needs, if none answered.
@@ -46,8 +47,6 @@ pub struct Picker {
     retry: gtk::Button,
     help_url: RefCell<Option<String>>,
     transfer: adw::StatusPage,
-    /// While the receiver has to accept.
-    spinner: adw::Spinner,
     /// Once it accepted: the bar, and under it how far it is.
     bar: gtk::ProgressBar,
     sent: gtk::Label,
@@ -70,10 +69,6 @@ pub struct Picker {
     search: Cell<u32>,
 }
 
-/// The logo, as the theme's symbolic icons draw it.
-static SYMBOLIC: std::sync::LazyLock<String> =
-    std::sync::LazyLock::new(|| format!("{}-symbolic", tuxdrop_common::APP_ID));
-
 /// A check mark in a circle, once the files are sent.
 static SENT: std::sync::LazyLock<String> =
     std::sync::LazyLock::new(|| format!("{}-sent-symbolic", tuxdrop_common::APP_ID));
@@ -89,12 +84,11 @@ impl Picker {
         commands: Sender<Command>,
     ) -> Rc<Picker> {
         let searching = adw::StatusPage::builder()
-            .css_classes(["compact"])
-            .icon_name(SYMBOLIC.as_str())
+            .css_classes(["compact", "logo"])
             .title(gettext("Looking for Devices"))
             .description(gettext(LOOKING))
-            .child(&spinner())
             .build();
+        searching.set_paintable(Some(&Logo::animated_in(&searching)));
 
         let list = gtk::ListBox::builder()
             .selection_mode(gtk::SelectionMode::None)
@@ -104,7 +98,12 @@ impl Picker {
             .spacing(8)
             .halign(gtk::Align::Center)
             .build();
-        more.append(&spinner());
+        let looking = gtk::Image::builder()
+            .pixel_size(16)
+            .css_classes(["accent"])
+            .build();
+        looking.set_paintable(Some(&Logo::animated_in(&looking)));
+        more.append(&looking);
         more.append(
             &gtk::Label::builder()
                 .label(gettext("Looking for more devices"))
@@ -149,7 +148,6 @@ impl Picker {
             .build();
 
         let cancel = pill(&gettext("Cancel"));
-        let waiting = spinner();
         let bar = gtk::ProgressBar::builder()
             .width_request(240)
             .halign(gtk::Align::Center)
@@ -163,16 +161,12 @@ impl Picker {
             .build();
         progress.append(&bar);
         progress.append(&sent);
-        let transfer_box = column_of(&[
-            waiting.clone().upcast(),
-            progress.clone().upcast(),
-            cancel.clone().upcast(),
-        ]);
+        let transfer_box = column_of(&[progress.clone().upcast(), cancel.clone().upcast()]);
         let transfer = adw::StatusPage::builder()
-            .css_classes(["compact"])
-            .icon_name(SYMBOLIC.as_str())
+            .css_classes(["compact", "logo"])
             .child(&transfer_box)
             .build();
+        transfer.set_paintable(Some(&Logo::animated_in(&transfer)));
 
         let again = pill(&gettext("Choose a Device"));
         again.add_css_class("suggested-action");
@@ -256,7 +250,6 @@ impl Picker {
             retry,
             help_url: RefCell::default(),
             transfer,
-            spinner: waiting,
             bar,
             sent,
             progress,
@@ -331,7 +324,6 @@ impl Picker {
                 self.transfer.set_title(
                     &gettext("Sending to {name}").replace("{name}", &self.receiver.borrow()),
                 );
-                self.spinner.set_visible(false);
                 self.bar.set_fraction(0.0);
                 self.sent.set_label("");
                 self.progress.set_visible(true);
@@ -438,7 +430,6 @@ impl Picker {
             .set_title(&gettext("Waiting for {name}").replace("{name}", name));
         self.transfer
             .set_description(Some(&gettext("The device has to accept the files.")));
-        self.spinner.set_visible(true);
         self.progress.set_visible(false);
         self.cancel.set_sensitive(true);
         self.stack.set_visible_child_name("transfer");
@@ -670,14 +661,6 @@ fn icon(kind: Kind) -> &'static str {
         Kind::Computer => "computer-symbolic",
         Kind::Other => DEVICE.as_str(),
     }
-}
-
-fn spinner() -> adw::Spinner {
-    adw::Spinner::builder()
-        .halign(gtk::Align::Center)
-        .width_request(24)
-        .height_request(24)
-        .build()
 }
 
 fn pill(label: &str) -> gtk::Button {

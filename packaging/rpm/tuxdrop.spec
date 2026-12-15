@@ -25,7 +25,7 @@ BuildRequires:  gcc
 BuildRequires:  meson >= 1.4
 BuildRequires:  gettext
 BuildRequires:  desktop-file-utils
-BuildRequires:  pkgconfig(gtk4) >= 4.12
+BuildRequires:  pkgconfig(gtk4) >= 4.14
 BuildRequires:  pkgconfig(libadwaita-1) >= 1.6
 BuildRequires:  systemd-rpm-macros
 

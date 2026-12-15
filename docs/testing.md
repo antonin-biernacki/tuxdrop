@@ -61,7 +61,7 @@ With `nautilus-python` installed (`sudo dnf install nautilus-python` on Fedora),
 
 ## Send with the window
 
-1. Run `~/.local/libexec/tuxdrop-window /usr/share/pixmaps/faces/bicycle.jpg`. The window shows `bicycle.jpg` in its card, and looks for devices. After 10 s without any, it reminds what the iPhone needs.
+1. Run `~/.local/libexec/tuxdrop-window /usr/share/pixmaps/faces/bicycle.jpg`. The window shows `bicycle.jpg` in its card, and looks for devices: the logo lights up from its dot outwards, again and again, and stays still with animations turned off in GNOME's Accessibility settings. After 10 s without any, it reminds what the iPhone needs.
 2. The iPhone shows up in the list within a few seconds, with a phone icon.
 3. Click it: the card goes away, the window shows `Waiting for ...` with Cancel, and the iPhone shows the request.
 4. Accept on the iPhone: the window shows `Sending to ...` with a progress bar and the size sent under it, then `Sent`, with Send to Another Device and Close.
