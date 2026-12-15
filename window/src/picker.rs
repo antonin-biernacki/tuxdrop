@@ -8,15 +8,16 @@ use std::time::Duration;
 
 use adw::prelude::*;
 use async_channel::Sender;
-use gtk::{gdk, gio, glib};
+use gtk::{gio, glib};
 use tuxdrop_common::client::{CHECK_DEVICE, Kind};
 use tuxdrop_common::compat::Blocker;
 use tuxdrop_common::i18n::{gettext, n_};
 
 use crate::backend::{Command, Event, Peer};
+use crate::ending::{Ending, Sign};
 use crate::logo::Logo;
 use crate::outgoing::Outgoing;
-use crate::sent::Sent;
+use crate::steady::steady;
 
 /// When to remind what the device needs, if none answered.
 const HINT_AFTER: Duration = Duration::from_secs(10);
@@ -59,6 +60,8 @@ pub struct Picker {
     close: gtk::Button,
     /// Holds the card that shows what is sent.
     card: gtk::ListBox,
+    /// Shows the card, or not.
+    top: gtk::Revealer,
     /// What to send.
     outgoing: RefCell<Outgoing>,
     commands: Sender<Command>,
@@ -140,8 +143,7 @@ impl Picker {
         let help = pill(&gettext("Help"));
         let problem_box = column_of(&[retry.clone().upcast(), help.clone().upcast()]);
         let problem = adw::StatusPage::builder()
-            .css_classes(["compact"])
-            .icon_name("dialog-warning-symbolic")
+            .css_classes(["compact", "logo"])
             .title(gettext("Can't Send"))
             .child(&problem_box)
             .build();
@@ -171,18 +173,18 @@ impl Picker {
         let close = pill(&gettext("Close"));
         let outcome_box = column_of(&[again.clone().upcast(), close.clone().upcast()]);
         let outcome = adw::StatusPage::builder()
-            .css_classes(["compact"])
+            .css_classes(["compact", "logo"])
             .child(&outcome_box)
             .build();
 
         let stack = gtk::Stack::builder()
             .transition_type(gtk::StackTransitionType::Crossfade)
             .build();
-        stack.add_named(&searching, Some("searching"));
+        stack.add_named(&steady(&searching), Some("searching"));
         stack.add_named(&scrolled, Some("list"));
-        stack.add_named(&problem, Some("problem"));
-        stack.add_named(&transfer, Some("transfer"));
-        stack.add_named(&outcome, Some("outcome"));
+        stack.add_named(&steady(&problem), Some("problem"));
+        stack.add_named(&steady(&transfer), Some("transfer"));
+        stack.add_named(&steady(&outcome), Some("outcome"));
 
         // What is sent, above the devices, so that it is seen before one is
         // chosen. It goes away once one is.
@@ -214,8 +216,12 @@ impl Picker {
             .build();
         let revealer = top.clone();
         stack.connect_visible_child_name_notify(move |stack| {
-            let page = stack.visible_child_name();
-            revealer.set_reveal_child(!matches!(page.as_deref(), Some("transfer" | "outcome")));
+            match stack.visible_child_name().as_deref() {
+                Some("transfer" | "outcome") => revealer.set_reveal_child(false),
+                // As on the page before, so that the logo doesn't move.
+                Some("problem") => {}
+                _ => revealer.set_reveal_child(true),
+            }
         });
         stack.set_vexpand(true);
         let body = gtk::Box::builder()
@@ -257,6 +263,7 @@ impl Picker {
             again,
             close,
             card,
+            top,
             outgoing: RefCell::new(outgoing),
             commands,
             stage: Cell::new(Stage::Picking),
@@ -345,7 +352,7 @@ impl Picker {
             Event::Declined => {
                 let name = self.receiver.borrow().clone();
                 self.show_outcome(
-                    "action-unavailable-symbolic",
+                    Sign::Declined,
                     &gettext("Declined"),
                     &gettext("{name} declined, or didn't answer in time.").replace("{name}", &name),
                 );
@@ -355,9 +362,9 @@ impl Picker {
             }
             Event::NotSent(reason) => {
                 if self.cancelling.get() {
-                    self.show_outcome("process-stop-symbolic", &gettext("Cancelled"), "");
+                    self.show_outcome(Sign::Cancelled, &gettext("Cancelled"), "");
                 } else {
-                    self.show_outcome("dialog-warning-symbolic", &gettext("Not Sent"), &reason);
+                    self.show_outcome(Sign::Problem, &gettext("Not Sent"), &reason);
                 }
             }
         }
@@ -474,6 +481,7 @@ impl Picker {
         }
         self.card.remove_all();
         self.card.append(&outgoing.row());
+        self.top.set_reveal_child(true);
         *self.outgoing.borrow_mut() = outgoing;
         if self.stack.visible_child_name().as_deref() == Some("outcome") {
             self.pick_again();
@@ -602,10 +610,9 @@ impl Picker {
     }
 
     /// Why nothing was sent.
-    fn show_outcome(&self, icon: &str, title: &str, description: &str) {
-        self.outcome.set_paintable(gdk::Paintable::NONE);
-        self.outcome.set_icon_name(Some(icon));
-        self.outcome.remove_css_class("logo");
+    fn show_outcome(&self, sign: Sign, title: &str, description: &str) {
+        self.outcome
+            .set_paintable(Some(&Ending::played_in(&self.outcome, sign)));
         self.outcome.set_title(title);
         self.outcome.set_description(
             (!description.is_empty())
@@ -617,10 +624,8 @@ impl Picker {
     }
 
     fn show_sent(&self) {
-        self.outcome.set_icon_name(None);
         self.outcome
-            .set_paintable(Some(&Sent::played_in(&self.outcome)));
-        self.outcome.add_css_class("logo");
+            .set_paintable(Some(&Ending::played_in(&self.outcome, Sign::Sent)));
         self.outcome
             .set_title(&gettext("Sent to {name}").replace("{name}", &self.receiver.borrow()));
         self.outcome.set_description(None);
@@ -643,6 +648,8 @@ impl Picker {
 
     fn show_problem(&self, message: &str, help: Option<String>) {
         self.stage.set(Stage::Ended);
+        self.problem
+            .set_paintable(Some(&Ending::played_in(&self.problem, Sign::Problem)));
         self.problem
             .set_description(Some(&glib::markup_escape_text(message)));
         self.help.set_visible(help.is_some());
@@ -670,7 +677,7 @@ fn icon(kind: Kind) -> &'static str {
     }
 }
 
-fn pill(label: &str) -> gtk::Button {
+pub fn pill(label: &str) -> gtk::Button {
     gtk::Button::builder()
         .label(label)
         .halign(gtk::Align::Center)

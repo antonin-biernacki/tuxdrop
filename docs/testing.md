@@ -64,11 +64,13 @@ With `nautilus-python` installed (`sudo dnf install nautilus-python` on Fedora),
 1. Run `~/.local/libexec/tuxdrop-window /usr/share/pixmaps/faces/bicycle.jpg`. The window shows `bicycle.jpg` in its card, and looks for devices: the logo lights up from its dot outwards, again and again, and stays still with Reduced Motion turned on in GNOME's settings, in Accessibility, Seeing. After 10 s without any, it reminds what the iPhone needs.
 2. The iPhone shows up in the list within a few seconds, with a phone icon.
 3. Click it: the card goes away, the window shows `Waiting for ...` with Cancel, and the iPhone shows the request.
-4. The icon of the top bar, still while looking for devices, is animated from the click to the end of the transfer. Accept on the iPhone: the window shows `Sending to ...` with a progress bar and the size sent under it, then `Sent to ...`, as the logo turns into a check mark, with Close and Send to Another Device.
-5. Click Send to Another Device: the card and the list are back at once, with the iPhone in it. Click it again and decline on the iPhone: the window shows `Declined`.
-6. Choose a Device, click the iPhone, then Cancel while it shows the request: the window shows `Cancelling...`, then `Cancelled`, and the request goes away on the iPhone.
+4. The icon of the top bar, still while looking for devices, is animated from the click to the end of the transfer. Accept on the iPhone: the window shows `Sending to ...` with a progress bar and the size sent under it, then `Sent to ...`, as the logo turns into a check mark, with Close and Send to Another Device. The logo stays in the same place from `Waiting for ...` on, whatever the outcome.
+5. Click Send to Another Device: the card and the list are back at once, with the iPhone in it. Click it again and decline on the iPhone: the window shows `Declined`, as the logo turns into a cross.
+6. Choose a Device, click the iPhone, then Cancel while it shows the request: the window shows `Cancelling...`, then `Cancelled`, as the logo turns into a bar, and the request goes away on the iPhone.
 7. Send again and close the window while the iPhone shows the request: the window asks before cancelling. Cancel Sending closes it and the request goes away.
-8. Close the window: `journalctl --user -u tuxdrop-daemon` shows `browsing stopped`.
+8. Run `DBUS_SESSION_BUS_ADDRESS=unix:path=/nowhere ~/.local/libexec/tuxdrop-window /usr/share/pixmaps/faces/bicycle.jpg`: without the session bus, the window shows `Can't Send`, as the logo turns into an exclamation mark.
+9. Run `~/.local/libexec/tuxdrop-window /tmp`: a small window shows `Can't Send` with the same exclamation mark, and Close.
+10. Close the window: `journalctl --user -u tuxdrop-daemon` shows `browsing stopped`.
 
 ## Send the clipboard
 
