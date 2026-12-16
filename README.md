@@ -34,9 +34,7 @@ The TuxDrop toggle in Quick Settings makes the computer visible to nearby Apple 
 
 Each incoming request shows a notification with the sender's name, what it offers and its size. Accepted files go to `~/TuxDrop`.
 
-<img src="docs/screenshots/nautilus.png" width="380" alt="The &quot;Send with TuxDrop&quot; entry in the right-click menu of Files"> <img src="docs/screenshots/picker.png" width="380" alt="The send window, with the file to send and a nearby iPhone and iPad">
-
-<img src="docs/screenshots/sending.png" width="380" alt="The send window showing the progress of a sending">
+<img src="docs/screenshots/nautilus.png" width="32%" alt="The &quot;Send with TuxDrop&quot; entry in the right-click menu of Files"> <img src="docs/screenshots/picker.png" width="32%" alt="The send window, with the file to send and a nearby iPhone and iPad"> <img src="docs/screenshots/sending.png" width="32%" alt="The send window showing the progress of a sending">
 
 To send, right-click files in Files and pick "Send with TuxDrop", or click on "Send Clipboard" in the Quick Settings menu, then choose the device in the send window.
 
@@ -151,7 +149,6 @@ TuxDrop is a session daemon in Rust, which borrows the Wi-Fi card from owly's sy
 - [Architecture](docs/architecture.md): the components and the daemon's D-Bus interface.
 - [Security](docs/security-model.md): the threat model and the sandbox.
 - [Development](docs/development.md): building, trying the extension in a window, the tests, the packages and the translations.
-- [Testing by hand](docs/testing.md): driving the daemon with an iPhone, with or without the interface.
 
 Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
