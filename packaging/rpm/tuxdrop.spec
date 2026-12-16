@@ -33,7 +33,7 @@ BuildRequires:  systemd-rpm-macros
 Requires:       owly >= 0.5.0
 # The daemon reaches D-Bus only through it.
 Requires:       xdg-dbus-proxy
-Requires:       gnome-shell >= 48
+Requires:       gnome-shell
 Requires:       hicolor-icon-theme
 # The entry in Files, and sending, which wakes the iPhone up over Bluetooth.
 Recommends:     nautilus-python
