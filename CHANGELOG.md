@@ -7,6 +7,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-16
+
 ### Added
 
 - "Send Clipboard" in the Quick Settings menu, in place of "Open the Receive Folder", which stays in the Files sidebar and in the notification of received files. It sends the files copied in Files, even picked again from a clipboard manager that kept only their paths, an image such as a screenshot, a web link, or a text as a `.txt` file. The send window shows what is sent in a card above the devices, with its kind and its size, for files sent from Files too. `tuxdrop-window --clipboard` does the same.
@@ -196,7 +198,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 - Project skeleton: Cargo workspace, Meson build, GNOME Shell extension stub, CI.
 
-[Unreleased]: https://github.com/antonin-biernacki/tuxdrop/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/antonin-biernacki/tuxdrop/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/antonin-biernacki/tuxdrop/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/antonin-biernacki/tuxdrop/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/antonin-biernacki/tuxdrop/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/antonin-biernacki/tuxdrop/compare/v0.4.0...v0.5.0
