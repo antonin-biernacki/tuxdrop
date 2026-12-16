@@ -190,13 +190,13 @@ impl Sending {
                     >= MAX_TRANSFERS_PER_CLIENT
             {
                 return Err(SendError::TooMany(gettext(
-                    "Too many transfers are running: wait for one to end.",
+                    "Too many transfers are running. Wait for one to end.",
                 )));
             }
         }
         let peer = self.browsing.peer(receiver).ok_or_else(|| {
             SendError::UnknownPeer(
-                gettext("No receiver {id} was found: browse first.")
+                gettext("No receiver {id} was found. Browse first.")
                     .replace("{id}", &format!("{receiver:?}")),
             )
         })?;
@@ -395,7 +395,7 @@ async fn knock(sender: &Sender, addr: SocketAddrV6) -> Result<(), String> {
             }
             Ok(Err(_)) | Err(_) => {
                 return Err(gettext(
-                    "The receiver did not answer within {seconds} s: is it unlocked, with AirDrop on?",
+                    "The receiver did not answer within {seconds} s. Is it unlocked, with AirDrop on?",
                 )
                 .replace("{seconds}", &KNOCK_TIMEOUT.as_secs().to_string()));
             }

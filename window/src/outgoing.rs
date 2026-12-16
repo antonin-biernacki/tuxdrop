@@ -250,7 +250,7 @@ pub fn local_paths(files: &[gio::File]) -> Result<Vec<String>, String> {
             if path.is_dir() {
                 let name = path.file_name().unwrap_or_default().to_string_lossy();
                 return Err(gettext(
-                    "{name} is a folder. Folders can't be sent yet: send the files in it.",
+                    "{name} is a folder. Folders can't be sent yet. Send the files in it.",
                 )
                 .replace("{name}", &name));
             }

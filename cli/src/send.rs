@@ -79,7 +79,7 @@ pub async fn run(what: What, to: Option<String>, yes: bool) -> Outcome {
     if to.is_none() && !interactive {
         return fail(
             Outcome::Usage,
-            &gettext("No terminal to choose a device in: use --to NAME."),
+            &gettext("No terminal to choose a device in. Use --to NAME."),
         );
     }
 
@@ -402,7 +402,7 @@ impl Line {
 // The messages said inside `tokio::select!`, which xgettext doesn't read.
 
 fn same_name(name: &str) -> String {
-    gettext("Several devices are called {name}: run the command without --to to choose one in the list.")
+    gettext("Several devices are called {name}. Run the command without --to to choose one in the list.")
         .replace("{name}", &tuxdrop_common::client::clean(name))
 }
 
@@ -452,7 +452,7 @@ fn absolute(files: Vec<PathBuf>) -> Result<Vec<String>, String> {
             }
             if file.is_dir() {
                 return Err(gettext(
-                    "{name} is a folder. Folders can't be sent yet: send the files in it.",
+                    "{name} is a folder. Folders can't be sent yet. Send the files in it.",
                 )
                 .replace("{name}", &file.display().to_string()));
             }

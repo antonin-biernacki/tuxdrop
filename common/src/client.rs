@@ -263,7 +263,7 @@ pub fn open_files(paths: &[impl AsRef<Path>]) -> Result<Vec<(String, File)>, Str
 
 /// Says that `count` files are more than one sending takes.
 pub fn too_many(count: usize) -> String {
-    gettext("{count} files are too many to send at once: send at most {max} at a time.")
+    gettext("{count} files are too many to send at once. Send at most {max} at a time.")
         .replace("{count}", &count.to_string())
         .replace("{max}", &MAX_FILES.to_string())
 }
@@ -272,7 +272,7 @@ pub fn too_many(count: usize) -> String {
 fn check_kind(meta: &std::fs::Metadata, name: &str) -> Result<(), String> {
     if meta.is_dir() {
         return Err(gettext(
-            "{name} is a folder. Folders can't be sent yet: send the files in it.",
+            "{name} is a folder. Folders can't be sent yet. Send the files in it.",
         )
         .replace("{name}", name));
     }

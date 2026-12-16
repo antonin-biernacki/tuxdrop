@@ -25,7 +25,7 @@ const NAME_CHARS: usize = 30;
 pub fn check_url(raw: &str) -> Result<String, String> {
     let url = raw.trim();
     let invalid = || {
-        gettext("{url} is not a web link: it has to start with http:// or https://.")
+        gettext("{url} is not a web link. It has to start with http:// or https://.")
             .replace("{url}", &format!("{:?}", crate::text::shorten(url, 80)))
     };
     if url.len() > MAX_URL_BYTES {
