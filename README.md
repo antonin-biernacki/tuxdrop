@@ -5,9 +5,9 @@
 <h1 align="center">TuxDrop</h1>
 
 <p align="center">
-  Share files between GNOME and nearby iPhones and iPads, with AirDrop-compatible wireless sharing.<br>
-  A Quick Settings toggle, notifications to accept incoming files and a "Send with TuxDrop" entry in Files,<br>
-  on top of <a href="https://github.com/t4t5/owly">owly</a>, which runs the wireless protocols.
+  Share files with nearby Apple devices from GNOME, compatible with AirDrop.<br>
+  A Quick Settings toggle, notifications to accept files, "Send with TuxDrop" in Files and a button to send your clipboard.<br>
+  Built on top of <a href="https://github.com/t4t5/owly">owly</a>, which runs the wireless protocols.
 </p>
 
 <p align="center">
@@ -21,35 +21,39 @@
 <p align="center">
   <a href="#installation">Installation</a> |
   <a href="#usage">Usage</a> |
-  <a href="docs/troubleshooting.md">Troubleshooting</a> |
-  <a href="CONTRIBUTING.md">Contributing</a>
+  <a href="docs/compatibility.md">Compatibility</a>
 </p>
 
 ## What it does
 
 <img src="docs/screenshots/quick-settings-menu.png" width="380" alt="The TuxDrop menu in Quick Settings">
 
-The TuxDrop toggle in Quick Settings makes the computer visible to nearby iPhones and iPads, for 10 minutes or until turned off. When visibility can't work, for example without a supported Wi-Fi card, the menu says why in one sentence.
+The TuxDrop toggle in Quick Settings makes the computer visible to nearby Apple devices. When visibility can't work, for example without a supported Wi-Fi card, the menu says why in one sentence.
 
 <img src="docs/screenshots/request.png" width="520" alt="A notification asking to accept a file">
 
-Each incoming request shows a notification with the sender's name, what it offers and its size. Nothing is received without an answer, unless "Ask Before Receiving" is turned off in the settings, and then only while visible for 10 minutes. Files go to `~/TuxDrop`, bookmarked in the sidebar of Files.
+Each incoming request shows a notification with the sender's name, what it offers and its size. Accepted files go to `~/TuxDrop`.
 
-<img src="docs/screenshots/nautilus.png" width="380" alt="The &quot;Send with TuxDrop&quot; entry in the right-click menu of Files"> <img src="docs/screenshots/picker.png" width="380" alt="The send window listing a nearby iPhone">
+<img src="docs/screenshots/nautilus.png" width="380" alt="The &quot;Send with TuxDrop&quot; entry in the right-click menu of Files"> <img src="docs/screenshots/picker.png" width="380" alt="The send window, with the file to send and a nearby iPhone and iPad">
 
-To send, right-click files in Files and pick "Send with TuxDrop", then click a device in the window, which shows what is sent at its top and the progress. "Send Clipboard", in the menu, sends what was copied last: files copied in Files, a screenshot, a link or a text. The same works from the terminal with `tuxdrop send`.
+<img src="docs/screenshots/sending.png" width="380" alt="The send window showing the progress of a sending">
 
-"TuxDrop Settings", at the bottom of the menu, sets the name nearby devices show and the receive folder. The interface is in English and French.
+To send, right-click files in Files and pick "Send with TuxDrop", or click on "Send Clipboard" in the Quick Settings menu, then choose the device in the send window.
+
+Sending and visibility can be managed with [command](#usage) line directly from the terminal.
+In the Quick Settings menu, open the settings window to change the receive folder for instance.
+
+Available in English and French.
 
 ## What you need
 
-- A Wi-Fi card supported by owly: see [compatibility](docs/compatibility.md). A USB adapter works best.
-- GNOME 48, 49, 50 or 51.
-- Bluetooth, to send: it wakes the iPhone up.
+- A Wi-Fi card supported by owly: see [compatibility](docs/compatibility.md).
+- GNOME Desktop
+- Bluetooth, to find devices when sending.
 
 ## Installation
 
-TuxDrop needs owly, installed with it. From version 0.6.0, each release has packages for Fedora, Debian, Ubuntu and Arch Linux. Pick your system:
+TuxDrop needs owly, installed with it. From version 0.6.0, each release has packages for Fedora, Debian, Ubuntu and Arch Linux. Pick your system (see the [tested versions](docs/compatibility.md#distributions)):
 
 <details>
 <summary>Fedora</summary>
@@ -59,8 +63,6 @@ Download the `.rpm` of [TuxDrop](https://github.com/antonin-biernacki/tuxdrop/re
 ```bash
 sudo dnf install ./owly-*.rpm ./tuxdrop-*.rpm
 ```
-
-For Fedora 44 or later.
 
 </details>
 
@@ -72,8 +74,6 @@ Download the `.deb` of [TuxDrop](https://github.com/antonin-biernacki/tuxdrop/re
 ```bash
 sudo apt install ./owly_*.deb ./tuxdrop_*.deb
 ```
-
-For Debian 13 and Ubuntu 26.04 or later.
 
 </details>
 
@@ -109,19 +109,18 @@ systemctl --user daemon-reload
 
 ### After installing
 
-1. Log out and back in. TuxDrop then shows in Quick Settings, and "Send with TuxDrop" in Files.
-2. Run `owly doctor`. It should end with `ready`, or say what is missing. If it says `regdom 00`, the Wi-Fi card doesn't know its country, and the iPhone may not see the computer: write your country's two-letter code in `/etc/owly/radio.toml` (create it if needed), for example `country = "FR"`, then run `sudo systemctl restart owlyd`.
-3. If a firewall is on, as ufw can be on Ubuntu, let the iPhone in. The General page of TuxDrop Settings gives the command when ufw is on.
+1. Log out and back in to reload the GNOME extension.
+2. Run `owly doctor`. It should end with `ready`. If it says `regdom 00`, the Wi-Fi card doesn't know its country, and nearby devices may not see the computer: write your country's two-letter code in `/etc/owly/radio.toml` (create it if needed), for example `country = "FR"`, then run `sudo systemctl restart owlyd`.
+3. If a firewall is on, as ufw can be on Ubuntu, let nearby devices in. The General page of TuxDrop Settings gives the command when ufw is on.
 
 ### Uninstalling
 
 First turn off "Show in the Files Sidebar" in the settings, which removes TuxDrop's bookmark. Then remove the package (`sudo dnf remove tuxdrop`, `sudo apt remove tuxdrop` or `sudo pacman -R tuxdrop`), or run `sudo ninja -C build uninstall` from the source folder. Received files stay where they are.
 
 ## Usage
+**To receive**, turn on the TuxDrop toggle in Quick Settings, then share from the device with AirDrop.
 
-On the iPhone or iPad, set AirDrop to "Everyone for 10 Minutes", and keep it unlocked with its screen on.
-
-To receive, turn on the TuxDrop toggle in Quick Settings, then send from the iPhone's share sheet. To send, right-click files in Files and pick "Send with TuxDrop", or copy something and pick "Send Clipboard" in the TuxDrop menu. A link opens in the device's browser, and a text arrives as a `.txt` file. To send something copied earlier, a clipboard manager such as [Clipboard Indicator](https://extensions.gnome.org/extension/779/clipboard-indicator/) can put it back in the clipboard first.
+**To send**, activate AirDrop on the Apple devices with "Everyone for 10 Minutes" and keep the screen on. Then right-click files in Files and pick "Send with TuxDrop", or copy something and pick "Send Clipboard" in the TuxDrop menu (a clipboard manager such as [Clipboard Indicator](https://extensions.gnome.org/extension/779/clipboard-indicator/) can be useful to send something copied earlier).
 
 From the terminal:
 
@@ -140,10 +139,9 @@ When something doesn't work, the menu's "Help" entry opens the matching section 
 ## Limitations
 
 - Built-in Wi-Fi cards often either turn Wi-Fi off while TuxDrop uses them, or work only when the Wi-Fi network is on channel 6, 44 or 149. A USB adapter supported by owly avoids this.
-- Apple devices must be set to "Everyone for 10 Minutes": "Contacts Only" needs an identity signed by Apple.
-- Only files can be sent, not folders.
+- Apple devices must let everyone send to them ("Everyone for 10 Minutes" on an iPhone or iPad): "Contacts Only" needs an identity signed by Apple.
+- Only files can be sent, not folders yet.
 - Photos and videos arrive in the most compatible formats (JPEG, H.264), not as originals (HEIC, HEVC).
-- No progress while receiving yet, only while sending, and transfers run at about 0.5 to 1 MB/s.
 - The daemon that handles data from nearby devices is sandboxed, but some risks remain: see [security](docs/security-model.md).
 
 ## How it works
