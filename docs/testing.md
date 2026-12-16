@@ -54,7 +54,7 @@ Install TuxDrop as above. `tuxdrop` is installed in the `bin` folder of the pref
 With `nautilus-python` installed (`sudo dnf install nautilus-python` on Fedora), run `nautilus -q`, then open Files again.
 
 1. Right-click a photo: the menu has "Send with TuxDrop". Click it: the TuxDrop window opens with the photo in the "To Send" card at its top, with its size, and sends as below.
-2. Select several files: the card says how many files, their size and their names. Select a folder: the window says folders can't be sent yet.
+2. Select several files: the card shows their names, then how many they are and their size. Select a folder: the window says folders can't be sent yet.
 3. Right-click a photo in Recent or Starred: the entry is there too.
 4. Right-click a file on a remote location, such as an SFTP server: the entry is not there.
 5. With the window open after a transfer, send another file from Nautilus: the same window takes it, in its card. During a transfer, a second window opens instead.
@@ -76,9 +76,9 @@ With `nautilus-python` installed (`sudo dnf install nautilus-python` on Fedora),
 
 1. Copy nothing yet, or clear the clipboard, and open the TuxDrop menu in Quick Settings: "Send Clipboard" is greyed out.
 2. Select two files in Files and press Ctrl+C. "Send Clipboard" opens the window with both in its card.
-3. Take a screenshot with Print Screen, then "Send Clipboard": the card shows it with its size, sent as `Image.png`. It arrives in Photos.
+3. Take a screenshot with Print Screen, then "Send Clipboard": the card shows `Image.png` with an image icon, and its size in pixels. It arrives in Photos.
 4. Copy `https://gnome.org`: the card shows the link with a chain icon, and it opens in the iPhone's browser.
-5. Copy two lines of text with accents: the card shows them, sent as a `.txt` file named after the first words.
+5. Copy two lines of text with accents: the card shows their start on one line with a clipboard icon, and they arrive as a `.txt` file named after the first words. Copy a `.txt` file in Files instead: the card shows its name with a sheet.
 6. With Clipboard Indicator, copy a photo in Files, copy a text, then pick the photo's path in the history: the card shows the photo's file, not a `.txt`.
 7. `~/.local/libexec/tuxdrop-window --clipboard` does the same from a terminal.
 

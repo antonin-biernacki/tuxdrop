@@ -6,11 +6,14 @@ use gtk::{gdk, gio, glib};
 use tuxdrop_common::i18n::{gettext, ngettext};
 use tuxdrop_common::share;
 
-/// The size of the image shown in the card, in pixels.
-const THUMBNAIL: i32 = 48;
+/// The most characters of a text shown in the card.
+const SHOWN_CHARS: usize = 200;
 
-/// The most characters of each line of a text shown in the card.
-const LINE_CHARS: usize = 200;
+/// The icon of a file of no particular kind.
+const SHEET: &str = "text-x-generic-symbolic";
+
+/// The icon of an image, copied or in a file.
+const IMAGE: &str = "image-x-generic-symbolic";
 
 /// What to send.
 #[derive(Debug, Clone)]
@@ -21,8 +24,8 @@ pub enum Outgoing {
     Files(Vec<String>),
     /// A web link.
     Url(String),
-    /// A text, sent as a `.txt` file called `name`.
-    Text { text: String, name: String },
+    /// A text, sent as a `.txt` file.
+    Text(String),
     /// An image, as PNG.
     Image {
         png: glib::Bytes,
@@ -42,11 +45,14 @@ impl Outgoing {
         format!("{}.png", gettext("Image"))
     }
 
-    /// The row that shows it: an icon, what it is, and its size.
+    /// The row that shows it: an icon, what is sent, then its kind and size
+    /// below, on one line each.
     pub fn row(&self) -> adw::ActionRow {
         let row = adw::ActionRow::builder()
             .use_markup(false)
             .activatable(false)
+            .title_lines(1)
+            .subtitle_lines(1)
             .build();
         match self {
             Outgoing::Reading => {
@@ -66,59 +72,43 @@ impl Outgoing {
                     .sum();
                 let size = tuxdrop_common::text::size(size);
                 let names: Vec<String> = paths.iter().map(|p| file_name(p)).collect();
-                if let [path] = paths.as_slice() {
-                    row.set_title(&names[0]);
-                    row.set_subtitle(&size);
-                    row.add_prefix(&type_icon(path));
-                } else {
-                    let n = u32::try_from(paths.len()).unwrap_or(u32::MAX);
-                    row.set_title(
-                        &ngettext("{n} file ({size})", "{n} files ({size})", n)
+                row.set_title(&names.join(", "));
+                row.set_subtitle(
+                    &if paths.len() == 1 {
+                        gettext("File ({size})")
+                    } else {
+                        let n = u32::try_from(paths.len()).unwrap_or(u32::MAX);
+                        ngettext("{n} file ({size})", "{n} files ({size})", n)
                             .replace("{n}", &n.to_string())
-                            .replace("{size}", &size),
-                    );
-                    row.set_subtitle(&names.join(", "));
-                    row.set_subtitle_lines(1);
-                    row.add_prefix(&gtk::Image::from_icon_name("text-x-generic-symbolic"));
-                }
+                    }
+                    .replace("{size}", &size),
+                );
+                row.add_prefix(&gtk::Image::from_icon_name(files_icon(paths)));
             }
             Outgoing::Url(url) => {
                 row.set_title(url);
-                row.set_title_lines(1);
                 row.set_subtitle(&gettext("Link"));
                 row.add_prefix(&gtk::Image::from_icon_name(&format!(
                     "{}-link-symbolic",
                     tuxdrop_common::APP_ID
                 )));
             }
-            Outgoing::Text { text, name } => {
-                row.set_title(&first_lines(text));
-                row.set_title_lines(2);
-                row.set_subtitle(&gettext("Text, sent as {name}").replace("{name}", name));
-                row.add_prefix(&gtk::Image::from_icon_name("text-x-generic-symbolic"));
+            Outgoing::Text(text) => {
+                row.set_title(&one_line(text));
+                let size = tuxdrop_common::text::size(text.len() as u64);
+                row.set_subtitle(&gettext("Text ({size})").replace("{size}", &size));
+                // Not a file's icon: the text itself is sent, not a file
+                // that holds it.
+                row.add_prefix(&gtk::Image::from_icon_name("edit-paste-symbolic"));
             }
-            Outgoing::Image { png, width, height } => {
-                row.set_title(&gettext("Image"));
+            Outgoing::Image { width, height, .. } => {
+                row.set_title(&Self::image_name());
                 row.set_subtitle(
-                    &gettext("{width} x {height}, sent as {name}")
+                    &gettext("Image ({width} x {height})")
                         .replace("{width}", &width.to_string())
-                        .replace("{height}", &height.to_string())
-                        .replace("{name}", &Self::image_name()),
+                        .replace("{height}", &height.to_string()),
                 );
-                if let Ok(texture) = gdk::Texture::from_bytes(png) {
-                    let picture = gtk::Picture::builder()
-                        .paintable(&texture)
-                        .content_fit(gtk::ContentFit::Cover)
-                        .width_request(THUMBNAIL)
-                        .height_request(THUMBNAIL)
-                        .valign(gtk::Align::Center)
-                        .css_classes(["card"])
-                        .overflow(gtk::Overflow::Hidden)
-                        .margin_top(6)
-                        .margin_bottom(6)
-                        .build();
-                    row.add_prefix(&picture);
-                }
+                row.add_prefix(&gtk::Image::from_icon_name(IMAGE));
             }
         }
         row
@@ -180,8 +170,7 @@ impl Outgoing {
         if text.len() > share::MAX_TEXT_BYTES {
             return Err(share::too_long());
         }
-        let name = share::text_file_name(&text);
-        Ok(Outgoing::Text { text, name })
+        Ok(Outgoing::Text(text))
     }
 }
 
@@ -207,21 +196,16 @@ fn files_in_text(text: &str) -> Option<Vec<gio::File>> {
     (!files.is_empty()).then_some(files)
 }
 
-/// The first two lines of a text that aren't empty, to show: without
-/// control characters, and not too long.
-fn first_lines(text: &str) -> String {
-    text.lines()
-        .map(str::trim)
-        .filter(|l| !l.is_empty())
-        .take(2)
-        .map(|l| {
-            l.chars()
-                .filter(|c| !c.is_control() && !tuxdrop_common::text::is_format(*c))
-                .take(LINE_CHARS)
-                .collect::<String>()
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
+/// The start of a text, to show on one line: without control characters, and
+/// not too long.
+fn one_line(text: &str) -> String {
+    text.split_whitespace()
+        .flat_map(|word| word.chars().chain([' ']))
+        .filter(|c| !c.is_control() && !tuxdrop_common::text::is_format(*c))
+        .take(SHOWN_CHARS)
+        .collect::<String>()
+        .trim_end()
+        .to_owned()
 }
 
 fn file_name(path: &str) -> String {
@@ -231,10 +215,27 @@ fn file_name(path: &str) -> String {
         .unwrap_or_default()
 }
 
-/// The symbolic icon of a file's type, guessed from its name.
-fn type_icon(path: &str) -> gtk::Image {
-    let (kind, _) = gio::content_type_guess(Some(path), None);
-    gtk::Image::from_gicon(&gio::content_type_get_symbolic_icon(&kind))
+/// The symbolic icon of files, guessed from their names: their kind's when
+/// they all have the same and it is easily told from a document, else a plain
+/// sheet.
+fn files_icon(paths: &[String]) -> &'static str {
+    let icon = |path: &String| {
+        let (kind, _) = gio::content_type_guess(Some(path), None);
+        match gio::content_type_get_generic_icon_name(&kind).as_deref() {
+            Some("image-x-generic") => IMAGE,
+            Some("video-x-generic") => "video-x-generic-symbolic",
+            Some("audio-x-generic") => "audio-x-generic-symbolic",
+            Some("package-x-generic") => "package-x-generic-symbolic",
+            _ => SHEET,
+        }
+    };
+    let mut icons = paths.iter().map(icon);
+    let first = icons.next().unwrap_or(SHEET);
+    if icons.all(|i| i == first) {
+        first
+    } else {
+        SHEET
+    }
 }
 
 /// The paths of the files to send: local, in UTF-8, and not folders, which
@@ -272,6 +273,26 @@ pub fn local_paths(files: &[gio::File]) -> Result<Vec<String>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn files_show_their_kind_when_they_share_it() {
+        let icon = |names: &[&str]| {
+            files_icon(&names.iter().map(|n| format!("/a/{n}")).collect::<Vec<_>>())
+        };
+        assert_eq!(icon(&["a.jpg"]), IMAGE);
+        assert_eq!(icon(&["a.jpg", "b.png"]), IMAGE);
+        assert_eq!(icon(&["a.jpg", "b.mp4"]), SHEET);
+        for document in ["a.pdf", "a.txt", "a.docx", "a"] {
+            assert_eq!(icon(&[document]), SHEET, "{document}");
+        }
+    }
+
+    #[test]
+    fn texts_show_on_one_line() {
+        assert_eq!(one_line("\n  Bonjour \n\n\ta tous\n"), "Bonjour a tous");
+        assert_eq!(one_line("a\u{202E}b"), "ab");
+        assert_eq!(one_line(&"x".repeat(1000)).len(), SHOWN_CHARS);
+    }
 
     #[test]
     fn paths_of_existing_files_are_files() {
