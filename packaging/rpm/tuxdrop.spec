@@ -12,7 +12,7 @@
 %global extension_uuid tuxdrop@antonin-biernacki.github.io
 
 Name:           tuxdrop
-Version:        0.6.1
+Version:        0.7.0
 Release:        1%{?dist}
 Summary:        Send and receive files with Apple devices on GNOME
 License:        MIT
