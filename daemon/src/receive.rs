@@ -22,6 +22,8 @@ use owlyd::api::LinkInfo;
 use tokio::sync::mpsc;
 use tokio::task::AbortHandle;
 
+use crate::transfers::{Transfers, UnderWay};
+
 /// The port to receive on. Apple senders find it through mDNS. It is the
 /// one owly's packages open in the firewall on `awdl0`.
 const RECEIVE_PORT: u16 = 8771;
@@ -77,37 +79,58 @@ pub struct Incoming {
     pub thumbnail: Vec<u8>,
 }
 
-/// Requests waiting for an answer, by id.
-#[derive(Default)]
+/// Requests waiting for an answer, and those accepted until they end, by
+/// id.
 pub struct Inbox {
     pending: Mutex<HashMap<u64, Request>>,
+    accepted: Mutex<HashMap<u64, UnderWay>>,
+    transfers: Arc<Transfers>,
 }
 
 impl Inbox {
+    fn new(transfers: Arc<Transfers>) -> Self {
+        Inbox {
+            pending: Mutex::default(),
+            accepted: Mutex::default(),
+            transfers,
+        }
+    }
+
     /// Answers request `id`. False if there is no such request any more.
     pub fn answer(&self, id: u64, accept: bool) -> bool {
         let Some(request) = self.pending.lock().unwrap().remove(&id) else {
             return false;
         };
         if accept {
-            request.accept();
+            self.accept(id, request);
         } else {
             request.decline();
         }
         true
     }
 
+    /// Accepts `request`, under way until `remove`. Noted first: it may end
+    /// at once.
+    fn accept(&self, id: u64, request: Request) {
+        let transfer = self.transfers.begin();
+        self.accepted.lock().unwrap().insert(id, transfer);
+        request.accept();
+    }
+
     fn insert(&self, id: u64, request: Request) {
         self.pending.lock().unwrap().insert(id, request);
     }
 
+    /// Forgets request `id`, which ended.
     fn remove(&self, id: u64) {
         self.pending.lock().unwrap().remove(&id);
+        self.accepted.lock().unwrap().remove(&id);
     }
 
-    /// Declines everything still waiting.
+    /// Declines everything still waiting, and forgets what was accepted.
     fn clear(&self) {
         self.pending.lock().unwrap().clear();
+        self.accepted.lock().unwrap().clear();
     }
 }
 
@@ -161,9 +184,10 @@ impl Receiving {
         notices: mpsc::UnboundedSender<Notice>,
         destination: Destination,
         state_dir: PathBuf,
+        transfers: Arc<Transfers>,
     ) -> Self {
         Receiving {
-            inbox: Arc::default(),
+            inbox: Arc::new(Inbox::new(transfers)),
             notices,
             destination,
             state_dir,
@@ -353,7 +377,7 @@ async fn forward(
                     "incoming request"
                 );
                 if unasked {
-                    request.accept();
+                    inbox.accept(id, request);
                     Notice::Accepted(incoming)
                 } else {
                     inbox.insert(id, request);
@@ -368,6 +392,7 @@ async fn forward(
             }
             ReceiverEvent::Received { id, paths } => {
                 let id = base + id;
+                inbox.remove(id);
                 tracing::info!(id, files = paths.len(), "received");
                 Notice::Done {
                     id,
@@ -378,14 +403,19 @@ async fn forward(
                         .collect(),
                 }
             }
-            ReceiverEvent::Urls { id, urls } => Notice::Urls {
-                id: base + id,
-                urls,
-            },
+            ReceiverEvent::Urls { id, urls } => {
+                let id = base + id;
+                inbox.remove(id);
+                Notice::Urls { id, urls }
+            }
             ReceiverEvent::Failed { id, reason } => {
                 let id = base + id;
+                inbox.remove(id);
                 tracing::warn!(id, "transfer failed: {reason}");
-                Notice::Failed { id, reason }
+                Notice::Failed {
+                    id,
+                    reason: crate::transfers::explain(&reason),
+                }
             }
         };
         if notices.send(notice).is_err() {

@@ -14,7 +14,10 @@ use tuxdrop_common::compat::Blocker;
 use tuxdrop_common::i18n::{gettext, n_};
 
 use crate::backend::{Command, Event, Peer};
+use crate::ending::{Ending, Sign};
+use crate::logo::Logo;
 use crate::outgoing::Outgoing;
+use crate::steady::steady;
 
 /// When to remind what the device needs, if none answered.
 const HINT_AFTER: Duration = Duration::from_secs(10);
@@ -39,23 +42,26 @@ pub struct Picker {
     stack: gtk::Stack,
     searching: adw::StatusPage,
     list: gtk::ListBox,
-    rows: RefCell<HashMap<String, adw::ActionRow>>,
+    /// Each device's row, and the icon in it.
+    rows: RefCell<HashMap<String, (adw::ActionRow, gtk::Image)>>,
     problem: adw::StatusPage,
     help: gtk::Button,
     retry: gtk::Button,
     help_url: RefCell<Option<String>>,
     transfer: adw::StatusPage,
-    /// While the receiver has to accept.
-    spinner: adw::Spinner,
     /// Once it accepted: the bar, and under it how far it is.
     bar: gtk::ProgressBar,
     sent: gtk::Label,
     progress: gtk::Box,
     cancel: gtk::Button,
     outcome: adw::StatusPage,
+    outcome_box: gtk::Box,
     again: gtk::Button,
+    close: gtk::Button,
     /// Holds the card that shows what is sent.
     card: gtk::ListBox,
+    /// Shows the card, or not.
+    top: gtk::Revealer,
     /// What to send.
     outgoing: RefCell<Outgoing>,
     commands: Sender<Command>,
@@ -69,13 +75,9 @@ pub struct Picker {
     search: Cell<u32>,
 }
 
-/// The logo, as the theme's symbolic icons draw it.
-static SYMBOLIC: std::sync::LazyLock<String> =
-    std::sync::LazyLock::new(|| format!("{}-symbolic", tuxdrop_common::APP_ID));
-
-/// A check mark in a circle, once the files are sent.
-static SENT: std::sync::LazyLock<String> =
-    std::sync::LazyLock::new(|| format!("{}-sent-symbolic", tuxdrop_common::APP_ID));
+/// A computer and a phone, for a device of an unknown kind.
+static DEVICE: std::sync::LazyLock<String> =
+    std::sync::LazyLock::new(|| format!("{}-device-symbolic", tuxdrop_common::APP_ID));
 
 impl Picker {
     pub fn new(
@@ -84,12 +86,11 @@ impl Picker {
         commands: Sender<Command>,
     ) -> Rc<Picker> {
         let searching = adw::StatusPage::builder()
-            .css_classes(["compact"])
-            .icon_name(SYMBOLIC.as_str())
+            .css_classes(["compact", "logo"])
             .title(gettext("Looking for Devices"))
             .description(gettext(LOOKING))
-            .child(&spinner())
             .build();
+        searching.set_paintable(Some(&Logo::animated_in(&searching)));
 
         let list = gtk::ListBox::builder()
             .selection_mode(gtk::SelectionMode::None)
@@ -99,7 +100,12 @@ impl Picker {
             .spacing(8)
             .halign(gtk::Align::Center)
             .build();
-        more.append(&spinner());
+        let looking = gtk::Image::builder()
+            .pixel_size(16)
+            .css_classes(["accent"])
+            .build();
+        looking.set_paintable(Some(&Logo::animated_in(&looking)));
+        more.append(&looking);
         more.append(
             &gtk::Label::builder()
                 .label(gettext("Looking for more devices"))
@@ -137,14 +143,12 @@ impl Picker {
         let help = pill(&gettext("Help"));
         let problem_box = column_of(&[retry.clone().upcast(), help.clone().upcast()]);
         let problem = adw::StatusPage::builder()
-            .css_classes(["compact"])
-            .icon_name("dialog-warning-symbolic")
+            .css_classes(["compact", "logo"])
             .title(gettext("Can't Send"))
             .child(&problem_box)
             .build();
 
         let cancel = pill(&gettext("Cancel"));
-        let waiting = spinner();
         let bar = gtk::ProgressBar::builder()
             .width_request(240)
             .halign(gtk::Align::Center)
@@ -158,37 +162,32 @@ impl Picker {
             .build();
         progress.append(&bar);
         progress.append(&sent);
-        let transfer_box = column_of(&[
-            waiting.clone().upcast(),
-            progress.clone().upcast(),
-            cancel.clone().upcast(),
-        ]);
+        let transfer_box = column_of(&[progress.clone().upcast(), cancel.clone().upcast()]);
         let transfer = adw::StatusPage::builder()
-            .css_classes(["compact"])
-            .icon_name(SYMBOLIC.as_str())
+            .css_classes(["compact", "logo"])
             .child(&transfer_box)
             .build();
+        transfer.set_paintable(Some(&Logo::animated_in(&transfer)));
 
         let again = pill(&gettext("Choose a Device"));
-        again.add_css_class("suggested-action");
         let close = pill(&gettext("Close"));
         let outcome_box = column_of(&[again.clone().upcast(), close.clone().upcast()]);
         let outcome = adw::StatusPage::builder()
-            .css_classes(["compact"])
+            .css_classes(["compact", "logo"])
             .child(&outcome_box)
             .build();
 
         let stack = gtk::Stack::builder()
             .transition_type(gtk::StackTransitionType::Crossfade)
             .build();
-        stack.add_named(&searching, Some("searching"));
+        stack.add_named(&steady(&searching), Some("searching"));
         stack.add_named(&scrolled, Some("list"));
-        stack.add_named(&problem, Some("problem"));
-        stack.add_named(&transfer, Some("transfer"));
-        stack.add_named(&outcome, Some("outcome"));
+        stack.add_named(&steady(&problem), Some("problem"));
+        stack.add_named(&steady(&transfer), Some("transfer"));
+        stack.add_named(&steady(&outcome), Some("outcome"));
 
-        // What is sent, above every page, so that it is seen before a
-        // device is chosen.
+        // What is sent, above the devices, so that it is seen before one is
+        // chosen. It goes away once one is.
         let card = gtk::ListBox::builder()
             .selection_mode(gtk::SelectionMode::None)
             .css_classes(["boxed-list"])
@@ -209,7 +208,21 @@ impl Picker {
                 .build(),
         );
         top.append(&card);
-        let top = adw::Clamp::builder().maximum_size(480).child(&top).build();
+        let top = gtk::Revealer::builder()
+            .transition_type(gtk::RevealerTransitionType::SlideDown)
+            .transition_duration(stack.transition_duration())
+            .reveal_child(true)
+            .child(&adw::Clamp::builder().maximum_size(480).child(&top).build())
+            .build();
+        let revealer = top.clone();
+        stack.connect_visible_child_name_notify(move |stack| {
+            match stack.visible_child_name().as_deref() {
+                Some("transfer" | "outcome") => revealer.set_reveal_child(false),
+                // As on the page before, so that the logo doesn't move.
+                Some("problem") => {}
+                _ => revealer.set_reveal_child(true),
+            }
+        });
         stack.set_vexpand(true);
         let body = gtk::Box::builder()
             .orientation(gtk::Orientation::Vertical)
@@ -241,14 +254,16 @@ impl Picker {
             retry,
             help_url: RefCell::default(),
             transfer,
-            spinner: waiting,
             bar,
             sent,
             progress,
             cancel,
             outcome,
+            outcome_box,
             again,
+            close,
             card,
+            top,
             outgoing: RefCell::new(outgoing),
             commands,
             stage: Cell::new(Stage::Picking),
@@ -283,7 +298,7 @@ impl Picker {
             }
         });
         let weak = picker.window.downgrade();
-        close.connect_clicked(move |_| {
+        picker.close.connect_clicked(move |_| {
             if let Some(window) = weak.upgrade() {
                 window.close();
             }
@@ -316,7 +331,6 @@ impl Picker {
                 self.transfer.set_title(
                     &gettext("Sending to {name}").replace("{name}", &self.receiver.borrow()),
                 );
-                self.spinner.set_visible(false);
                 self.bar.set_fraction(0.0);
                 self.sent.set_label("");
                 self.progress.set_visible(true);
@@ -338,39 +352,28 @@ impl Picker {
             Event::Declined => {
                 let name = self.receiver.borrow().clone();
                 self.show_outcome(
-                    "action-unavailable-symbolic",
+                    Sign::Declined,
                     &gettext("Declined"),
                     &gettext("{name} declined, or didn't answer in time.").replace("{name}", &name),
-                    false,
                 );
             }
             Event::Done => {
-                let name = self.receiver.borrow().clone();
-                self.show_outcome(
-                    SENT.as_str(),
-                    &gettext("Sent"),
-                    &gettext("Sent to {name}.").replace("{name}", &name),
-                    true,
-                );
+                self.show_sent();
             }
             Event::NotSent(reason) => {
                 if self.cancelling.get() {
-                    self.show_outcome("process-stop-symbolic", &gettext("Cancelled"), "", false);
+                    self.show_outcome(Sign::Cancelled, &gettext("Cancelled"), "");
                 } else {
-                    self.show_outcome(
-                        "dialog-warning-symbolic",
-                        &gettext("Not Sent"),
-                        &reason,
-                        false,
-                    );
+                    self.show_outcome(Sign::Problem, &gettext("Not Sent"), &reason);
                 }
             }
         }
     }
 
     fn found(self: &Rc<Self>, peer: Peer) {
-        if let Some(row) = self.rows.borrow().get(&peer.id) {
+        if let Some((row, image)) = self.rows.borrow().get(&peer.id) {
             row.set_title(&peer.name);
+            image.set_icon_name(Some(icon(peer.kind)));
             return;
         }
         let row = adw::ActionRow::builder()
@@ -378,7 +381,8 @@ impl Picker {
             .use_markup(false)
             .activatable(true)
             .build();
-        row.add_prefix(&gtk::Image::from_icon_name(icon(peer.kind)));
+        let image = gtk::Image::from_icon_name(icon(peer.kind));
+        row.add_prefix(&image);
         row.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
         let weak = Rc::downgrade(self);
         let id = peer.id.clone();
@@ -388,14 +392,14 @@ impl Picker {
             }
         });
         self.list.append(&row);
-        self.rows.borrow_mut().insert(peer.id, row);
+        self.rows.borrow_mut().insert(peer.id, (row, image));
         if self.stack.visible_child_name().as_deref() == Some("searching") {
             self.stack.set_visible_child_name("list");
         }
     }
 
     fn lost(&self, id: &str) {
-        let Some(row) = self.rows.borrow_mut().remove(id) else {
+        let Some((row, _)) = self.rows.borrow_mut().remove(id) else {
             return;
         };
         self.list.remove(&row);
@@ -421,7 +425,6 @@ impl Picker {
             .set_title(&gettext("Waiting for {name}").replace("{name}", name));
         self.transfer
             .set_description(Some(&gettext("The device has to accept the files.")));
-        self.spinner.set_visible(true);
         self.progress.set_visible(false);
         self.cancel.set_sensitive(true);
         self.stack.set_visible_child_name("transfer");
@@ -478,6 +481,7 @@ impl Picker {
         }
         self.card.remove_all();
         self.card.append(&outgoing.row());
+        self.top.set_reveal_child(true);
         *self.outgoing.borrow_mut() = outgoing;
         if self.stack.visible_child_name().as_deref() == Some("outcome") {
             self.pick_again();
@@ -510,7 +514,7 @@ impl Picker {
 
     /// Starts again from an empty list, after a failure.
     fn retry(self: &Rc<Self>) {
-        for (_, row) in self.rows.borrow_mut().drain() {
+        for (_, (row, _)) in self.rows.borrow_mut().drain() {
             self.list.remove(&row);
         }
         self.stage.set(Stage::Picking);
@@ -605,20 +609,36 @@ impl Picker {
         glib::Propagation::Proceed
     }
 
-    fn show_outcome(&self, icon: &str, title: &str, description: &str, sent: bool) {
-        self.stage.set(Stage::Ended);
-        self.outcome.set_icon_name(Some(icon));
+    /// Why nothing was sent.
+    fn show_outcome(&self, sign: Sign, title: &str, description: &str) {
+        self.outcome
+            .set_paintable(Some(&Ending::played_in(&self.outcome, sign)));
         self.outcome.set_title(title);
         self.outcome.set_description(
             (!description.is_empty())
                 .then(|| glib::markup_escape_text(description))
                 .as_deref(),
         );
-        self.again.set_label(&if sent {
-            gettext("Send to Another Device")
-        } else {
-            gettext("Choose a Device")
-        });
+        self.again.set_label(&gettext("Choose a Device"));
+        self.end(&self.again, &self.close);
+    }
+
+    fn show_sent(&self) {
+        self.outcome
+            .set_paintable(Some(&Ending::played_in(&self.outcome, Sign::Sent)));
+        self.outcome
+            .set_title(&gettext("Sent to {name}").replace("{name}", &self.receiver.borrow()));
+        self.outcome.set_description(None);
+        self.again.set_label(&gettext("Send to Another Device"));
+        self.end(&self.close, &self.again);
+    }
+
+    /// Shows the outcome, with the likeliest button first.
+    fn end(&self, first: &gtk::Button, second: &gtk::Button) {
+        self.stage.set(Stage::Ended);
+        first.add_css_class("suggested-action");
+        second.remove_css_class("suggested-action");
+        self.outcome_box.reorder_child_after(second, Some(first));
         self.stack.set_visible_child_name("outcome");
     }
 
@@ -628,6 +648,8 @@ impl Picker {
 
     fn show_problem(&self, message: &str, help: Option<String>) {
         self.stage.set(Stage::Ended);
+        self.problem
+            .set_paintable(Some(&Ending::played_in(&self.problem, Sign::Problem)));
         self.problem
             .set_description(Some(&glib::markup_escape_text(message)));
         self.help.set_visible(help.is_some());
@@ -651,19 +673,11 @@ fn icon(kind: Kind) -> &'static str {
         Kind::Phone => "phone-symbolic",
         Kind::Tablet => "tablet-symbolic",
         Kind::Computer => "computer-symbolic",
-        Kind::Other => "send-to-symbolic",
+        Kind::Other => DEVICE.as_str(),
     }
 }
 
-fn spinner() -> adw::Spinner {
-    adw::Spinner::builder()
-        .halign(gtk::Align::Center)
-        .width_request(24)
-        .height_request(24)
-        .build()
-}
-
-fn pill(label: &str) -> gtk::Button {
+pub fn pill(label: &str) -> gtk::Button {
     gtk::Button::builder()
         .label(label)
         .halign(gtk::Align::Center)

@@ -9,7 +9,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Added
 
-- "Send Clipboard" in the Quick Settings menu, in place of "Open the Receive Folder", which stays in the Files sidebar and in the notification of received files. It sends the files copied in Files, an image such as a screenshot, a web link, or a text as a `.txt` file. The send window shows what is sent in a card at its top, for files sent from Files too. `tuxdrop-window --clipboard` does the same.
+- "Send Clipboard" in the Quick Settings menu, in place of "Open the Receive Folder", which stays in the Files sidebar and in the notification of received files. It sends the files copied in Files, even picked again from a clipboard manager that kept only their paths, an image such as a screenshot, a web link, or a text as a `.txt` file. The send window shows what is sent in a card above the devices, for files sent from Files too. `tuxdrop-window --clipboard` does the same.
 - `tuxdrop send --url URL` sends a web link, which opens in the device's browser, and `tuxdrop send --text TEXT` sends a text as a `.txt` file named after its first words; `--text -` reads it from the standard input. The daemon sends links with the new `SendUrls` method.
 - Sending progress: the send window shows a progress bar with the size sent, and `tuxdrop send` shows `Sending to X... 42 % (12.3 MB / 29.1 MB)` on one line in a terminal. The daemon reports it with the `SendProgress` signal.
 - "Ask Before Receiving" in the Notifications page of the settings, on by default. Turned off, after a confirmation, files and links are accepted without asking, but only while visible for 10 minutes or less; the Quick Settings menu then says "Accepting without asking", and `tuxdrop status` says it too. The setting is `ask-before-receiving`.
@@ -17,6 +17,16 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 ### Changed
 
 - A click on the notification of received files opens the receive folder with the files selected, even for a single file, which no longer opens in its application. The Open Folder button goes away.
+- The icon of the top bar also shows while looking for devices and sending, when the Wi-Fi card is in use without being visible, and is animated while sending or receiving. The daemon says so with the new `Transferring` property.
+- The send window animates TuxDrop's logo while looking for devices, waiting and sending, in place of the spinner, and turns it into a check mark once sent, with Close as the first button. When nothing was sent, the logo turns the same way into a cross if declined, a bar if cancelled or an exclamation mark for a problem, in place of GNOME's icons. It keeps the same place until the end. It stays still when GNOME's animations are turned off or reduced. Building needs GTK 4.14 or later.
+- A device that doesn't give its model, as an iPhone, gets its icon in the send window, and its type in the terminal, from its name when it holds iPhone, iPad or Mac, in any case. Otherwise the window shows a computer and a phone, in place of the share icon.
+
+### Fixed
+
+- A transfer that the other device cancels, or that loses the connection, says so in the user's language, in place of an error for developers.
+- When the TuxDrop service stops during a sending, the send window and `tuxdrop send` say so, in place of waiting without end, and the window looks for devices again at once.
+- The TuxDrop toggle is next to Bluetooth after every login. It came last when the extension started before GNOME Shell had added its own toggles.
+- The Arch package brings `wireless-regdb`. Without it, the Wi-Fi country set for owly had no effect, and the computer and the iPhone didn't see each other.
 
 ## [0.6.1] - 2026-12-07
 

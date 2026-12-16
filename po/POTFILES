@@ -18,6 +18,7 @@ daemon/src/dbus.rs
 daemon/src/folder.rs
 daemon/src/radio.rs
 daemon/src/send.rs
+daemon/src/transfers.rs
 daemon/src/visibility.rs
 data/window.desktop.in
 nautilus/tuxdrop.py.in

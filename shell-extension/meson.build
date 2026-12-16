@@ -18,8 +18,8 @@ foreach name : ['metadata.json', 'config.js']
 endforeach
 
 install_data(
-  'compat.js', 'daemon.js', 'extension.js', 'icons.js', 'notifications.js', 'prefs.js', 'visibility.js',
-  'wifiDialog.js',
+  'compat.js', 'daemon.js', 'extension.js', 'icons.js', 'logo.js', 'notifications.js', 'prefs.js',
+  'visibility.js', 'wifiDialog.js',
   install_dir: extension_dir,
 )
 
@@ -28,7 +28,8 @@ install_data(
 install_data(
   '../data/icons/tuxdrop.svg', '../data/icons/tuxdrop-symbolic.svg',
   '../data/icons/tuxdrop-disabled-symbolic.svg', '../data/icons/tuxdrop-ten-minutes-symbolic.svg',
-  '../data/icons/tuxdrop-until-off-symbolic.svg',
+  '../data/icons/tuxdrop-until-off-symbolic.svg', '../data/icons/tuxdrop-dot-symbolic.svg',
+  '../data/icons/tuxdrop-near-arcs-symbolic.svg', '../data/icons/tuxdrop-far-arcs-symbolic.svg',
   install_dir: extension_dir / 'icons',
 )
 

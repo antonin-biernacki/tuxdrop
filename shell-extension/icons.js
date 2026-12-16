@@ -14,8 +14,13 @@ function icon(name) {
     return new Gio.FileIcon({file: DIR.get_child(`${name}.svg`)});
 }
 
-/** The Quick Settings toggle and the top bar, while visible. */
+/** The Quick Settings toggle, while visible. */
 export const VISIBLE = icon('tuxdrop-symbolic');
+
+/** The logo's three parts, which the top bar lights up in turn. */
+export const DOT = icon('tuxdrop-dot-symbolic');
+export const NEAR_ARCS = icon('tuxdrop-near-arcs-symbolic');
+export const FAR_ARCS = icon('tuxdrop-far-arcs-symbolic');
 
 /** The Quick Settings toggle, while not visible. */
 export const NOT_VISIBLE = icon('tuxdrop-disabled-symbolic');

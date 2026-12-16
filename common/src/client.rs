@@ -114,8 +114,7 @@ pub trait Daemon {
     fn accepts_without_asking(&self) -> zbus::Result<bool>;
 }
 
-/// The kind of Apple device, from the model a receiver announces, such as
-/// `iPhone13,2`. Unknown or empty models give `Other`.
+/// The kind of Apple device a receiver is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
     Phone,
@@ -125,7 +124,38 @@ pub enum Kind {
 }
 
 impl Kind {
-    pub fn from_model(model: &str) -> Kind {
+    /// From the model a receiver announces, such as `iPhone13,2`, else from
+    /// its name: an iPhone doesn't give its model.
+    pub fn new(model: &str, name: &str) -> Kind {
+        match Kind::from_model(model) {
+            Kind::Other => Kind::from_name(name),
+            kind => kind,
+        }
+    }
+
+    /// From the name, whatever the case: devices are called "iPhone" or
+    /// "Lea's MacBook Air" by default.
+    fn from_name(name: &str) -> Kind {
+        let name = name.to_lowercase();
+        // "mac" is in other words, such as first names: only on its own.
+        let word = |word: &str| {
+            name.match_indices(word).any(|(at, _)| {
+                !name[..at].ends_with(char::is_alphabetic)
+                    && !name[at + word.len()..].starts_with(char::is_alphabetic)
+            })
+        };
+        if name.contains("iphone") {
+            Kind::Phone
+        } else if name.contains("ipad") {
+            Kind::Tablet
+        } else if name.contains("macbook") || word("imac") || word("mac") {
+            Kind::Computer
+        } else {
+            Kind::Other
+        }
+    }
+
+    fn from_model(model: &str) -> Kind {
         if model.starts_with("iPhone") {
             Kind::Phone
         } else if model.starts_with("iPad") {
@@ -289,6 +319,33 @@ mod tests {
         assert_eq!(Kind::from_model("iMac21,1"), Kind::Computer);
         assert_eq!(Kind::from_model(""), Kind::Other);
         assert_eq!(Kind::from_model("Watch6,1"), Kind::Other);
+    }
+
+    #[test]
+    fn kinds_from_names_without_a_model() {
+        for (name, kind) in [
+            ("iPhone A12", Kind::Phone),
+            ("IPHONE", Kind::Phone),
+            ("iphoneA12", Kind::Phone),
+            ("Mac's iPhone", Kind::Phone),
+            ("iPad A9", Kind::Tablet),
+            ("my-ipad2", Kind::Tablet),
+            ("MacBook Air de L\u{e9}a", Kind::Computer),
+            ("LeasMacbook", Kind::Computer),
+            ("iMac", Kind::Computer),
+            ("mac-mini", Kind::Computer),
+            ("Mac de L\u{e9}a", Kind::Computer),
+            ("MAC2", Kind::Computer),
+            ("Macha", Kind::Other),
+            ("Mac\u{e9}o", Kind::Other),
+            ("Grimace", Kind::Other),
+            ("L\u{e9}a", Kind::Other),
+            ("", Kind::Other),
+        ] {
+            assert_eq!(Kind::new("", name), kind, "{name:?}");
+        }
+        // The model comes first.
+        assert_eq!(Kind::new("iPad8,1", "Not an iPhone"), Kind::Tablet);
     }
 
     #[test]

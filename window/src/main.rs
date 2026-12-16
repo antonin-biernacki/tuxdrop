@@ -4,8 +4,11 @@
 //! the session daemon.
 
 mod backend;
+mod ending;
+mod logo;
 mod outgoing;
 mod picker;
+mod steady;
 
 use std::cell::{Cell, RefCell};
 use std::ops::ControlFlow;
@@ -18,8 +21,9 @@ use tokio::task::JoinHandle;
 use tuxdrop_common::WINDOW_ID;
 use tuxdrop_common::i18n::gettext;
 
+use crate::ending::{Ending, Sign};
 use crate::outgoing::Outgoing;
-use crate::picker::Picker;
+use crate::picker::{Picker, pill};
 
 /// The windows open, the latest last.
 type Pickers = Rc<RefCell<Vec<Rc<Picker>>>>;
@@ -46,7 +50,21 @@ fn main() -> glib::ExitCode {
         .build();
 
     // The logo, for windows whose .desktop file GNOME doesn't match.
-    app.connect_startup(|_| gtk::Window::set_default_icon_name(tuxdrop_common::APP_ID));
+    app.connect_startup(|_| {
+        gtk::Window::set_default_icon_name(tuxdrop_common::APP_ID);
+        // The animated logo of the status pages, which dim their icon.
+        let css = gtk::CssProvider::new();
+        css.load_from_string(
+            "statuspage.logo .icon { color: var(--accent-bg-color); opacity: 1; }",
+        );
+        if let Some(display) = gtk::gdk::Display::default() {
+            gtk::style_context_add_provider_for_display(
+                &display,
+                &css,
+                gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+            );
+        }
+    });
 
     let pickers: Pickers = Rc::default();
     // `--clipboard`, in the first instance: the window opens once it runs.
@@ -230,20 +248,30 @@ fn choose_files(
 
 /// Says why nothing can be sent, in a small window of its own.
 fn refuse(app: &adw::Application, message: &str) {
+    let close = pill(&gettext("Close"));
+    close.add_css_class("suggested-action");
     let page = adw::StatusPage::builder()
-        .icon_name("dialog-warning-symbolic")
+        .css_classes(["compact", "logo"])
         .title(gettext("Can't Send"))
         .description(glib::markup_escape_text(message))
+        .child(&close)
         .build();
+    page.set_paintable(Some(&Ending::played_in(&page, Sign::Problem)));
     let content = adw::ToolbarView::new();
     content.add_top_bar(&adw::HeaderBar::new());
     content.set_content(Some(&page));
-    adw::ApplicationWindow::builder()
+    let window = adw::ApplicationWindow::builder()
         .application(app)
         .title(gettext("Send with TuxDrop"))
         .default_width(420)
         .default_height(360)
         .content(&content)
-        .build()
-        .present();
+        .build();
+    let weak = window.downgrade();
+    close.connect_clicked(move |_| {
+        if let Some(window) = weak.upgrade() {
+            window.close();
+        }
+    });
+    window.present();
 }

@@ -19,20 +19,42 @@ import {VisibilityIndicator} from './visibility.js';
  *
  * @param {object} quickSettings the Quick Settings panel button
  * @param {Array} items the extension's Quick Settings items
+ * @returns {boolean} whether it was moved
  */
 function placeAfterConnections(quickSettings, items) {
     const anchor = quickSettings._bluetooth?.quickSettingsItems?.at(-1) ??
         quickSettings._network?.quickSettingsItems?.at(-1);
     const grid = anchor?.get_parent();
-    if (!grid)
-        return;
+    if (!grid || items.some(item => item.get_parent() !== grid))
+        return false;
     let previous = anchor;
     for (const item of items) {
-        if (item.get_parent() !== grid)
-            return;
         grid.set_child_above_sibling(item, previous);
         previous = item;
     }
+    return true;
+}
+
+/**
+ * Does it now, or once GNOME Shell has added its own toggles: at login, it
+ * may still be loading them when the extension starts.
+ *
+ * @param {object} quickSettings the Quick Settings panel button
+ * @param {object} indicator the extension's indicator
+ */
+function placeWhenReady(quickSettings, indicator) {
+    const items = indicator.quickSettingsItems;
+    if (placeAfterConnections(quickSettings, items))
+        return;
+    const grid = items[0].get_parent();
+    grid?.connectObject('child-added', () => {
+        // Once they are all added: GNOME Shell places them by the first
+        // toggle it found, which may be this one.
+        Promise.resolve().then(() => {
+            if (items[0]?.get_parent() === grid && placeAfterConnections(quickSettings, items))
+                grid.disconnectObject(indicator);
+        }).catch(logError);
+    }, indicator);
 }
 
 export default class TuxDropExtension extends Extension {
@@ -57,7 +79,7 @@ export default class TuxDropExtension extends Extension {
             () => this.openPreferences());
         const quickSettings = Main.panel.statusArea.quickSettings;
         quickSettings.addExternalIndicator(this._indicator);
-        placeAfterConnections(quickSettings, this._indicator.quickSettingsItems);
+        placeWhenReady(quickSettings, this._indicator);
         start(cancellable).catch(e => {
             if (!e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
                 console.error(`${this.uuid}: cannot start the daemon: ${e.message}`);

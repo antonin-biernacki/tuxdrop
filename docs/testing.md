@@ -61,14 +61,16 @@ With `nautilus-python` installed (`sudo dnf install nautilus-python` on Fedora),
 
 ## Send with the window
 
-1. Run `~/.local/libexec/tuxdrop-window /usr/share/pixmaps/faces/bicycle.jpg`. The window shows `bicycle.jpg` in its card, and looks for devices. After 10 s without any, it reminds what the iPhone needs.
+1. Run `~/.local/libexec/tuxdrop-window /usr/share/pixmaps/faces/bicycle.jpg`. The window shows `bicycle.jpg` in its card, and looks for devices: the logo lights up from its dot outwards, again and again, and stays still with Reduced Motion turned on in GNOME's settings, in Accessibility, Seeing. After 10 s without any, it reminds what the iPhone needs.
 2. The iPhone shows up in the list within a few seconds, with a phone icon.
-3. Click it: the window shows `Waiting for ...` with Cancel, and the iPhone shows the request.
-4. Accept on the iPhone: the window shows `Sending to ...` with a progress bar and the size sent under it, then `Sent`, with Send to Another Device and Close.
-5. Click Send to Another Device: the list is back at once, with the iPhone in it. Click it again and decline on the iPhone: the window shows `Declined`.
-6. Choose a Device, click the iPhone, then Cancel while it shows the request: the window shows `Cancelling...`, then `Cancelled`, and the request goes away on the iPhone.
+3. Click it: the card goes away, the window shows `Waiting for ...` with Cancel, and the iPhone shows the request.
+4. The icon of the top bar, still while looking for devices, is animated from the click to the end of the transfer. Accept on the iPhone: the window shows `Sending to ...` with a progress bar and the size sent under it, then `Sent to ...`, as the logo turns into a check mark, with Close and Send to Another Device. The logo stays in the same place from `Waiting for ...` on, whatever the outcome.
+5. Click Send to Another Device: the card and the list are back at once, with the iPhone in it. Click it again and decline on the iPhone: the window shows `Declined`, as the logo turns into a cross.
+6. Choose a Device, click the iPhone, then Cancel while it shows the request: the window shows `Cancelling...`, then `Cancelled`, as the logo turns into a bar, and the request goes away on the iPhone.
 7. Send again and close the window while the iPhone shows the request: the window asks before cancelling. Cancel Sending closes it and the request goes away.
-8. Close the window: `journalctl --user -u tuxdrop-daemon` shows `browsing stopped`.
+8. Run `DBUS_SESSION_BUS_ADDRESS=unix:path=/nowhere ~/.local/libexec/tuxdrop-window /usr/share/pixmaps/faces/bicycle.jpg`: without the session bus, the window shows `Can't Send`, as the logo turns into an exclamation mark.
+9. Run `~/.local/libexec/tuxdrop-window /tmp`: a small window shows `Can't Send` with the same exclamation mark, and Close.
+10. Close the window: `journalctl --user -u tuxdrop-daemon` shows `browsing stopped`.
 
 ## Send the clipboard
 
@@ -77,7 +79,8 @@ With `nautilus-python` installed (`sudo dnf install nautilus-python` on Fedora),
 3. Take a screenshot with Print Screen, then "Send Clipboard": the card shows it with its size, sent as `Image.png`. It arrives in Photos.
 4. Copy `https://gnome.org`: the card shows the link with a globe, and it opens in the iPhone's browser.
 5. Copy two lines of text with accents: the card shows them, sent as a `.txt` file named after the first words.
-6. `~/.local/libexec/tuxdrop-window --clipboard` does the same from a terminal.
+6. With Clipboard Indicator, copy a photo in Files, copy a text, then pick the photo's path in the history: the card shows the photo's file, not a `.txt`.
+7. `~/.local/libexec/tuxdrop-window --clipboard` does the same from a terminal.
 
 While the window is open, `tuxdrop devices` lists the same devices at once: a program that joins a running browse reads them with `Peers`.
 
