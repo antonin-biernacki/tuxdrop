@@ -20,6 +20,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - The icon of the top bar also shows while looking for devices and sending, when the Wi-Fi card is in use without being visible, and is animated while sending or receiving. The daemon says so with the new `Transferring` property.
 - The send window animates TuxDrop's logo while looking for devices, waiting and sending, in place of the spinner, and turns it into a check mark once sent, with Close as the first button. When nothing was sent, the logo turns the same way into a cross if declined, a bar if cancelled or an exclamation mark for a problem, in place of GNOME's icons. It keeps the same place until the end. It stays still when GNOME's animations are turned off or reduced. Building needs GTK 4.14 or later.
 - A device that doesn't give its model, as an iPhone, gets its icon in the send window, and its type in the terminal, from its name when it holds iPhone, iPad or Mac, in any case. Otherwise the window shows a computer and a phone, in place of the share icon.
+- The packages install with any version of GNOME that has the libraries they need, and the extension also loads on GNOME 47, 52 and 53, which weren't tried. [compatibility.md](docs/compatibility.md) lists the versions tested.
 
 ### Fixed
 

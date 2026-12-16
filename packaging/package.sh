@@ -90,7 +90,7 @@ Version: $VERSION-$RELEASE
 Architecture: $ARCH
 Maintainer: Antonin Biernacki <283715694+antonin-biernacki@users.noreply.github.com>
 Installed-Size: $(du -sk --exclude=DEBIAN "$STAGE" | cut -f1)
-Depends: $SHLIBS, owly (>= 0.5.0), xdg-dbus-proxy, gnome-shell (>= 48), dbus-user-session
+Depends: $SHLIBS, owly (>= 0.5.0), xdg-dbus-proxy, gnome-shell, dbus-user-session
 Recommends: python3-nautilus, bluez
 Section: net
 Priority: optional
