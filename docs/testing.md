@@ -77,7 +77,7 @@ With `nautilus-python` installed (`sudo dnf install nautilus-python` on Fedora),
 1. Copy nothing yet, or clear the clipboard, and open the TuxDrop menu in Quick Settings: "Send Clipboard" is greyed out.
 2. Select two files in Files and press Ctrl+C. "Send Clipboard" opens the window with both in its card.
 3. Take a screenshot with Print Screen, then "Send Clipboard": the card shows it with its size, sent as `Image.png`. It arrives in Photos.
-4. Copy `https://gnome.org`: the card shows the link with a globe, and it opens in the iPhone's browser.
+4. Copy `https://gnome.org`: the card shows the link with a chain icon, and it opens in the iPhone's browser.
 5. Copy two lines of text with accents: the card shows them, sent as a `.txt` file named after the first words.
 6. With Clipboard Indicator, copy a photo in Files, copy a text, then pick the photo's path in the history: the card shows the photo's file, not a `.txt`.
 7. `~/.local/libexec/tuxdrop-window --clipboard` does the same from a terminal.

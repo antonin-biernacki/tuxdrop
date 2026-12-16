@@ -86,7 +86,10 @@ impl Outgoing {
                 row.set_title(url);
                 row.set_title_lines(1);
                 row.set_subtitle(&gettext("Link"));
-                row.add_prefix(&gtk::Image::from_icon_name("web-browser-symbolic"));
+                row.add_prefix(&gtk::Image::from_icon_name(&format!(
+                    "{}-link-symbolic",
+                    tuxdrop_common::APP_ID
+                )));
             }
             Outgoing::Text { text, name } => {
                 row.set_title(&first_lines(text));
