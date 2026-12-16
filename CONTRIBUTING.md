@@ -4,7 +4,7 @@ Bug reports, tests on other hardware, translations and pull requests are all wel
 
 ## Reporting a bug
 
-Open an [issue](https://github.com/antonin-biernacki/tuxdrop/issues/new/choose). The most useful part is the debug information: in TuxDrop Settings, About, the copy button gives the versions and the Wi-Fi card in one go, without any device name, host name or path. Say also which Apple device you used, and paste the daemon's log if you can:
+Open an [issue](https://github.com/antonin-biernacki/tuxdrop/issues/new/choose). The most useful part is the debug information. In TuxDrop Settings, About, the copy button gives the versions and the Wi-Fi card in one go, without any device name, host name or path. Say also which Apple device you used, and paste the daemon's log if you can:
 
 ```bash
 journalctl --user -u tuxdrop-daemon --since "15 min ago"
@@ -24,6 +24,6 @@ Small fixes can go straight to a pull request. For a bigger change, opening an i
 
 In the pull request, say what it changes and how you tried it: your distribution, GNOME version and Wi-Fi card, and the Apple device if it touches sending or receiving. The CI runs the tests, linters and package builds on each pull request, so you don't need to set them up; [docs/development.md](docs/development.md) explains how to build, try and test locally if you want to.
 
-New texts in the interface are in English; add the French translation in `po/fr.po` if you can, or leave it and it will be done before the release.
+New texts in the interface are in English. Add other translations in `po/` if you can, or leave it and it will be done before the release.
 
 Contributions are under the [MIT license](LICENSE), as the rest of the project.

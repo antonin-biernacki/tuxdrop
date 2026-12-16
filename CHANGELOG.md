@@ -9,7 +9,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Added
 
-- "Send Clipboard" in the Quick Settings menu, in place of "Open the Receive Folder", which stays in the Files sidebar and in the notification of received files. It sends the files copied in Files, even picked again from a clipboard manager that kept only their paths, an image such as a screenshot, a web link, or a text as a `.txt` file. The send window shows what is sent in a card above the devices, for files sent from Files too. `tuxdrop-window --clipboard` does the same.
+- "Send Clipboard" in the Quick Settings menu, in place of "Open the Receive Folder", which stays in the Files sidebar and in the notification of received files. It sends the files copied in Files, even picked again from a clipboard manager that kept only their paths, an image such as a screenshot, a web link, or a text as a `.txt` file. The send window shows what is sent in a card above the devices, with its kind and its size, for files sent from Files too. `tuxdrop-window --clipboard` does the same.
 - `tuxdrop send --url URL` sends a web link, which opens in the device's browser, and `tuxdrop send --text TEXT` sends a text as a `.txt` file named after its first words; `--text -` reads it from the standard input. The daemon sends links with the new `SendUrls` method.
 - Sending progress: the send window shows a progress bar with the size sent, and `tuxdrop send` shows `Sending to X... 42 % (12.3 MB / 29.1 MB)` on one line in a terminal. The daemon reports it with the `SendProgress` signal.
 - "Ask Before Receiving" in the Notifications page of the settings, on by default. Turned off, after a confirmation, files and links are accepted without asking, but only while visible for 10 minutes or less; the Quick Settings menu then says "Accepting without asking", and `tuxdrop status` says it too. The setting is `ask-before-receiving`.
@@ -21,6 +21,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - The send window animates TuxDrop's logo while looking for devices, waiting and sending, in place of the spinner, and turns it into a check mark once sent, with Close as the first button. When nothing was sent, the logo turns the same way into a cross if declined, a bar if cancelled or an exclamation mark for a problem, in place of GNOME's icons. It keeps the same place until the end. It stays still when GNOME's animations are turned off or reduced. Building needs GTK 4.14 or later.
 - A device that doesn't give its model, as an iPhone, gets its icon in the send window, and its type in the terminal, from its name when it holds iPhone, iPad or Mac, in any case. Otherwise the window shows a computer and a phone, in place of the share icon.
 - The packages install with any version of GNOME that has the libraries they need, and the extension also loads on GNOME 47, 52 and 53, which weren't tried. [compatibility.md](docs/compatibility.md) lists the versions tested.
+- Shorter sentences in the menu, the settings and the messages, in English and in French: the one under TuxDrop's name in the menu no longer gets cut. They say "nearby devices" where they only named the iPhone.
 
 ### Fixed
 

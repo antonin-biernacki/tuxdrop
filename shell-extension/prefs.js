@@ -83,7 +83,7 @@ const UFW_CONF = '/etc/ufw/ufw.conf';
 
 /**
  * Whether ufw, the firewall Ubuntu ships, is on. Its rules can only be
- * read as root, so whether it lets the iPhone in is unknown: owly reads
+ * read as root, so whether it lets devices in is unknown: owly reads
  * the same file.
  *
  * @returns {boolean} whether it is on
@@ -97,7 +97,7 @@ function ufwOn() {
     }
 }
 
-/** The rule that lets the iPhone reach the receiver: TCP 8771 on awdl0. */
+/** The rule that lets nearby devices reach the receiver: TCP 8771 on awdl0. */
 const UFW_RULE = 'sudo ufw allow in on awdl0 from fe80::/10 to any port 8771 proto tcp';
 
 /**
@@ -372,7 +372,7 @@ export default class TuxDropPreferences extends ExtensionPreferences {
     }
 
     _firewallGroup() {
-        // ufw can only be known to be on, not whether it lets the iPhone
+        // ufw can only be known to be on, not whether it lets devices
         // in: a hint, not a blocker. Shown while it is on.
         this._firewallWarning = new Adw.PreferencesGroup({
             title: _('Firewall'),
@@ -380,7 +380,7 @@ export default class TuxDropPreferences extends ExtensionPreferences {
         });
         const row = new Adw.ActionRow({
             title: _('ufw Is On'),
-            subtitle: _('Unless it lets the iPhone in on TCP port 8771, the iPhone does not see this computer. Copy the command that allows it, and run it in a terminal.'),
+            subtitle: _('Unless it lets nearby devices in on TCP port 8771, they do not see this computer. Copy the command that allows it, and run it in a terminal.'),
         });
         const copy = new Gtk.Button({
             icon_name: 'edit-copy-symbolic',
