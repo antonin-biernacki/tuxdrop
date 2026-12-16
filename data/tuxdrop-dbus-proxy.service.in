@@ -6,7 +6,7 @@ StopWhenUnneeded=yes
 
 # The daemon parses data from nearby devices. It reaches the session and
 # system buses only through this filter, which lets through the calls it
-# makes and nothing else: see docs/architecture.md, "Sandbox".
+# makes and nothing else: see docs/security-model.md, "Sandbox".
 [Service]
 Type=simple
 RuntimeDirectory=tuxdrop-bus

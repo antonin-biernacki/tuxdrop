@@ -1,6 +1,6 @@
 # Development
 
-How to build TuxDrop, install it in your home directory and try the GNOME Shell extension without logging out. For driving the daemon by hand, see [testing.md](testing.md).
+How to build TuxDrop, install it in your home directory and try the GNOME Shell extension without logging out.
 
 ## Requirements
 
@@ -62,6 +62,8 @@ npm run lint
 ## Tests
 
 `meson test -C build` runs the Rust tests (`cargo test`) and checks the files around them: the settings' schema, the `.desktop` file, the Nautilus extension, the translations, the versions, `tuxdrop-generator` (with `unshare` replaced, for both answers of the system), and that no unit asks for a user namespace outside its `isolation.conf`. The CI also runs clippy, rustfmt, ESLint, shellcheck, a build with the oldest Rust supported, and the packages' checks.
+
+What needs a real device is tried by hand: see [testing.md](testing.md).
 
 ## Build the packages
 

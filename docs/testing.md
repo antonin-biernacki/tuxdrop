@@ -1,6 +1,6 @@
 # Testing by hand
 
-This guide first receives from an iPhone with the GNOME Shell extension, without a terminal, and sends to it with the `tuxdrop` command. The rest drives the session daemon with `busctl`, to receive a photo then send one, without any user interface.
+What to try with an iPhone before a release, or after a change: receive with the GNOME Shell extension, then send from the terminal, from Files, with the window and from the clipboard.
 
 ## Before starting
 
@@ -91,100 +91,17 @@ Other commands, with the iPhone nearby:
 3. `tuxdrop visible` makes the computer visible for 10 minutes: the Quick Settings toggle turns on, and `tuxdrop status` says the time left. Share a photo from the iPhone: the notification shows as usual. `tuxdrop visible --for 90s` changes the end, and `tuxdrop visible --until-off` stays visible until stopped.
 4. `tuxdrop stop` says `TuxDrop is no longer visible.`, and the toggle turns off.
 
-## Build and start the daemon
-
-```bash
-cargo build
-TUXDROP_LOG=debug ./target/debug/tuxdrop-daemon
-```
-
-The daemon stays in the foreground and logs to the terminal. Use a second terminal for the commands below. When the daemon is installed, D-Bus starts it on the first call instead, and its logs are in `journalctl --user -u tuxdrop-daemon`.
-
-To shorten the commands:
-
-```bash
-N=io.github.antonin_biernacki.TuxDrop
-P=/io/github/antonin_biernacki/TuxDrop
-I=$N.Daemon1
-```
-
-## Become visible
-
-```bash
-busctl --user call $N $P $I SetVisible u 600
-busctl --user get-property $N $P $I State
-```
-
-```text
-s "visible"
-```
-
-The computer now appears on the iPhone under GNOME's device name.
-
-## Receive
-
-In a third terminal, follow the daemon's signals:
-
-```bash
-busctl --user monitor $N
-```
-
-Send a photo from the iPhone. An `IncomingRequest` signal arrives, with the request id first. Answer within 30 s, otherwise the request is declined:
-
-```bash
-busctl --user call $N $P $I Answer tb 1 true
-```
-
-Once the transfer ends, `TransferDone` gives the paths of the received files, in `~/TuxDrop`.
-
-## Stop
-
-```bash
-busctl --user call $N $P $I Stop
-```
-
-The radio is given back to owlyd. Stopping the daemon with Ctrl-C does the same.
-
-## Find the iPhone
-
-Sending does not require being visible. Keep `busctl --user monitor $N` running, and look for nearby receivers for 30 s:
-
-```bash
-busctl --user call $N $P $I Browse u 30
-```
-
-A `PeerFound` signal arrives for the iPhone, usually within a few seconds, with its id first: an mDNS instance such as `8bb34818797e`, or an AWDL address such as `46:58:98:81:7e:c5`. The model may be empty. The iPhone stays known after browsing ends, until the next `Browse`. `Browse u 0` only takes back the end asked by the same connection, and each `busctl` call opens a new one: from `busctl`, the browse runs until its end.
-
-## Send
-
-Send a file to the id from `PeerFound`. The daemon can't open it itself: it takes, for each file, the name the receiver sees and the file opened for reading. Here the shell opens it as file descriptor 3, and `busctl` passes it:
-
-```bash
-busctl --user call $N $P $I Send 'a(sh)s' 1 hummingbird.jpg 3 46:58:98:81:7e:c5 3</usr/share/pixmaps/faces/hummingbird.jpg
-```
-
-```text
-t 1
-```
-
-The reply is the transfer id. The iPhone shows the request: once it is accepted, `SendAccepted` then `SendDone` arrive, and the photo is in Photos. If it is declined, `SendDeclined` arrives. To cancel a transfer that is still waiting or uploading:
-
-```bash
-busctl --user call $N $P $I Cancel t 1
-```
-
-`SendFailed` arrives with `Cancelled.`, and the request goes away on the iPhone.
-
 ## When something goes wrong
 
 | Symptom | Check |
 |---|---|
-| `SetVisible` fails with `Busy` | Another program holds the radio, such as `owly radio up` |
-| `SetVisible` fails with `Unavailable` | owlyd can't be reached: is owly installed? |
-| `SetVisible` fails with `NotNow` | Read the message: for a card in shared mode, Wi-Fi has to be on channel 6, 44 or 149 |
+| The computer can't become visible: another program uses the Wi-Fi card | Such as `owly radio up`: stop it |
+| The computer can't become visible: owlyd can't be reached | Is owly installed? |
+| The computer can't become visible on this network | For a card in shared mode, Wi-Fi has to be on channel 6, 44 or 149 |
 | The computer doesn't appear on the iPhone | AirDrop on the iPhone set to "Everyone for 10 Minutes", screen on, and the firewall rule for port 8771 |
-| `Answer` fails with `UnknownRequest` | More than 30 s went by, or the sender cancelled |
-| `Browse` or `Send` fails with `NoBluetooth` | No Bluetooth adapter, or it is blocked (`rfkill list`) |
-| No `PeerFound` for the iPhone | Unlocked, screen on, AirDrop set to "Everyone for 10 Minutes", near the computer |
-| `Send` fails with `UnknownPeer` | Browse first: the id comes from `PeerFound`, and the daemon forgets it when it restarts or a new browse starts |
-| `SendFailed` says the receiver did not answer | The iPhone went to sleep or changed its AWDL address: browse again |
+| The request goes away before the answer | More than 30 s went by, or the sender cancelled |
+| No Bluetooth when sending | No Bluetooth adapter, or it is blocked (`rfkill list`) |
+| The iPhone isn't in the list | Unlocked, screen on, AirDrop set to "Everyone for 10 Minutes", near the computer |
+| The iPhone didn't answer | It went to sleep or changed its address: look for devices again |
+
+For more, see [troubleshooting.md](troubleshooting.md). To call the daemon itself with `busctl`, see its [D-Bus API](architecture.md#session-d-bus-api).
