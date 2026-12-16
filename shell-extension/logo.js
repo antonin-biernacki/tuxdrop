@@ -1,5 +1,6 @@
-// TuxDrop's logo in the top bar, which lights up from its dot outwards
-// during a transfer, as in the send window (window/src/logo.rs).
+// TuxDrop's logo in the top bar, whose arcs appear from its dot outwards
+// during a transfer, at the rhythm of the send window's (window/src/logo.rs),
+// where they go dim instead of away.
 
 import Clutter from 'gi://Clutter';
 import GObject from 'gi://GObject';
@@ -10,13 +11,10 @@ import {DOT, FAR_ARCS, NEAR_ARCS} from './icons.js';
 /** How long a round takes, in milliseconds. */
 const ROUND = 1400;
 
-/** When the arcs light up and go dim, as parts of a round. */
-const NEAR_LIGHTS = [0.10, 0.32];
-const FAR_LIGHTS = [0.35, 0.57];
-const DIMS = [0.68, 0.93];
-
-/** How much of dim arcs shows. */
-const DIM = 0.25;
+/** When the arcs appear and go away, as parts of a round. */
+const NEAR_APPEARS = [0.10, 0.32];
+const FAR_APPEARS = [0.35, 0.57];
+const GOES = [0.68, 0.93];
 
 /**
  * @param {number} at a part of a round, from 0 to 1
@@ -78,9 +76,9 @@ class AnimatedLogo extends St.Widget {
     }
 
     _draw(at) {
-        const dims = 1 - ease(at, DIMS);
-        const opacity = lights => Math.round(255 * (DIM + (1 - DIM) * ease(at, lights) * dims));
-        this._near.opacity = opacity(NEAR_LIGHTS);
-        this._far.opacity = opacity(FAR_LIGHTS);
+        const stays = 1 - ease(at, GOES);
+        const opacity = appears => Math.round(255 * ease(at, appears) * stays);
+        this._near.opacity = opacity(NEAR_APPEARS);
+        this._far.opacity = opacity(FAR_APPEARS);
     }
 });
