@@ -18,8 +18,12 @@ license=('MIT')
 # xdg-dbus-proxy. python-nautilus brings the "Send with TuxDrop" entry in
 # Files: required here, as apt and dnf install it with the other packages,
 # where it is only recommended, and pacman leaves optional dependencies out.
+# wireless-regdb holds each country's radio rules: without it the kernel
+# can't apply the country set in owly's radio.toml, and devices don't see
+# each other.
 depends=('owly>=0.5.0' 'xdg-dbus-proxy' 'gnome-shell>=48' 'gtk4' 'libadwaita' 'glib2'
-         'gcc-libs' 'glibc' 'hicolor-icon-theme' 'sh' 'util-linux' 'python-nautilus')
+         'gcc-libs' 'glibc' 'hicolor-icon-theme' 'sh' 'util-linux' 'python-nautilus'
+         'wireless-regdb')
 optdepends=('bluez: sending, which wakes the iPhone up over Bluetooth')
 makedepends=('cargo' 'meson' 'gettext' 'desktop-file-utils')
 # ring, a dependency, is compiled from C: with LTO its objects don't link.
