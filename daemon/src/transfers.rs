@@ -59,7 +59,7 @@ const INTERRUPTED: [&str; 8] = [
 pub fn explain(reason: &str) -> String {
     if INTERRUPTED.iter().any(|part| reason.contains(part)) {
         gettext(
-            "The transfer was interrupted: it was cancelled on the other device, or the connection was lost.",
+            "The transfer was interrupted. It was cancelled on the other device, or the connection was lost.",
         )
     } else if reason.starts_with("upload refused") {
         gettext("The other device refused the files.")

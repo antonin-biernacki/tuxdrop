@@ -153,7 +153,7 @@ function nameProblem(name) {
     const bytes = new TextEncoder().encode(name).length;
     if (bytes > NAME_MAX_BYTES) {
         // TRANSLATORS: accented letters take 2 bytes, emoji 4.
-        return _('The name is too long: %d bytes, at most %d. Accented letters count twice.')
+        return _('The name is too long (%d bytes, at most %d). Accented letters count twice.')
             .format(bytes, NAME_MAX_BYTES);
     }
     return null;

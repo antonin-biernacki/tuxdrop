@@ -46,7 +46,7 @@ class VisibilityToggle extends QuickMenuToggle {
         this._period = TEN_MINUTES;
         this._ticker = 0;
 
-        this.menu.setHeader(VISIBLE, _('TuxDrop'), _('Receive files from nearby Apple devices'));
+        this.menu.setHeader(VISIBLE, _('TuxDrop'), _('Receive files from Apple devices'));
 
         // Why visibility can't be turned on, when it can't.
         this._reasonItem = new PopupMenu.PopupMenuItem('', {reactive: false});

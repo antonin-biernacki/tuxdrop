@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tuxdrop\n"
 "Report-Msgid-Bugs-To: https://github.com/antonin-biernacki/tuxdrop/issues\n"
-"POT-Creation-Date: 2026-12-15 17:24-0500\n"
+"POT-Creation-Date: 2026-12-16 14:29-0500\n"
 "PO-Revision-Date: 2026-11-30 16:30-0500\n"
 "Last-Translator: Antonin Biernacki\n"
 "Language-Team: French\n"
@@ -221,8 +221,8 @@ msgid "The standard input is not text in UTF-8."
 msgstr "L’entrée standard n’est pas du texte en UTF-8."
 
 #: cli/src/send.rs:82
-msgid "No terminal to choose a device in: use --to NAME."
-msgstr "Pas de terminal pour choisir un appareil : utilisez --to NAME."
+msgid "No terminal to choose a device in. Use --to NAME."
+msgstr "Pas de terminal pour choisir un appareil. Utilisez --to NAME."
 
 #: cli/src/send.rs:169
 #, rust-format
@@ -236,8 +236,8 @@ msgstr "En attente de l’accord de {name}..."
 
 #: cli/src/send.rs:405
 #, rust-format
-msgid "Several devices are called {name}: run the command without --to to choose one in the list."
-msgstr "Plusieurs appareils s’appellent {name} : lancez la commande sans --to pour en choisir un dans la liste."
+msgid "Several devices are called {name}. Run the command without --to to choose one in the list."
+msgstr "Plusieurs appareils s’appellent {name}. Lancez la commande sans --to pour en choisir un dans la liste."
 
 #: cli/src/send.rs:410
 #, rust-format
@@ -269,12 +269,12 @@ msgstr "Non envoyé : {reason}"
 msgid "{file}: no such file or folder."
 msgstr "{file} : fichier ou dossier introuvable."
 
-#: cli/src/send.rs:455 common/src/client.rs:275 window/src/outgoing.rs:253
+#: cli/src/send.rs:455 common/src/client.rs:275 window/src/outgoing.rs:256
 #, rust-format
-msgid "{name} is a folder. Folders can't be sent yet: send the files in it."
-msgstr "{name} est un dossier. Les dossiers ne peuvent pas encore être envoyés : envoyez les fichiers qu’il contient."
+msgid "{name} is a folder. Folders can't be sent yet. Send the files in it."
+msgstr "{name} est un dossier. Les dossiers ne peuvent pas encore être envoyés. Envoyez les fichiers qu’il contient."
 
-#: cli/src/send.rs:461 common/src/client.rs:280 window/src/outgoing.rs:259
+#: cli/src/send.rs:461 common/src/client.rs:280 window/src/outgoing.rs:262
 #, rust-format
 msgid "{name} is not a file."
 msgstr "{name} n’est pas un fichier."
@@ -286,12 +286,12 @@ msgstr "{file} : le nom n’est pas en UTF-8 valide."
 
 #: cli/src/visibility.rs:23
 #, rust-format
-msgid "{text} is not a duration: use for example 90s, 10m or 1h."
-msgstr "{text} n’est pas une durée : utilisez par exemple 90s, 10m ou 1h."
+msgid "{text} is not a duration. Use for example 90s, 10m or 1h."
+msgstr "{text} n’est pas une durée. Utilisez par exemple 90s, 10m ou 1h."
 
 #: cli/src/visibility.rs:37
-msgid "The duration can't be 0: use --until-off to stay visible."
-msgstr "La durée ne peut pas être 0 : utilisez --until-off pour rester visible."
+msgid "The duration can't be 0. Use --until-off to stay visible."
+msgstr "La durée ne peut pas être 0. Utilisez --until-off pour rester visible."
 
 #: cli/src/visibility.rs:58
 msgid "TuxDrop is ready, and not visible."
@@ -361,15 +361,15 @@ msgstr "Le Bluetooth est bloqué par un interrupteur ou une touche de cet ordina
 msgid "Check that the device is unlocked, with its screen on, and that AirDrop is set to Everyone for 10 Minutes."
 msgstr "Vérifiez que l’appareil est déverrouillé, écran allumé, et qu’AirDrop est réglé sur « Tout le monde pendant 10 minutes »."
 
-#: common/src/client.rs:238 window/src/outgoing.rs:262
+#: common/src/client.rs:238 window/src/outgoing.rs:265
 #, rust-format
 msgid "{file} has a name that can't be sent."
 msgstr "{file} a un nom qui ne peut pas être envoyé."
 
 #: common/src/client.rs:266
 #, rust-format
-msgid "{count} files are too many to send at once: send at most {max} at a time."
-msgstr "{count} fichiers, c’est trop pour un seul envoi : envoyez-en {max} au plus à la fois."
+msgid "{count} files are too many to send at once. Send at most {max} at a time."
+msgstr "{count} fichiers, c’est trop pour un seul envoi. Envoyez-en {max} au plus à la fois."
 
 #: common/src/compat.rs:47 shell-extension/compat.js:22
 msgid "The TuxDrop service isn't running. Try reinstalling TuxDrop."
@@ -405,8 +405,8 @@ msgstr "TuxDrop a besoin d’un peu de configuration sur cet ordinateur."
 
 #: common/src/share.rs:28
 #, rust-format
-msgid "{url} is not a web link: it has to start with http:// or https://."
-msgstr "{url} n’est pas un lien web : il doit commencer par http:// ou https://."
+msgid "{url} is not a web link. It has to start with http:// or https://."
+msgstr "{url} n’est pas un lien web. Il doit commencer par http:// ou https://."
 
 #: common/src/share.rs:32
 #, rust-format
@@ -552,13 +552,13 @@ msgid "owlyd can't be reached ({error}). Is owly installed?"
 msgstr "Impossible de joindre owlyd ({error}). owly est-il installé ?"
 
 #: daemon/src/send.rs:193
-msgid "Too many transfers are running: wait for one to end."
-msgstr "Trop d’envois sont en cours : attendez qu’un se termine."
+msgid "Too many transfers are running. Wait for one to end."
+msgstr "Trop d’envois sont en cours. Attendez qu’un se termine."
 
 #: daemon/src/send.rs:199
 #, rust-format
-msgid "No receiver {id} was found: browse first."
-msgstr "Aucun destinataire {id} trouvé : lancez d’abord une recherche."
+msgid "No receiver {id} was found. Browse first."
+msgstr "Aucun destinataire {id} trouvé. Lancez d’abord une recherche."
 
 #: daemon/src/send.rs:391
 msgid "The receiver does not list this computer."
@@ -566,8 +566,8 @@ msgstr "Le destinataire ne voit pas cet ordinateur."
 
 #: daemon/src/send.rs:398
 #, rust-format
-msgid "The receiver did not answer within {seconds} s: is it unlocked, with AirDrop on?"
-msgstr "Le destinataire n’a pas répondu en {seconds} s : est-il déverrouillé, avec AirDrop activé ?"
+msgid "The receiver did not answer within {seconds} s. Is it unlocked, with AirDrop on?"
+msgstr "Le destinataire n’a pas répondu en {seconds} s. Est-il déverrouillé, avec AirDrop activé ?"
 
 #: daemon/src/send.rs:416
 msgid "No link to send."
@@ -583,8 +583,8 @@ msgid "No file to send."
 msgstr "Aucun fichier à envoyer."
 
 #: daemon/src/transfers.rs:62
-msgid "The transfer was interrupted: it was cancelled on the other device, or the connection was lost."
-msgstr "Le transfert a été interrompu : il a été annulé sur l’autre appareil, ou la connexion a été perdue."
+msgid "The transfer was interrupted. It was cancelled on the other device, or the connection was lost."
+msgstr "Le transfert a été interrompu. Il a été annulé sur l’autre appareil, ou la connexion a été perdue."
 
 #: daemon/src/transfers.rs:65
 msgid "The other device refused the files."
@@ -781,8 +781,8 @@ msgstr "Le nom ne peut pas contenir de caractères invisibles."
 #. TRANSLATORS: accented letters take 2 bytes, emoji 4.
 #: shell-extension/prefs.js:156
 #, javascript-format
-msgid "The name is too long: %d bytes, at most %d. Accented letters count twice."
-msgstr "Le nom est trop long : %d octets, %d au plus. Les lettres accentuées comptent double."
+msgid "The name is too long (%d bytes, at most %d). Accented letters count twice."
+msgstr "Le nom est trop long (%d octets, %d au plus). Les lettres accentuées comptent double."
 
 #: shell-extension/prefs.js:223
 msgid "General"
@@ -1051,8 +1051,8 @@ msgid "Visible Until Turned Off"
 msgstr "Visible jusqu’à l’arrêt"
 
 #: shell-extension/visibility.js:49
-msgid "Receive files from nearby Apple devices"
-msgstr "Recevoir des fichiers des appareils Apple à proximité"
+msgid "Receive files from Apple devices"
+msgstr "Recevoir des fichiers d’appareils Apple"
 
 #: shell-extension/visibility.js:55 window/src/picker.rs:143
 msgid "Help"
@@ -1141,7 +1141,7 @@ msgstr "Fermer"
 msgid "Can't Send"
 msgstr "Envoi impossible"
 
-#: window/src/outgoing.rs:42 window/src/outgoing.rs:98
+#: window/src/outgoing.rs:42 window/src/outgoing.rs:101
 msgid "Image"
 msgstr "Image"
 
@@ -1160,26 +1160,26 @@ msgstr[1] "{n} fichiers ({size})"
 msgid "Link"
 msgstr "Lien"
 
-#: window/src/outgoing.rs:94
+#: window/src/outgoing.rs:97
 #, rust-format
 msgid "Text, sent as {name}"
 msgstr "Texte, envoyé sous le nom {name}"
 
-#: window/src/outgoing.rs:100
+#: window/src/outgoing.rs:103
 #, rust-format
 msgid "{width} x {height}, sent as {name}"
 msgstr "{width} x {height}, envoyée sous le nom {name}"
 
-#: window/src/outgoing.rs:130
+#: window/src/outgoing.rs:133
 #, rust-format
 msgid "The clipboard can't be read: {error}"
 msgstr "Le presse-papiers est illisible : {error}"
 
-#: window/src/outgoing.rs:169
+#: window/src/outgoing.rs:172
 msgid "The clipboard is empty."
 msgstr "Le presse-papiers est vide."
 
-#: window/src/outgoing.rs:247
+#: window/src/outgoing.rs:250
 #, rust-format
 msgid "{file} is not on this computer. Only local files can be sent."
 msgstr "{file} n’est pas sur cet ordinateur. Seuls les fichiers locaux peuvent être envoyés."

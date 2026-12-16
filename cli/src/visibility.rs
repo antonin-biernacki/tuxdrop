@@ -20,7 +20,7 @@ const UNASKED_MAX_SECONDS: u32 = 600;
 /// `90s`, `10m` or `1h`.
 pub fn parse_duration(text: &str) -> Result<u32, String> {
     let invalid = || {
-        gettext("{text} is not a duration: use for example 90s, 10m or 1h.")
+        gettext("{text} is not a duration. Use for example 90s, 10m or 1h.")
             .replace("{text}", &format!("{text:?}"))
     };
     let unit = text.chars().last().ok_or_else(invalid)?;
@@ -34,7 +34,7 @@ pub fn parse_duration(text: &str) -> Result<u32, String> {
     let seconds = number.checked_mul(factor).ok_or_else(invalid)?;
     if seconds == 0 {
         return Err(gettext(
-            "The duration can't be 0: use --until-off to stay visible.",
+            "The duration can't be 0. Use --until-off to stay visible.",
         ));
     }
     u32::try_from(seconds).map_err(|_| invalid())
