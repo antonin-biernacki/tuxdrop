@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tuxdrop\n"
 "Report-Msgid-Bugs-To: https://github.com/antonin-biernacki/tuxdrop/issues\n"
-"POT-Creation-Date: 2026-12-16 14:29-0500\n"
+"POT-Creation-Date: 2026-12-16 15:01-0500\n"
 "PO-Revision-Date: 2026-11-30 16:30-0500\n"
 "Last-Translator: Antonin Biernacki\n"
 "Language-Team: French\n"
@@ -269,12 +269,12 @@ msgstr "Non envoyé : {reason}"
 msgid "{file}: no such file or folder."
 msgstr "{file} : fichier ou dossier introuvable."
 
-#: cli/src/send.rs:455 common/src/client.rs:275 window/src/outgoing.rs:256
+#: cli/src/send.rs:455 common/src/client.rs:275 window/src/outgoing.rs:257
 #, rust-format
 msgid "{name} is a folder. Folders can't be sent yet. Send the files in it."
 msgstr "{name} est un dossier. Les dossiers ne peuvent pas encore être envoyés. Envoyez les fichiers qu’il contient."
 
-#: cli/src/send.rs:461 common/src/client.rs:280 window/src/outgoing.rs:262
+#: cli/src/send.rs:461 common/src/client.rs:280 window/src/outgoing.rs:263
 #, rust-format
 msgid "{name} is not a file."
 msgstr "{name} n’est pas un fichier."
@@ -361,7 +361,7 @@ msgstr "Le Bluetooth est bloqué par un interrupteur ou une touche de cet ordina
 msgid "Check that the device is unlocked, with its screen on, and that AirDrop is set to Everyone for 10 Minutes."
 msgstr "Vérifiez que l’appareil est déverrouillé, écran allumé, et qu’AirDrop est réglé sur « Tout le monde pendant 10 minutes »."
 
-#: common/src/client.rs:238 window/src/outgoing.rs:265
+#: common/src/client.rs:238 window/src/outgoing.rs:266
 #, rust-format
 msgid "{file} has a name that can't be sent."
 msgstr "{file} a un nom qui ne peut pas être envoyé."
@@ -1141,45 +1141,50 @@ msgstr "Fermer"
 msgid "Can't Send"
 msgstr "Envoi impossible"
 
-#: window/src/outgoing.rs:42 window/src/outgoing.rs:101
+#: window/src/outgoing.rs:45
 msgid "Image"
 msgstr "Image"
 
-#: window/src/outgoing.rs:53
+#: window/src/outgoing.rs:59
 msgid "Reading the clipboard..."
 msgstr "Lecture du presse-papiers..."
 
-#: window/src/outgoing.rs:76
+#: window/src/outgoing.rs:78
+#, rust-format
+msgid "File ({size})"
+msgstr "Fichier ({size})"
+
+#: window/src/outgoing.rs:81
 #, rust-format
 msgid "{n} file ({size})"
 msgid_plural "{n} files ({size})"
 msgstr[0] "{n} fichier ({size})"
 msgstr[1] "{n} fichiers ({size})"
 
-#: window/src/outgoing.rs:88
+#: window/src/outgoing.rs:90
 msgid "Link"
 msgstr "Lien"
 
-#: window/src/outgoing.rs:97
+#: window/src/outgoing.rs:99
 #, rust-format
-msgid "Text, sent as {name}"
-msgstr "Texte, envoyé sous le nom {name}"
+msgid "Text ({size})"
+msgstr "Texte ({size})"
 
-#: window/src/outgoing.rs:103
+#: window/src/outgoing.rs:107
 #, rust-format
-msgid "{width} x {height}, sent as {name}"
-msgstr "{width} x {height}, envoyée sous le nom {name}"
+msgid "Image ({width} x {height})"
+msgstr "Image ({width} x {height})"
 
-#: window/src/outgoing.rs:133
+#: window/src/outgoing.rs:123
 #, rust-format
 msgid "The clipboard can't be read: {error}"
 msgstr "Le presse-papiers est illisible : {error}"
 
-#: window/src/outgoing.rs:172
+#: window/src/outgoing.rs:162
 msgid "The clipboard is empty."
 msgstr "Le presse-papiers est vide."
 
-#: window/src/outgoing.rs:250
+#: window/src/outgoing.rs:251
 #, rust-format
 msgid "{file} is not on this computer. Only local files can be sent."
 msgstr "{file} n’est pas sur cet ordinateur. Seuls les fichiers locaux peuvent être envoyés."

@@ -275,7 +275,7 @@ async fn session(events: &Sender<Event>, commands: &Receiver<Command>) -> Result
                                 Outgoing::Files(files) => {
                                     tuxdrop_common::client::open_files(&files)
                                 }
-                                Outgoing::Text { text, .. } => {
+                                Outgoing::Text(text) => {
                                     tuxdrop_common::share::text_file(&text).map(|f| vec![f])
                                 }
                                 Outgoing::Image { png, .. } => tuxdrop_common::share::memory_file(
