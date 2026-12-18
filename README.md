@@ -24,24 +24,7 @@
   <a href="docs/compatibility.md">Compatibility</a>
 </p>
 
-## What it does
-
-<img src="docs/screenshots/quick-settings-menu.png" width="380" alt="The TuxDrop menu in Quick Settings">
-
-The TuxDrop toggle in Quick Settings makes the computer visible to nearby Apple devices. When visibility can't work, for example without a supported Wi-Fi card, the menu says why in one sentence.
-
-<img src="docs/screenshots/request.png" width="520" alt="A notification asking to accept a file">
-
-Each incoming request shows a notification with the sender's name, what it offers and its size. Accepted files go to `~/TuxDrop`.
-
-<img src="docs/screenshots/nautilus.png" width="32%" alt="The &quot;Send with TuxDrop&quot; entry in the right-click menu of Files"> <img src="docs/screenshots/picker.png" width="32%" alt="The send window, with the file to send and a nearby iPhone and iPad"> <img src="docs/screenshots/sending.png" width="32%" alt="The send window showing the progress of a sending">
-
-To send, right-click files in Files and pick "Send with TuxDrop", or click on "Send Clipboard" in the Quick Settings menu, then choose the device in the send window.
-
-Sending and visibility can be managed with [command](#usage) line directly from the terminal.
-In the Quick Settings menu, open the settings window to change the receive folder for instance.
-
-Available in English and French.
+https://github.com/user-attachments/assets/6b667b60-0311-48bc-93c4-b7daa32cf367
 
 ## What you need
 
@@ -116,7 +99,7 @@ systemctl --user daemon-reload
 First turn off "Show in the Files Sidebar" in the settings, which removes TuxDrop's bookmark. Then remove the package (`sudo dnf remove tuxdrop`, `sudo apt remove tuxdrop` or `sudo pacman -R tuxdrop`), or run `sudo ninja -C build uninstall` from the source folder. Received files stay where they are.
 
 ## Usage
-**To receive**, turn on the TuxDrop toggle in Quick Settings, then share from the device with AirDrop.
+**To receive**, turn on the TuxDrop toggle in Quick Settings, then share from the device with AirDrop. Accepted files go to `~/TuxDrop`, or to another folder chosen in TuxDrop Settings, from the Quick Settings menu.
 
 **To send**, activate AirDrop on the Apple devices with "Everyone for 10 Minutes" and keep the screen on. Then right-click files in Files and pick "Send with TuxDrop", or copy something and pick "Send Clipboard" in the TuxDrop menu (a clipboard manager such as [Clipboard Indicator](https://extensions.gnome.org/extension/779/clipboard-indicator/) can be useful to send something copied earlier).
 
@@ -133,6 +116,8 @@ tuxdrop --help                       # every command
 ```
 
 When something doesn't work, the menu's "Help" entry opens the matching section of the [troubleshooting guide](docs/troubleshooting.md).
+
+Available in English and French.
 
 ## Limitations
 

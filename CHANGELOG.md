@@ -7,6 +7,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed
+
+- The README opens with a short video, from turning TuxDrop on to sending a photo both ways with an iPhone, in place of the screenshots.
+
 ## [0.7.0] - 2026-12-16
 
 ### Added
