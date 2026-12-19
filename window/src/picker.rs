@@ -346,8 +346,14 @@ impl Picker {
                 #[allow(clippy::cast_precision_loss)]
                 self.bar
                     .set_fraction((sent.min(total) as f64) / (total as f64));
-                self.sent
-                    .set_label(&tuxdrop_common::text::progress(sent, total));
+                // The percent in bold, the sizes after it.
+                let [before, percent, after] = tuxdrop_common::text::progress_parts(sent, total);
+                self.sent.set_markup(&format!(
+                    "{}<b>{}</b>{}",
+                    glib::markup_escape_text(&before),
+                    glib::markup_escape_text(&percent),
+                    glib::markup_escape_text(&after),
+                ));
             }
             Event::Declined => {
                 let name = self.receiver.borrow().clone();

@@ -48,12 +48,39 @@ pub fn size(bytes: u64) -> String {
 
 /// How far a transfer is: "42 % (12.3 / 29.1 MB)", as GNOME writes sizes.
 pub fn progress(sent: u64, total: u64) -> String {
+    progress_parts(sent, total).concat()
+}
+
+/// `progress` in three parts: what comes before the percent, the percent
+/// with its sign, and what comes after, so that the percent can stand out.
+pub fn progress_parts(sent: u64, total: u64) -> [String; 3] {
     let percent = (sent.min(total) * 100).checked_div(total).unwrap_or(0);
     // TRANSLATORS: "42 % (12.3 MB / 29.1 MB)"
-    crate::i18n::gettext("{percent} % ({sent} / {total})")
-        .replace("{percent}", &percent.to_string())
-        .replace("{sent}", &size(sent))
-        .replace("{total}", &size(total))
+    let text = crate::i18n::gettext("{percent} % ({sent} / {total})");
+    let fill = |part: &str| {
+        part.replace("{percent}", &percent.to_string())
+            .replace("{sent}", &size(sent))
+            .replace("{total}", &size(total))
+    };
+    let Some(at) = text.find("{percent}") else {
+        return [fill(&text), String::new(), String::new()];
+    };
+    let (mut from, mut to) = (at, at + "{percent}".len());
+    // The sign, after the number or before it, and the spaces between.
+    let after = text[to..].trim_start();
+    if after.starts_with('%') {
+        to = text.len() - after.len() + 1;
+    } else {
+        let before = text[..from].trim_end();
+        if before.ends_with('%') {
+            from = before.len() - 1;
+        }
+    }
+    [
+        fill(&text[..from]),
+        fill(&text[from..to]),
+        fill(&text[to..]),
+    ]
 }
 
 #[cfg(test)]
@@ -98,6 +125,10 @@ mod tests {
         assert_eq!(
             progress(29_100_000, 29_100_000),
             "100 % (29.1\u{a0}MB / 29.1\u{a0}MB)"
+        );
+        assert_eq!(
+            progress_parts(12_300_000, 29_100_000),
+            ["", "42 %", " (12.3\u{a0}MB / 29.1\u{a0}MB)"]
         );
     }
 }

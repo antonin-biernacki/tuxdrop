@@ -10,6 +10,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 ### Changed
 
 - The README opens with a short video, from turning TuxDrop on to sending a photo both ways with an iPhone, in place of the screenshots.
+- In the send window, the sign that ends a sending turns to the theme's green once sent, or red when declined or failed, while its circle closes. A cancelled sending keeps the accent color.
+- The percent of the sending progress is in bold, before the sizes.
 
 ## [0.7.0] - 2026-12-16
 
