@@ -131,7 +131,8 @@ Available in English and French.
 
 TuxDrop is a session daemon in Rust, which borrows the Wi-Fi card from owly's system service, with a GNOME Shell extension, a GTK window, a Nautilus extension and a command around it, all talking to the daemon over D-Bus.
 
-- [Architecture](docs/architecture.md): the components and the daemon's D-Bus interface.
+- [Architecture](docs/architecture.md): the components and how they work together.
+- [D-Bus API](docs/dbus-api.md): the daemon's D-Bus interface and the settings.
 - [Security](docs/security-model.md): the threat model and the sandbox.
 - [Development](docs/development.md): building, trying the extension in a window, the tests, the packages and the translations.
 

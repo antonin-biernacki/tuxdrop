@@ -113,4 +113,4 @@ Other commands, with the iPhone nearby:
 | The iPhone isn't in the list | Unlocked, screen on, AirDrop set to "Everyone for 10 Minutes", near the computer |
 | The iPhone didn't answer | It went to sleep or changed its address: look for devices again |
 
-For more, see [troubleshooting.md](troubleshooting.md). To call the daemon itself with `busctl`, see its [D-Bus API](architecture.md#session-d-bus-api).
+For more, see [troubleshooting.md](troubleshooting.md). To call the daemon itself with `busctl`, see its [D-Bus API](dbus-api.md).

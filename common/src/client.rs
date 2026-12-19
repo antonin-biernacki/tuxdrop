@@ -13,7 +13,7 @@ use crate::i18n::{gettext, n_};
 
 // The names have to be literals here. A test checks them against the
 // identifiers after a rename.
-/// The session daemon's API, as documented in `docs/architecture.md`. Only
+/// The session daemon's API, as documented in `docs/dbus-api.md`. Only
 /// what the command line and the receiver picker need is here.
 #[proxy(
     interface = "io.github.antonin_biernacki.TuxDrop.Daemon1",
