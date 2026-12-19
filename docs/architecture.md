@@ -184,6 +184,8 @@ The settings are in GSettings, schema `io.github.antonin_biernacki.TuxDrop` (`da
 | `sidebar-bookmark` | `true` | `tuxdrop-daemon --prepare` and `--bookmark`: bookmark the receive folder in the sidebar of Files |
 | `ask-before-receiving` | `true` | Daemon: turned off, requests are accepted without asking, only while visible for 10 minutes or less |
 | `warn-wifi-off` | `true` | Extension, window, command: ask before becoming visible turns off Wi-Fi |
+| `shortcut-send-clipboard` | Empty: none | Extension: keyboard shortcut for "Send Clipboard" |
+| `shortcut-visibility` | Empty: none | Extension: keyboard shortcut that clicks the Quick Settings toggle |
 
 Any program in the session can write GSettings, so the daemon checks every value it reads, and uses the default instead of a bad one, with a line in its log:
 
