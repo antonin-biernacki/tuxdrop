@@ -5,7 +5,7 @@
 <h1 align="center">TuxDrop</h1>
 
 <p align="center">
-  Share files with nearby Apple devices from GNOME, compatible with AirDrop.<br>
+  Share files between Linux and nearby Apple devices from GNOME, compatible with AirDrop.<br>
   A Quick Settings toggle, notifications to accept files, "Send with TuxDrop" in Files and a button to send your clipboard.<br>
   Built on top of <a href="https://github.com/t4t5/owly">owly</a>, which runs the wireless protocols.
 </p>
