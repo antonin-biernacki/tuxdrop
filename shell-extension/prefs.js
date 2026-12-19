@@ -15,6 +15,7 @@ import {COMPATIBLE_ADAPTERS, blockers} from './compat.js';
 import {DAEMON, DBUS_NAME, DOWNLOAD_DIR, VERSION} from './config.js';
 import {connect, start} from './daemon.js';
 import {LOGO} from './icons.js';
+import {shortcutsGroup} from './shortcuts.js';
 
 Gio._promisify(Gio.DBusConnection.prototype, 'call');
 Gio._promisify(Gtk.FileDialog.prototype, 'select_folder');
@@ -227,6 +228,7 @@ export default class TuxDropPreferences extends ExtensionPreferences {
         general.add(this._folderGroup());
         general.add(this._firewallGroup());
         general.add(this._sandboxGroup());
+        general.add(shortcutsGroup(window, this._settings, (...args) => this._follow(...args)));
         window.add(general);
         const notifications = new Adw.PreferencesPage({
             title: _('Notifications'),

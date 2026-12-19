@@ -19,7 +19,7 @@ endforeach
 
 install_data(
   'compat.js', 'daemon.js', 'extension.js', 'icons.js', 'logo.js', 'notifications.js', 'prefs.js',
-  'visibility.js', 'wifiDialog.js',
+  'shortcuts.js', 'visibility.js', 'wifiDialog.js',
   install_dir: extension_dir,
 )
 

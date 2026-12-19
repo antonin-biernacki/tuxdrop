@@ -25,6 +25,7 @@ nautilus/tuxdrop.py.in
 shell-extension/compat.js
 shell-extension/notifications.js
 shell-extension/prefs.js
+shell-extension/shortcuts.js
 shell-extension/visibility.js
 shell-extension/wifiDialog.js
 window/src/backend.rs
