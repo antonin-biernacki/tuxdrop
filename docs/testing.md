@@ -82,6 +82,15 @@ With `nautilus-python` installed (`sudo dnf install nautilus-python` on Fedora),
 6. With Clipboard Indicator, copy a photo in Files, copy a text, then pick the photo's path in the history: the card shows the photo's file, not a `.txt`.
 7. `~/.local/libexec/tuxdrop-window --clipboard` does the same from a terminal.
 
+## Keyboard shortcuts
+
+1. In TuxDrop Settings, General: both shortcuts show Disabled.
+2. Click Send Clipboard and press Ctrl+C: the dialog asks for Super, or Ctrl and Alt, and Set stays greyed out. Press Super+Shift+V, then Set: the row shows it.
+3. Click Visibility and press Super+Shift+V: the dialog says it is used for Send Clipboard. Press Backspace: the row shows Disabled again. Set Super+Shift+R.
+4. Log out and back in. Select two files in Files, press Ctrl+C, then Super+Shift+V: the window opens with both in its card.
+5. Press Super+Shift+R: the toggle turns on for the period picked last. Press it again: it turns off.
+6. Remove both with the clear button: the shortcuts do nothing any more, at once.
+
 While the window is open, `tuxdrop devices` lists the same devices at once: a program that joins a running browse reads them with `Peers`.
 
 Other commands, with the iPhone nearby:

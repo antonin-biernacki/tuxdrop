@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tuxdrop\n"
 "Report-Msgid-Bugs-To: https://github.com/antonin-biernacki/tuxdrop/issues\n"
-"POT-Creation-Date: 2026-12-16 15:11-0500\n"
+"POT-Creation-Date: 2026-12-18 23:20-0500\n"
 "PO-Revision-Date: 2026-11-30 16:30-0500\n"
 "Last-Translator: Antonin Biernacki\n"
 "Language-Team: French\n"
@@ -432,12 +432,12 @@ msgid "The text is longer than {max}."
 msgstr "Le texte dépasse {max}."
 
 #. TRANSLATORS: "42 % (12.3 MB / 29.1 MB)"
-#: common/src/text.rs:53
+#: common/src/text.rs:59
 #, rust-format
 msgid "{percent} % ({sent} / {total})"
 msgstr "{percent} % ({sent} / {total})"
 
-#: common/src/wifi.rs:16 shell-extension/visibility.js:60
+#: common/src/wifi.rs:16 shell-extension/visibility.js:61
 #: shell-extension/wifiDialog.js:23
 msgid "Your Wi-Fi turns off while TuxDrop is visible, and comes back afterwards."
 msgstr "Votre Wi-Fi est coupé tant que TuxDrop est visible, puis revient."
@@ -530,15 +530,15 @@ msgstr "n’est pas un chemin simple"
 msgid "cannot be created: {error}"
 msgstr "ne peut pas être créé : {error}"
 
-#: daemon/src/folder.rs:254 shell-extension/prefs.js:172
+#: daemon/src/folder.rs:254 shell-extension/prefs.js:173
 msgid "is not in the home folder"
 msgstr "n’est pas dans le dossier personnel"
 
-#: daemon/src/folder.rs:260 shell-extension/prefs.js:177
+#: daemon/src/folder.rs:260 shell-extension/prefs.js:178
 msgid "is in a hidden folder"
 msgstr "est dans un dossier caché"
 
-#: daemon/src/folder.rs:265 shell-extension/prefs.js:175
+#: daemon/src/folder.rs:265 shell-extension/prefs.js:176
 msgid "is the home folder itself"
 msgstr "est le dossier personnel lui-même"
 
@@ -620,7 +620,8 @@ msgstr "Envoyer avec TuxDrop"
 msgid "Send files to nearby Apple devices"
 msgstr "Envoyer des fichiers aux appareils Apple à proximité"
 
-#: data/window.desktop.in:14 shell-extension/visibility.js:76
+#: data/window.desktop.in:14 shell-extension/shortcuts.js:13
+#: shell-extension/visibility.js:77
 msgid "Send Clipboard"
 msgstr "Envoyer le presse-papiers"
 
@@ -693,8 +694,8 @@ msgstr[1] "%d fichiers"
 msgid "Files go to the TuxDrop folder"
 msgstr "Les fichiers vont dans le dossier TuxDrop"
 
-#: shell-extension/notifications.js:167 shell-extension/visibility.js:38
-#: shell-extension/visibility.js:49
+#: shell-extension/notifications.js:167 shell-extension/visibility.js:39
+#: shell-extension/visibility.js:50
 msgid "TuxDrop"
 msgstr "TuxDrop"
 
@@ -765,359 +766,402 @@ msgstr "La réception depuis %s a échoué"
 msgid "Receiving failed"
 msgstr "La réception a échoué"
 
-#: shell-extension/notifications.js:334 shell-extension/visibility.js:193
+#: shell-extension/notifications.js:334 shell-extension/visibility.js:204
 #, javascript-format
 msgid "TuxDrop cannot open %s"
 msgstr "TuxDrop ne peut pas ouvrir %s"
 
-#: shell-extension/prefs.js:150
+#: shell-extension/prefs.js:151
 msgid "The name cannot contain line breaks or tabs."
 msgstr "Le nom ne peut pas contenir de retours à la ligne ni de tabulations."
 
-#: shell-extension/prefs.js:152
+#: shell-extension/prefs.js:153
 msgid "The name cannot contain invisible characters."
 msgstr "Le nom ne peut pas contenir de caractères invisibles."
 
 #. TRANSLATORS: accented letters take 2 bytes, emoji 4.
-#: shell-extension/prefs.js:156
+#: shell-extension/prefs.js:157
 #, javascript-format
 msgid "The name is too long (%d bytes, at most %d). Accented letters count twice."
 msgstr "Le nom est trop long (%d octets, %d au plus). Les lettres accentuées comptent double."
 
-#: shell-extension/prefs.js:223
+#: shell-extension/prefs.js:224
 msgid "General"
 msgstr "Général"
 
-#: shell-extension/prefs.js:232
+#: shell-extension/prefs.js:234
 msgid "Notifications"
 msgstr "Notifications"
 
-#: shell-extension/prefs.js:239
+#: shell-extension/prefs.js:241
 msgid "Wi-Fi Card"
 msgstr "Carte Wi-Fi"
 
-#: shell-extension/prefs.js:281 shell-extension/prefs.js:286
+#: shell-extension/prefs.js:283 shell-extension/prefs.js:288
 msgid "Name"
 msgstr "Nom"
 
-#: shell-extension/prefs.js:282
+#: shell-extension/prefs.js:284
 msgid "The name nearby devices show."
 msgstr "Le nom qu’affichent les appareils à proximité."
 
-#: shell-extension/prefs.js:289
+#: shell-extension/prefs.js:291
 msgid "Reset to the Device Name"
 msgstr "Revenir au nom de l’appareil"
 
-#: shell-extension/prefs.js:311 shell-extension/prefs.js:521
+#: shell-extension/prefs.js:313 shell-extension/prefs.js:523
 msgid "Receive Folder"
 msgstr "Dossier de réception"
 
-#: shell-extension/prefs.js:312
+#: shell-extension/prefs.js:314
 msgid "Where received files go. A new folder is used once TuxDrop is no longer visible, searching or sending."
 msgstr "Où vont les fichiers reçus. Un nouveau dossier est utilisé dès que TuxDrop n’est plus visible et ne cherche ni n’envoie plus."
 
-#: shell-extension/prefs.js:315
+#: shell-extension/prefs.js:317
 msgid "Folder"
 msgstr "Dossier"
 
-#: shell-extension/prefs.js:324
+#: shell-extension/prefs.js:326
 msgid "Reset to TuxDrop"
 msgstr "Revenir à TuxDrop"
 
-#: shell-extension/prefs.js:329
+#: shell-extension/prefs.js:331
 msgid "Choose a Folder"
 msgstr "Choisir un dossier"
 
-#: shell-extension/prefs.js:339
+#: shell-extension/prefs.js:341
 msgid "Used once TuxDrop is no longer visible, searching or sending."
 msgstr "Utilisé dès que TuxDrop n’est plus visible et ne cherche ni n’envoie plus."
 
-#: shell-extension/prefs.js:350
+#: shell-extension/prefs.js:352
 msgid "Show in the Files Sidebar"
 msgstr "Afficher dans le panneau latéral de Fichiers"
 
-#: shell-extension/prefs.js:378
+#: shell-extension/prefs.js:380
 msgid "Firewall"
 msgstr "Pare-feu"
 
-#: shell-extension/prefs.js:382
+#: shell-extension/prefs.js:384
 msgid "ufw Is On"
 msgstr "ufw est actif"
 
-#: shell-extension/prefs.js:383
+#: shell-extension/prefs.js:385
 msgid "Unless it lets nearby devices in on TCP port 8771, they do not see this computer. Copy the command that allows it, and run it in a terminal."
 msgstr "S’il ne laisse pas entrer les appareils à proximité sur le port TCP 8771, ils ne voient pas cet ordinateur. Copiez la commande qui l’autorise et lancez-la dans un terminal."
 
-#: shell-extension/prefs.js:387
+#: shell-extension/prefs.js:389
 msgid "Copy the Command"
 msgstr "Copier la commande"
 
-#: shell-extension/prefs.js:393
+#: shell-extension/prefs.js:395
 msgid "Command copied"
 msgstr "Commande copiée"
 
-#: shell-extension/prefs.js:419
+#: shell-extension/prefs.js:421
 msgid "Security"
 msgstr "Sécurité"
 
-#: shell-extension/prefs.js:423
+#: shell-extension/prefs.js:425
 msgid "Reduced Sandbox"
 msgstr "Bac à sable réduit"
 
-#: shell-extension/prefs.js:424
+#: shell-extension/prefs.js:426
 msgid "This system does not let TuxDrop hide your other files from its service."
 msgstr "Ce système ne permet pas à TuxDrop de cacher vos autres fichiers à son service."
 
-#: shell-extension/prefs.js:461
+#: shell-extension/prefs.js:463
 #, javascript-format
 msgid "The sidebar could not be updated: %s"
 msgstr "Le panneau latéral n’a pas pu être mis à jour : %s"
 
-#: shell-extension/prefs.js:486
+#: shell-extension/prefs.js:488
 #, javascript-format
 msgid "Without a name, nearby devices show the device name, %s."
 msgstr "Sans nom, les appareils à proximité affichent le nom de l’appareil, %s."
 
-#: shell-extension/prefs.js:535
+#: shell-extension/prefs.js:537
 msgid "Choose a folder on this computer."
 msgstr "Choisissez un dossier sur cet ordinateur."
 
 #. TRANSLATORS: "~/.config is in a hidden folder."
-#: shell-extension/prefs.js:541
+#: shell-extension/prefs.js:543
 #, javascript-format
 msgid "%s %s."
 msgstr "%s %s."
 
-#: shell-extension/prefs.js:576
+#: shell-extension/prefs.js:578
 #, javascript-format
 msgid "Files go to %s instead."
 msgstr "Les fichiers vont plutôt dans %s."
 
-#: shell-extension/prefs.js:583
+#: shell-extension/prefs.js:585
 msgid "About"
 msgstr "À propos"
 
-#: shell-extension/prefs.js:601
+#: shell-extension/prefs.js:603
 msgid "Send and receive files with Apple devices, on top of owly."
 msgstr "Envoyer et recevoir des fichiers avec les appareils Apple, grâce à owly."
 
-#: shell-extension/prefs.js:610
+#: shell-extension/prefs.js:612
 msgid "Source Code on GitHub"
 msgstr "Code source sur GitHub"
 
-#: shell-extension/prefs.js:611
+#: shell-extension/prefs.js:613
 msgid "Report an Issue"
 msgstr "Signaler un problème"
 
-#: shell-extension/prefs.js:614
+#: shell-extension/prefs.js:616
 msgid "Debug Information"
 msgstr "Informations de débogage"
 
-#: shell-extension/prefs.js:615
+#: shell-extension/prefs.js:617
 msgid "Versions and Wi-Fi card, to paste in an issue. Nothing personal."
 msgstr "Versions et carte Wi-Fi, à coller dans un signalement. Rien de personnel."
 
-#: shell-extension/prefs.js:619
+#: shell-extension/prefs.js:621
 msgid "Copy"
 msgstr "Copier"
 
-#: shell-extension/prefs.js:629
+#: shell-extension/prefs.js:631
 msgid "Credits"
 msgstr "Crédits"
 
-#: shell-extension/prefs.js:630
+#: shell-extension/prefs.js:632
 msgid "Based on owly"
 msgstr "Basé sur owly"
 
-#: shell-extension/prefs.js:631
+#: shell-extension/prefs.js:633
 msgid "Contributors"
 msgstr "Contributeurs"
 
-#: shell-extension/prefs.js:632
+#: shell-extension/prefs.js:634
 msgid "MIT License"
 msgstr "Licence MIT"
 
-#: shell-extension/prefs.js:647
+#: shell-extension/prefs.js:649
 msgid "Debug information copied"
 msgstr "Informations de débogage copiées"
 
-#: shell-extension/prefs.js:690
+#: shell-extension/prefs.js:692
 msgid "The card owly uses. It is set in /etc/owly/radio.toml, with the station setting."
 msgstr "La carte qu’utilise owly. Elle se règle dans /etc/owly/radio.toml, avec le réglage station."
 
-#: shell-extension/prefs.js:698
+#: shell-extension/prefs.js:700
 msgid "State"
 msgstr "État"
 
-#: shell-extension/prefs.js:699
+#: shell-extension/prefs.js:701
 msgid "Card"
 msgstr "Carte"
 
-#: shell-extension/prefs.js:700
+#: shell-extension/prefs.js:702
 msgid "Tested with owly"
 msgstr "Testée avec owly"
 
-#: shell-extension/prefs.js:701
+#: shell-extension/prefs.js:703
 msgid "Mode"
 msgstr "Mode"
 
-#: shell-extension/prefs.js:702
+#: shell-extension/prefs.js:704
 msgid "Channel"
 msgstr "Canal"
 
-#: shell-extension/prefs.js:703
+#: shell-extension/prefs.js:705
 msgid "AirDrop Channels"
 msgstr "Canaux AirDrop"
 
-#: shell-extension/prefs.js:705 shell-extension/visibility.js:56
+#: shell-extension/prefs.js:707 shell-extension/visibility.js:57
 msgid "Compatible Adapters"
 msgstr "Adaptateurs compatibles"
 
-#: shell-extension/prefs.js:717
+#: shell-extension/prefs.js:719
 msgid "Ready"
 msgstr "Prête"
 
-#: shell-extension/prefs.js:731
+#: shell-extension/prefs.js:733
 msgid "Yes"
 msgstr "Oui"
 
-#: shell-extension/prefs.js:731
+#: shell-extension/prefs.js:733
 msgid "No"
 msgstr "Non"
 
-#: shell-extension/prefs.js:733
+#: shell-extension/prefs.js:735
 msgid "Shared: Wi-Fi stays connected"
 msgstr "Partagé : le Wi-Fi reste connecté"
 
-#: shell-extension/prefs.js:734 shell-extension/prefs.js:735
+#: shell-extension/prefs.js:736 shell-extension/prefs.js:737
 msgid "Exclusive: Wi-Fi on this card turns off while TuxDrop is visible"
 msgstr "Exclusif : le Wi-Fi de cette carte est coupé tant que TuxDrop est visible"
 
-#: shell-extension/prefs.js:736
+#: shell-extension/prefs.js:738
 msgid "Concurrent: Wi-Fi stays connected, TuxDrop uses a channel of its own"
 msgstr "Simultané : le Wi-Fi reste connecté, TuxDrop utilise son propre canal"
 
-#: shell-extension/prefs.js:744
+#: shell-extension/prefs.js:746
 msgid "Receiving"
 msgstr "Réception"
 
-#: shell-extension/prefs.js:746
+#: shell-extension/prefs.js:748
 msgid "Ask Before Receiving"
 msgstr "Demander avant de recevoir"
 
-#: shell-extension/prefs.js:747
+#: shell-extension/prefs.js:749
 msgid "When off, files are accepted without asking, only while visible for 10 minutes"
 msgstr "Désactivé, les fichiers sont acceptés sans demander, seulement pendant une visibilité de 10 minutes"
 
-#: shell-extension/prefs.js:772
+#: shell-extension/prefs.js:774
 msgid "Receive Without Asking?"
 msgstr "Recevoir sans demander ?"
 
-#: shell-extension/prefs.js:773
+#: shell-extension/prefs.js:775
 msgid "While TuxDrop is visible for 10 minutes or less, any device nearby can send you files without you accepting them."
 msgstr "Tant que TuxDrop est visible 10 minutes ou moins, n’importe quel appareil à proximité peut vous envoyer des fichiers sans que vous les acceptiez."
 
-#: shell-extension/prefs.js:777 shell-extension/wifiDialog.js:28
-#: window/src/picker.rs:151 window/src/picker.rs:559
+#: shell-extension/prefs.js:779 shell-extension/shortcuts.js:132
+#: shell-extension/wifiDialog.js:28 window/src/picker.rs:151
+#: window/src/picker.rs:565
 msgid "Cancel"
 msgstr "Annuler"
 
-#: shell-extension/prefs.js:778
+#: shell-extension/prefs.js:780
 msgid "Stop Asking"
 msgstr "Ne plus demander"
 
-#: shell-extension/prefs.js:789
+#: shell-extension/prefs.js:791
 msgid "Warnings"
 msgstr "Avertissements"
 
-#: shell-extension/prefs.js:790
+#: shell-extension/prefs.js:792
 msgid "Turn a warning back on after choosing not to be asked again."
 msgstr "Réactiver un avertissement après avoir choisi de ne plus être prévenu."
 
-#: shell-extension/prefs.js:793
+#: shell-extension/prefs.js:795
 msgid "Warn Before Turning Off Wi-Fi"
 msgstr "Prévenir avant de couper le Wi-Fi"
 
-#: shell-extension/prefs.js:794
+#: shell-extension/prefs.js:796
 msgid "When becoming visible turns off the Wi-Fi connection that is up"
 msgstr "Quand devenir visible coupe la connexion Wi-Fi active"
 
-#: shell-extension/visibility.js:30
+#: shell-extension/shortcuts.js:14
+msgid "Visibility"
+msgstr "Visibilité"
+
+#: shell-extension/shortcuts.js:102
+#, javascript-format
+msgid "Already used for \"%s\"."
+msgstr "Déjà utilisé pour « %s »."
+
+#: shell-extension/shortcuts.js:129
+msgid "Set Shortcut"
+msgstr "Définir le raccourci"
+
+#: shell-extension/shortcuts.js:130
+#, javascript-format
+msgid "Press the new shortcut for \"%s\". Escape cancels, Backspace disables it."
+msgstr "Appuyez sur le nouveau raccourci pour « %s ». Échap annule, Retour arrière le désactive."
+
+#: shell-extension/shortcuts.js:133
+msgid "Set"
+msgstr "Définir"
+
+#: shell-extension/shortcuts.js:140
+msgid "Waiting for keys..."
+msgstr "En attente des touches..."
+
+#: shell-extension/shortcuts.js:168
+msgid "Use Super, or Ctrl and Alt together, so as not to take a shortcut from applications."
+msgstr "Utilisez Super, ou Ctrl et Alt ensemble, pour ne pas prendre le raccourci d’une application."
+
+#: shell-extension/shortcuts.js:193
+msgid "Keyboard Shortcuts"
+msgstr "Raccourcis clavier"
+
+#: shell-extension/shortcuts.js:197
+msgid "Disabled"
+msgstr "Désactivé"
+
+#: shell-extension/shortcuts.js:203
+msgid "Remove Shortcut"
+msgstr "Supprimer le raccourci"
+
+#: shell-extension/visibility.js:31
 msgid "Visible for 10 Minutes"
 msgstr "Visible pendant 10 minutes"
 
-#: shell-extension/visibility.js:31
+#: shell-extension/visibility.js:32
 msgid "Visible Until Turned Off"
 msgstr "Visible jusqu’à l’arrêt"
 
-#: shell-extension/visibility.js:49
+#: shell-extension/visibility.js:50
 msgid "Receive files from Apple devices"
 msgstr "Recevoir des fichiers d’appareils Apple"
 
-#: shell-extension/visibility.js:55 window/src/picker.rs:143
+#: shell-extension/visibility.js:56 window/src/picker.rs:143
 msgid "Help"
 msgstr "Aide"
 
-#: shell-extension/visibility.js:71
+#: shell-extension/visibility.js:72
 msgid "Accepting without asking"
 msgstr "Accepte sans demander"
 
-#: shell-extension/visibility.js:82
+#: shell-extension/visibility.js:83
 msgid "TuxDrop Settings"
 msgstr "Paramètres de TuxDrop"
 
-#: shell-extension/visibility.js:160
+#: shell-extension/visibility.js:171
 msgid "TuxDrop could not become visible"
 msgstr "TuxDrop n’a pas pu devenir visible"
 
-#: shell-extension/visibility.js:168
+#: shell-extension/visibility.js:179
 msgid "TuxDrop could not stop"
 msgstr "TuxDrop n’a pas pu s’arrêter"
 
-#: shell-extension/visibility.js:182
+#: shell-extension/visibility.js:193
 msgid "TuxDrop cannot send the clipboard"
 msgstr "TuxDrop ne peut pas envoyer le presse-papiers"
 
-#: shell-extension/visibility.js:182
+#: shell-extension/visibility.js:193
 msgid "The send window is not installed."
 msgstr "La fenêtre d’envoi n’est pas installée."
 
-#: shell-extension/visibility.js:253
+#: shell-extension/visibility.js:264
 msgid "Starting..."
 msgstr "Démarrage..."
 
-#: shell-extension/visibility.js:256
+#: shell-extension/visibility.js:267
 msgid "Stopping..."
 msgstr "Arrêt..."
 
-#: shell-extension/visibility.js:265
+#: shell-extension/visibility.js:276
 msgid "Turns Wi-Fi off"
 msgstr "Coupe le Wi-Fi"
 
-#: shell-extension/visibility.js:274
+#: shell-extension/visibility.js:285
 msgid "Until turned off"
 msgstr "Jusqu’à l’arrêt"
 
-#: shell-extension/visibility.js:277
+#: shell-extension/visibility.js:288
 msgid "Less than a minute left"
 msgstr "Moins d’une minute restante"
 
-#: shell-extension/visibility.js:279
+#: shell-extension/visibility.js:290
 #, javascript-format
 msgid "%d minute left"
 msgid_plural "%d minutes left"
 msgstr[0] "%d minute restante"
 msgstr[1] "%d minutes restantes"
 
-#: shell-extension/wifiDialog.js:21 window/src/picker.rs:551
+#: shell-extension/wifiDialog.js:21 window/src/picker.rs:557
 msgid "Turn Off Wi-Fi?"
 msgstr "Couper le Wi-Fi ?"
 
-#: shell-extension/wifiDialog.js:25 window/src/picker.rs:554
+#: shell-extension/wifiDialog.js:25 window/src/picker.rs:560
 msgid "Don't ask again"
 msgstr "Ne plus demander"
 
-#: shell-extension/wifiDialog.js:33 window/src/picker.rs:560
+#: shell-extension/wifiDialog.js:33 window/src/picker.rs:566
 msgid "Turn Off Wi-Fi"
 msgstr "Couper le Wi-Fi"
 
@@ -1201,7 +1245,7 @@ msgstr "Recherche d’appareils"
 msgid "Looking for more devices"
 msgstr "Recherche d’autres appareils"
 
-#: window/src/picker.rs:125 window/src/picker.rs:172 window/src/picker.rs:622
+#: window/src/picker.rs:125 window/src/picker.rs:172 window/src/picker.rs:628
 msgid "Choose a Device"
 msgstr "Choisir un appareil"
 
@@ -1218,62 +1262,62 @@ msgstr "À envoyer"
 msgid "Sending to {name}"
 msgstr "Envoi à {name}"
 
-#: window/src/picker.rs:356
+#: window/src/picker.rs:362
 msgid "Declined"
 msgstr "Refusé"
 
-#: window/src/picker.rs:357
+#: window/src/picker.rs:363
 #, rust-format
 msgid "{name} declined, or didn't answer in time."
 msgstr "{name} a refusé, ou n’a pas répondu à temps."
 
-#: window/src/picker.rs:365
+#: window/src/picker.rs:371
 msgid "Cancelled"
 msgstr "Annulé"
 
-#: window/src/picker.rs:367
+#: window/src/picker.rs:373
 msgid "Not Sent"
 msgstr "Non envoyé"
 
-#: window/src/picker.rs:425
+#: window/src/picker.rs:431
 #, rust-format
 msgid "Waiting for {name}"
 msgstr "En attente de {name}"
 
-#: window/src/picker.rs:427
+#: window/src/picker.rs:433
 msgid "The device has to accept the files."
 msgstr "L’appareil doit accepter les fichiers."
 
-#: window/src/picker.rs:499
+#: window/src/picker.rs:505
 msgid "Cancelling..."
 msgstr "Annulation..."
 
-#: window/src/picker.rs:537
+#: window/src/picker.rs:543
 #, rust-format
 msgid "No device yet. {check}"
 msgstr "Aucun appareil pour l’instant. {check}"
 
-#: window/src/picker.rs:585
+#: window/src/picker.rs:591
 msgid "Cancel Sending?"
 msgstr "Annuler l’envoi ?"
 
-#: window/src/picker.rs:586
+#: window/src/picker.rs:592
 msgid "Closing the window stops the transfer."
 msgstr "Fermer la fenêtre arrête le transfert."
 
-#: window/src/picker.rs:589
+#: window/src/picker.rs:595
 msgid "Keep Sending"
 msgstr "Continuer l’envoi"
 
-#: window/src/picker.rs:590
+#: window/src/picker.rs:596
 msgid "Cancel Sending"
 msgstr "Annuler l’envoi"
 
-#: window/src/picker.rs:630
+#: window/src/picker.rs:636
 #, rust-format
 msgid "Sent to {name}"
 msgstr "Envoyé à {name}"
 
-#: window/src/picker.rs:632
+#: window/src/picker.rs:638
 msgid "Send to Another Device"
 msgstr "Envoyer à un autre appareil"

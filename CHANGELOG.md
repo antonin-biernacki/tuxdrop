@@ -7,6 +7,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added
+
+- Keyboard shortcuts for "Send Clipboard" and for the Quick Settings toggle, none by default, set in a new Keyboard Shortcuts group of the General page of the settings. A shortcut must use Super, or Ctrl and Alt together, and one GNOME or the other shortcut already uses is refused. In Files, Ctrl+C then the clipboard shortcut sends the selected files. The settings are `shortcut-send-clipboard` and `shortcut-visibility`.
+
 ### Changed
 
 - The README opens with a short video, from turning TuxDrop on to sending a photo both ways with an iPhone, in place of the screenshots.

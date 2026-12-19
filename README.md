@@ -101,7 +101,7 @@ First turn off "Show in the Files Sidebar" in the settings, which removes TuxDro
 ## Usage
 **To receive**, turn on the TuxDrop toggle in Quick Settings, then share from the device with AirDrop. Accepted files go to `~/TuxDrop`, or to another folder chosen in TuxDrop Settings, from the Quick Settings menu.
 
-**To send**, activate AirDrop on the Apple devices with "Everyone for 10 Minutes" and keep the screen on. Then right-click files in Files and pick "Send with TuxDrop", or copy something and pick "Send Clipboard" in the TuxDrop menu (a clipboard manager such as [Clipboard Indicator](https://extensions.gnome.org/extension/779/clipboard-indicator/) can be useful to send something copied earlier).
+**To send**, activate AirDrop on the Apple devices with "Everyone for 10 Minutes" and keep the screen on. Then right-click files in Files and pick "Send with TuxDrop", or copy something and pick "Send Clipboard" in the TuxDrop menu (a clipboard manager such as [Clipboard Indicator](https://extensions.gnome.org/extension/779/clipboard-indicator/) can be useful to send something copied earlier). Both "Send Clipboard" and the toggle can get a keyboard shortcut in TuxDrop Settings: in Files, Ctrl+C then the shortcut sends the selected files.
 
 From the terminal:
 
