@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Read by the daemon, which checks every value, and written by the
-     settings window. -->
+<!-- Read by the daemon, which checks every value, and by the GNOME Shell
+     extension for its shortcuts, and written by the settings window. -->
 <schemalist gettext-domain="@GETTEXT_DOMAIN@">
   <schema id="@APP_ID@" path="@SCHEMA_PATH@">
     <key name="display-name" type="s">
@@ -27,6 +27,16 @@
       <default>true</default>
       <summary>Warn before turning off Wi-Fi</summary>
       <description>Ask before becoming visible when this turns off the Wi-Fi connection that is up.</description>
+    </key>
+    <key name="shortcut-send-clipboard" type="as">
+      <default>[]</default>
+      <summary>Shortcut to send the clipboard</summary>
+      <description>Keyboard shortcut that opens the send window for what the clipboard holds, as "Send Clipboard" in the Quick Settings menu. Empty: none.</description>
+    </key>
+    <key name="shortcut-visibility" type="as">
+      <default>[]</default>
+      <summary>Shortcut to turn visibility on or off</summary>
+      <description>Keyboard shortcut that does what a click on the Quick Settings toggle does: become visible for the period last picked, or stop being visible. Empty: none.</description>
     </key>
   </schema>
 </schemalist>

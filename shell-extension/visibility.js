@@ -4,6 +4,7 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
+import Meta from 'gi://Meta';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import Shell from 'gi://Shell';
@@ -73,7 +74,7 @@ class VisibilityToggle extends QuickMenuToggle {
         this.menu.addMenuItem(this._unaskedItem);
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
         // Greyed out while the clipboard is empty, checked as the menu opens.
-        this._clipboardItem = this.menu.addAction(_('Send Clipboard'), () => this._sendClipboard());
+        this._clipboardItem = this.menu.addAction(_('Send Clipboard'), () => this.sendClipboard());
         this.menu.connectObject('open-state-changed', (menu, open) => {
             if (open)
                 this._syncClipboard();
@@ -121,6 +122,16 @@ class VisibilityToggle extends QuickMenuToggle {
             this._setVisible(this._period);
         else
             this._stop();
+    }
+
+    /**
+     * What the visibility shortcut does: a click, with Quick Settings
+     * opened when the menu has to say why visibility can't be turned on.
+     */
+    toggleByShortcut() {
+        if (this._blocker)
+            Main.panel.statusArea.quickSettings.menu.open();
+        this._toggle();
     }
 
     _pick(seconds) {
@@ -175,7 +186,7 @@ class VisibilityToggle extends QuickMenuToggle {
     }
 
     /** Opens the send window, which reads the clipboard itself. */
-    _sendClipboard() {
+    sendClipboard() {
         Main.panel.closeQuickSettings();
         const app = Shell.AppSystem.get_default().lookup_app(`${WINDOW_ID}.desktop`);
         if (!app) {
@@ -296,7 +307,18 @@ class VisibilityIndicator extends SystemIndicator {
         this._daemon = daemon;
         this._logo = new AnimatedLogo();
         this.add_child(this._logo);
-        this.quickSettingsItems.push(new VisibilityToggle(daemon, settings, url, openPreferences));
+        const toggle = new VisibilityToggle(daemon, settings, url, openPreferences);
+        this.quickSettingsItems.push(toggle);
+
+        // The keyboard shortcuts set in the settings, none by default.
+        this._shortcuts = {
+            'shortcut-send-clipboard': () => toggle.sendClipboard(),
+            'shortcut-visibility': () => toggle.toggleByShortcut(),
+        };
+        for (const [key, action] of Object.entries(this._shortcuts)) {
+            Main.wm.addKeybinding(key, settings, Meta.KeyBindingFlags.NONE,
+                Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW, action);
+        }
 
         this._daemon.connectObject(
             'g-properties-changed', () => this._sync(),
@@ -316,6 +338,8 @@ class VisibilityIndicator extends SystemIndicator {
     }
 
     destroy() {
+        for (const key of Object.keys(this._shortcuts))
+            Main.wm.removeKeybinding(key);
         this.quickSettingsItems.forEach(item => item.destroy());
         super.destroy();
     }
