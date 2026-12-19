@@ -1,6 +1,7 @@
 //! What ends a sending, well or not: the logo's far arcs join into a circle,
 //! the rest of it goes away, and a sign is drawn. It follows the animated
-//! logo shown until then, in the same place and color.
+//! logo shown until then, in the same place, and takes the theme's color for
+//! success or error meanwhile.
 
 use gtk::prelude::*;
 use gtk::subclass::prelude::*;
@@ -48,6 +49,29 @@ impl Sign {
             Sign::Problem => &["M8 4.5V8.7", "M8 11.4V11.41"],
         }
     }
+
+    /// Its color among the theme's symbolic colors (foreground, error,
+    /// warning, success), if not the logo's.
+    fn color(self, colors: &[gdk::RGBA]) -> Option<&gdk::RGBA> {
+        match self {
+            Sign::Sent => colors.get(3),
+            Sign::Declined | Sign::Problem => colors.get(1),
+            Sign::Cancelled => None,
+        }
+    }
+}
+
+/// `from`, then `to` as `part` goes from 0 to 1.
+#[allow(clippy::cast_possible_truncation)]
+fn mix(from: &gdk::RGBA, to: &gdk::RGBA, part: f64) -> gdk::RGBA {
+    let part = part.clamp(0.0, 1.0) as f32;
+    let between = |a: f32, b: f32| a + (b - a) * part;
+    gdk::RGBA::new(
+        between(from.red(), to.red()),
+        between(from.green(), to.green()),
+        between(from.blue(), to.blue()),
+        between(from.alpha(), to.alpha()),
+    )
 }
 
 /// When the line `index` of `count` is drawn.
@@ -115,7 +139,13 @@ mod imp {
             colors: &[gdk::RGBA],
         ) {
             let at = self.at.get().unwrap_or(f64::INFINITY);
-            logo::on_grid(snapshot, width, height, colors, |snapshot, color| {
+            // From the logo's color to the theme's, while the circle closes.
+            let from = colors.first().copied().unwrap_or(gdk::RGBA::BLACK);
+            let color = match self.sign.get().color(colors) {
+                Some(to) => mix(&from, to, logo::ease(at, CIRCLE)),
+                None => from,
+            };
+            logo::on_grid(snapshot, width, height, &[color], |snapshot, color| {
                 let line = gsk::Stroke::new(LINE);
                 line.set_line_cap(gsk::LineCap::Round);
                 line.set_line_join(gsk::LineJoin::Round);
