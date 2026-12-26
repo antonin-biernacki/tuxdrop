@@ -448,6 +448,11 @@ fn describe(id: u64, request: &Request) -> Incoming {
     }
 }
 
+/// A sender's name, at most as long as one passed on.
+pub fn shorten_name(name: &str) -> String {
+    cut(name, NAME_MAX_CHARS)
+}
+
 fn cut(text: &str, max: usize) -> String {
     text.chars().take(max).collect()
 }

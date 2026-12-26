@@ -55,6 +55,9 @@ pub enum State {
     /// The card shares the Wi-Fi network's channel, which isn't one of
     /// AirDrop's.
     WrongNetwork,
+    /// Nothing to receive with: AirDrop is turned off in the settings, and
+    /// Quick Share is too, or isn't installed.
+    TurnedOff,
     /// Something to set up as root: the country, a missing tool, owly's
     /// settings.
     NeedsSetup,
@@ -71,6 +74,7 @@ impl State {
             State::WifiDisconnected => "wifi-disconnected",
             State::WrongNetwork => "wrong-network",
             State::NeedsSetup => "needs-setup",
+            State::TurnedOff => "turned-off",
         }
     }
 }

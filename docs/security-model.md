@@ -29,7 +29,7 @@ The daemon parses data from nearby devices, so a bug there must not give access 
 
 | Bus | Allowed |
 |---|---|
-| Session | Owning the daemon's name, and the calls clients make to it; reading and setting the properties of GNOME's Bluetooth block (`org.gnome.SettingsDaemon.Rfkill`); dconf's change signals, without its writes: the daemon can't change its own settings |
+| Session | Owning the daemon's name, and the calls clients make to it; rquickshare's service, for Quick Share; reading and setting the properties of GNOME's Bluetooth block (`org.gnome.SettingsDaemon.Rfkill`); dconf's change signals, without its writes: the daemon can't change its own settings |
 | System | owlyd; BlueZ: listing adapters and devices, reading their properties, setting the properties of an adapter (`hci0` to `hci7`) but not of a device, registering an advertisement on an adapter, receiving its object and property signals; hostnamed: reading the device name; NetworkManager: reading devices and connections, receiving its signals, and bringing a connection back up |
 
 Without the filter, any program on the session bus can ask systemd to start a command outside the sandbox. The filter itself is sandboxed the same way, and sees only the two buses.
@@ -55,6 +55,10 @@ So each unit keeps the part of its sandbox that needs a user namespace in a drop
 What stays: the D-Bus filter, the system call filter, no new privileges (the daemon has no capability and can't gain one), no namespaces, the address families, a private keyring, and `UMask=0077`. What goes: the read-only and hidden file system, the private `/tmp`, `/run` and devices, and the private process list. The daemon then writes the receive folder in place, and can read and write every file of the user, as any program of the session can. It can also reach the session's other sockets, Wayland's, PipeWire's, and the buses themselves without the filter: the filter then only limits what the daemon does when it works as intended.
 
 The daemon's `Sandbox` property says `reduced` then, and the settings window says it under General. Run `systemctl --user daemon-reload` after changing the system's setting: logging out and back in doesn't always do it.
+
+## Quick Share
+
+What Quick Share devices send is parsed by rquickshare's service, not by the daemon. It listens on the network only while visible, on every interface, a VPN's included. Its unit limits its system calls and privileges, but doesn't hide the files from it: it writes the receive folder in place. The daemon passes it the folder, the name, and the files to send already open. The user is asked as for AirDrop, and received links are never opened by themselves. Turn it off in the settings, or don't install it, to do without.
 
 ## Accepted risks
 

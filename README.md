@@ -5,7 +5,7 @@
 <h1 align="center">TuxDrop</h1>
 
 <p align="center">
-  Share files between Linux and nearby Apple devices from GNOME, compatible with AirDrop.<br>
+  Share files between Linux and nearby devices from GNOME, compatible with AirDrop and Quick Share.<br>
   A Quick Settings toggle, notifications to accept files, "Send with TuxDrop" in Files and a button to send your clipboard.<br>
   Built on top of <a href="https://github.com/t4t5/owly">owly</a>, which runs the wireless protocols.
 </p>
@@ -31,6 +31,7 @@ https://github.com/user-attachments/assets/6b667b60-0311-48bc-93c4-b7daa32cf367
 - A Wi-Fi card supported by owly: see [compatibility](docs/compatibility.md).
 - GNOME Desktop
 - Bluetooth, to find devices when sending.
+- For Android devices, [rquickshare's service](https://github.com/Martichou/rquickshare/tree/master/service). It works without owly and on any Wi-Fi card.
 
 ## Installation
 
@@ -99,7 +100,7 @@ systemctl --user daemon-reload
 First turn off "Show in the Files Sidebar" in the settings, which removes TuxDrop's bookmark. Then remove the package (`sudo dnf remove tuxdrop`, `sudo apt remove tuxdrop` or `sudo pacman -R tuxdrop`), or run `sudo ninja -C build uninstall` from the source folder. Received files stay where they are.
 
 ## Usage
-**To receive**, turn on the TuxDrop toggle in Quick Settings, then share from the device with AirDrop. Accepted files go to `~/TuxDrop`, or to another folder chosen in TuxDrop Settings, from the Quick Settings menu.
+**To receive**, turn on the TuxDrop toggle in Quick Settings, then share from the device with AirDrop. Accepted files go to your Downloads folder, or to another folder chosen in TuxDrop Settings, from the Quick Settings menu.
 
 **To send**, activate AirDrop on the Apple devices with "Everyone for 10 Minutes" and keep the screen on. Then right-click files in Files and pick "Send with TuxDrop", or copy something and pick "Send Clipboard" in the TuxDrop menu (a clipboard manager such as [Clipboard Indicator](https://extensions.gnome.org/extension/779/clipboard-indicator/) can be useful to send something copied earlier). Both "Send Clipboard" and the toggle can get a keyboard shortcut in TuxDrop Settings: in Files, Ctrl+C then the shortcut sends the selected files.
 

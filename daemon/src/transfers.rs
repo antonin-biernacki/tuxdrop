@@ -43,7 +43,7 @@ impl Drop for UnderWay {
 /// goes silent during a transfer. The system's own errors go by their number,
 /// since their text is in the user's language: broken pipe, connection
 /// aborted, reset and timed out.
-const INTERRUPTED: [&str; 8] = [
+const INTERRUPTED: [&str; 11] = [
     "connection closed before a response",
     "peer closed connection",
     "stopped reading",
@@ -52,6 +52,10 @@ const INTERRUPTED: [&str; 8] = [
     "(os error 103)",
     "(os error 104)",
     "(os error 110)",
+    // What rquickshare's service says.
+    "connection was closed",
+    "Cancelled by the",
+    "early eof",
 ];
 
 /// Why a transfer failed, to show, from what owly says: English, for

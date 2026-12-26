@@ -1,4 +1,4 @@
-// The Quick Settings toggle that makes the computer visible to nearby Apple
+// The Quick Settings toggle that makes the computer visible to nearby
 // devices, and the top bar icon shown while the Wi-Fi card is in use.
 
 import Gio from 'gi://Gio';
@@ -47,7 +47,7 @@ class VisibilityToggle extends QuickMenuToggle {
         this._period = TEN_MINUTES;
         this._ticker = 0;
 
-        this.menu.setHeader(VISIBLE, _('TuxDrop'), _('Receive files from Apple devices'));
+        this.menu.setHeader(VISIBLE, _('TuxDrop'), _('Receive files from nearby devices'));
 
         // Why visibility can't be turned on, when it can't.
         this._reasonItem = new PopupMenu.PopupMenuItem('', {reactive: false});
@@ -110,6 +110,17 @@ class VisibilityToggle extends QuickMenuToggle {
         if (this.state !== 'off')
             return null;
         return BLOCKERS[this._daemon.Compatibility] ?? null;
+    }
+
+    /**
+     * What stops AirDrop while Quick Share works, from `BLOCKERS`, or null.
+     *
+     * @returns {?object} the entry of `BLOCKERS`
+     */
+    get _airDropBlocker() {
+        if (this._blocker || this.state !== 'off')
+            return null;
+        return BLOCKERS[this._daemon.AirDrop] ?? null;
     }
 
     _toggle() {
@@ -215,11 +226,18 @@ class VisibilityToggle extends QuickMenuToggle {
             this.add_style_pseudo_class('insensitive');
         else
             this.remove_style_pseudo_class('insensitive');
-        this._reasonItem.label.text = blocker?.reason() ?? '';
-        this._link = blocker?.help ? `${this._helpUrl}#${blocker.help}` : null;
-        this._reasonItem.visible = Boolean(blocker);
+        // Said without stopping anything when Quick Share works.
+        const airDrop = this._airDropBlocker;
+        const reason = blocker ?? airDrop;
+        // TRANSLATORS: why AirDrop can't be used, a sentence, while Quick
+        // Share can.
+        this._reasonItem.label.text = airDrop
+            ? _('Only Quick Share works. %s').format(airDrop.reason())
+            : blocker?.reason() ?? '';
+        this._link = reason?.help ? `${this._helpUrl}#${reason.help}` : null;
+        this._reasonItem.visible = Boolean(reason);
         this._helpItem.visible = Boolean(this._link);
-        this._adaptersItem.visible = Boolean(blocker?.adapters);
+        this._adaptersItem.visible = Boolean(reason?.adapters);
         this._wifiItem.visible = !blocker && this._turnsWifiOff();
         this._reasonSeparator.visible = this._reasonItem.visible || this._wifiItem.visible;
         for (const {item} of this._periodItems)

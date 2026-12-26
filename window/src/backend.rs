@@ -54,6 +54,11 @@ pub enum Event {
     Failed(String),
     Found(Peer),
     Lost(String),
+    /// The transfer is slow unless it leaves the Wi-Fi network in use: to
+    /// answer with another `Command::Send`.
+    LeaveWifi {
+        receiver: String,
+    },
     /// The transfer started: the receiver has to accept.
     Waiting,
     /// The receiver accepted: the upload runs.
@@ -76,6 +81,9 @@ pub enum Command {
     Send {
         what: Outgoing,
         receiver: String,
+        /// Whether it may leave the Wi-Fi network in use. `None`: ask if it
+        /// matters.
+        leave_wifi: Option<bool>,
     },
     /// Cancel the transfer that runs.
     Cancel,
@@ -263,9 +271,27 @@ async fn session(events: &Sender<Event>, commands: &Receiver<Command>) -> Result
                 continue;
             }
             command = commands.recv() => match command {
-                Ok(Command::Send { what, receiver }) => {
+                Ok(Command::Send {
+                    what,
+                    receiver,
+                    leave_wifi,
+                }) => {
                     if transfer.is_some() {
                         continue;
+                    }
+                    let is_link = matches!(what, Outgoing::Url(_));
+                    match leave_wifi {
+                        // An error: a daemon without it.
+                        None if !is_link
+                            && daemon.needs_wifi_left(&receiver).await.unwrap_or(false) =>
+                        {
+                            let _ = events.send(Event::LeaveWifi { receiver }).await;
+                            continue;
+                        }
+                        Some(true) => {
+                            let _ = daemon.may_leave_wifi().await;
+                        }
+                        _ => {}
                     }
                     let sent = match what {
                         Outgoing::Reading => continue,

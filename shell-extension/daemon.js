@@ -63,6 +63,8 @@ const DaemonXml = `
     <property name="Transferring" type="b" access="read"/>
     <property name="Compatibility" type="s" access="read"/>
     <property name="CompatibilityReason" type="s" access="read"/>
+    <property name="AirDrop" type="s" access="read"/>
+    <property name="QuickShare" type="s" access="read"/>
     <property name="TurnsWifiOff" type="b" access="read"/>
     <property name="Card" type="a{sv}" access="read"/>
     <property name="ReceiveFolder" type="s" access="read"/>

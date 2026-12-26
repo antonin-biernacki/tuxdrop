@@ -38,22 +38,22 @@ pub struct Folder {
     pub path: PathBuf,
     /// The `receive-folder` setting this comes from.
     pub setting: String,
-    /// Why the setting was not used, as a sentence: the folder is then
-    /// `~/TuxDrop`.
+    /// Why the setting was not used, as a sentence: the folder is then the
+    /// default one.
     pub problem: Option<String>,
     /// The device and inode `--prepare` checked, `dev:ino`.
     pub id: Option<String>,
 }
 
 /// `tuxdrop-daemon --prepare`: checks the folder set, creates it if needed,
-/// and points the link at it, or at `~/TuxDrop` if it can't be used. Then
-/// bookmarks it in the sidebar of Files, and gives `~/TuxDrop` its icon.
+/// and points the link at it, or at the default folder if it can't be used.
+/// Then bookmarks it in the sidebar of Files, and gives `~/TuxDrop` its icon.
 pub fn prepare(state_dir: &Path, old_state_dir: &Path) -> Result<(), String> {
     let home = home()?;
     let setting = crate::settings::open()
         .map(|s| s.string("receive-folder").to_string())
         .unwrap_or_default();
-    let folder = resolve(&setting, &home)?;
+    let folder = resolve(&setting, &downloads(&home), &home)?;
     if let Some(problem) = &folder.problem {
         tracing::warn!("{problem} Receiving into the default folder.");
     }
@@ -61,11 +61,18 @@ pub fn prepare(state_dir: &Path, old_state_dir: &Path) -> Result<(), String> {
     write(&dir, &folder).map_err(|e| format!("cannot write to {}: {e}", dir.display()))?;
     tracing::info!("receiving into {}", folder.path.display());
     crate::bookmark::update(&folder.path, state_dir, old_state_dir);
-    let default = home.join(DOWNLOAD_DIR);
-    if folder.path == default {
-        set_folder_icon(&default);
+    let fallback = home.join(DOWNLOAD_DIR);
+    if folder.path == fallback {
+        set_folder_icon(&fallback);
     }
     Ok(())
+}
+
+/// The user's Downloads folder, whose name depends on the language: where
+/// received files go when no folder is set.
+pub fn downloads(home: &Path) -> PathBuf {
+    gio::glib::user_special_dir(gio::glib::UserDirectory::Downloads)
+        .unwrap_or_else(|| home.join("Downloads"))
 }
 
 /// Gives `~/TuxDrop` TuxDrop's folder icon in Files, as Downloads or Music
@@ -86,7 +93,7 @@ fn set_folder_icon(path: &Path) {
 }
 
 /// The folder `--prepare` chose. Without it, as when the daemon runs by
-/// hand, `~/TuxDrop`.
+/// hand, the Downloads folder.
 pub fn load() -> Result<Folder, String> {
     let home = home()?;
     let prepared = runtime_dir().ok().and_then(|dir| {
@@ -102,7 +109,7 @@ pub fn load() -> Result<Folder, String> {
         })
     });
     Ok(prepared.unwrap_or_else(|| Folder {
-        path: home.join(DOWNLOAD_DIR),
+        path: downloads(&home),
         setting: String::new(),
         problem: None,
         id: None,
@@ -150,19 +157,27 @@ fn id_of(meta: &std::fs::Metadata) -> String {
     format!("{}:{}", meta.dev(), meta.ino())
 }
 
-/// The folder for `setting`, created if needed, or `~/TuxDrop` with the
-/// reason. Fails only when `~/TuxDrop` can't be used either.
-fn resolve(setting: &str, home: &Path) -> Result<Folder, String> {
-    let default = home.join(DOWNLOAD_DIR);
+/// The folder for `setting`, created if needed, or the default one with the
+/// reason: `downloads`, or `~/TuxDrop` where that can't be used, as when it
+/// is a link to another disk. Fails only when `~/TuxDrop` can't be used
+/// either.
+fn resolve(setting: &str, downloads: &Path, home: &Path) -> Result<Folder, String> {
+    let fallback = home.join(DOWNLOAD_DIR);
+    let default = || {
+        check(downloads, home).or_else(|problem| {
+            tracing::warn!("{} {problem}.", downloads.display());
+            check(&fallback, home)
+        })
+    };
     let (chosen, problem) = if setting.is_empty() {
-        (check(&default, home), None)
+        (default(), None)
     } else {
         match check(setting, home) {
             Ok(chosen) => (Ok(chosen), None),
-            Err(problem) => (check(&default, home), Some(problem)),
+            Err(problem) => (default(), Some(problem)),
         }
     };
-    let (path, id) = chosen.map_err(|e| format!("{} {e}", default.display()))?;
+    let (path, id) = chosen.map_err(|e| format!("{} {e}", fallback.display()))?;
     Ok(Folder {
         path,
         setting: setting.into(),
@@ -365,26 +380,26 @@ mod tests {
     fn the_default_folder_is_created() {
         let home = tempfile::tempdir().unwrap();
         let home = home.path().canonicalize().unwrap();
-        let folder = resolve("", &home).unwrap();
-        assert_eq!(folder.path, home.join(DOWNLOAD_DIR));
+        let folder = resolve("", &home.join("Downloads"), &home).unwrap();
+        assert_eq!(folder.path, home.join("Downloads"));
         assert_eq!(folder.problem, None);
-        assert!(home.join(DOWNLOAD_DIR).is_dir());
+        assert!(home.join("Downloads").is_dir());
     }
 
     #[test]
     fn a_bad_setting_falls_back_to_the_default() {
         let home = tempfile::tempdir().unwrap();
         let home = home.path().canonicalize().unwrap();
-        let folder = resolve("/etc", &home).unwrap();
-        assert_eq!(folder.path, home.join(DOWNLOAD_DIR));
+        let folder = resolve("/etc", &home.join("Downloads"), &home).unwrap();
+        assert_eq!(folder.path, home.join("Downloads"));
         assert_eq!(
             folder.problem.as_deref(),
             Some("/etc is not in the home folder.")
         );
         assert_eq!(folder.setting, "/etc");
-        assert!(home.join(DOWNLOAD_DIR).is_dir());
-        let folder = resolve("", &home).unwrap();
-        assert_eq!(folder.path, home.join(DOWNLOAD_DIR));
+        assert!(home.join("Downloads").is_dir());
+        let folder = resolve("", &home.join("Downloads"), &home).unwrap();
+        assert_eq!(folder.path, home.join("Downloads"));
         assert_eq!(folder.problem, None);
     }
 
@@ -437,22 +452,41 @@ mod tests {
     fn the_default_folder_is_checked_too() {
         let home = tempfile::tempdir().unwrap();
         let home = home.path().canonicalize().unwrap();
+        let link = |to: &str, from: &str| {
+            let _ = std::fs::remove_file(home.join(from));
+            std::os::unix::fs::symlink(home.join(to), home.join(from)).unwrap();
+        };
         std::fs::create_dir(home.join(".ssh")).unwrap();
-        std::os::unix::fs::symlink(home.join(".ssh"), home.join(DOWNLOAD_DIR)).unwrap();
-        assert!(resolve("", &home).is_err());
-        assert!(resolve("/etc", &home).is_err());
+        link(".ssh", "Downloads");
+        link(".ssh", DOWNLOAD_DIR);
+        assert!(resolve("", &home.join("Downloads"), &home).is_err());
+        assert!(resolve("/etc", &home.join("Downloads"), &home).is_err());
         // A link to a folder that is fine is followed.
-        std::fs::remove_file(home.join(DOWNLOAD_DIR)).unwrap();
         std::fs::create_dir(home.join("Pictures")).unwrap();
-        std::os::unix::fs::symlink(home.join("Pictures"), home.join(DOWNLOAD_DIR)).unwrap();
-        assert_eq!(resolve("", &home).unwrap().path, home.join("Pictures"));
+        link("Pictures", "Downloads");
+        let folder = resolve("", &home.join("Downloads"), &home).unwrap();
+        assert_eq!(folder.path, home.join("Pictures"));
+    }
+
+    #[test]
+    fn without_a_usable_downloads_folder_files_go_to_tuxdrop() {
+        let home = tempfile::tempdir().unwrap();
+        let home = home.path().canonicalize().unwrap();
+        let elsewhere = tempfile::tempdir().unwrap();
+        std::os::unix::fs::symlink(elsewhere.path(), home.join("Downloads")).unwrap();
+        // On another disk, or turned off, which is the home folder.
+        for downloads in [home.join("Downloads"), home.clone()] {
+            let folder = resolve("", &downloads, &home).unwrap();
+            assert_eq!(folder.path, home.join(DOWNLOAD_DIR));
+            assert_eq!(folder.problem, None);
+        }
     }
 
     #[test]
     fn the_mount_must_be_the_folder_checked() {
         let home = tempfile::tempdir().unwrap();
         let home = home.path().canonicalize().unwrap();
-        let folder = resolve("", &home).unwrap();
+        let folder = resolve("", &home.join("Downloads"), &home).unwrap();
         let meta = std::fs::metadata(&folder.path).unwrap();
         assert_eq!(folder.id, Some(id_of(&meta)));
         let other = tempfile::tempdir().unwrap();

@@ -13,6 +13,7 @@ import {gettext as _, ngettext} from 'resource:///org/gnome/shell/extensions/ext
 
 import {errorMessage} from './daemon.js';
 import {LOGO} from './icons.js';
+import {RequestDialog} from './requestDialog.js';
 
 
 /** The longest sender name shown, in characters. */
@@ -128,6 +129,7 @@ export class Notifier {
         // and the notification while it waits for an answer.
         this._requests = new Map();
         this._source = null;
+        this._dialog = null;
         this._signals = [
             ['IncomingRequest', (id, sender, model, files, urls) =>
                 this._incoming(id, clean(sender), files, urls)],
@@ -207,9 +209,31 @@ export class Notifier {
         const notification = this._notify(params, [
             [_('Decline'), () => this._answer(id, false)],
             [_('Accept'), () => this._answer(id, true)],
-        ]);
+        ], () => this._ask(id, params));
         // Dismissed without an answer: the daemon declines it after 30 s.
         this._requests.set(id, {sender, notification, since: GLib.get_monotonic_time()});
+    }
+
+    /**
+     * Asks in a dialog, which goes away with the notification.
+     *
+     * @param {number} id the request
+     * @param {object} params its notification's title and body
+     */
+    _ask(id, {title, body}) {
+        const notification = this._requests.get(id)?.notification;
+        if (!notification || this._dialog)
+            return;
+        const dialog = new RequestDialog(title, body, accept => this._answer(id, accept));
+        this._dialog = dialog;
+        const gone = notification.connect('destroy', () => dialog.close());
+        dialog.connect('destroy', () => {
+            this._dialog = null;
+            if (this._requests.get(id)?.notification === notification)
+                notification.disconnect(gone);
+        });
+        if (!dialog.open())
+            dialog.destroy();
     }
 
     /** Forgets accepted requests whose files or failure never came. */

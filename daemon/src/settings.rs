@@ -23,6 +23,9 @@ pub struct Settings {
     folder: watch::Sender<String>,
     /// Whether to ask before accepting a request.
     ask: watch::Sender<bool>,
+    /// Whether AirDrop, and Quick Share, are used.
+    airdrop: watch::Sender<bool>,
+    quick_share: watch::Sender<bool>,
 }
 
 static SETTINGS: OnceLock<Arc<Settings>> = OnceLock::new();
@@ -39,6 +42,8 @@ impl Settings {
                     name: RwLock::new(None),
                     folder: watch::Sender::new(String::new()),
                     ask: watch::Sender::new(true),
+                    airdrop: watch::Sender::new(true),
+                    quick_share: watch::Sender::new(true),
                 });
                 let (ready, wait) = std::sync::mpsc::channel();
                 let watched = settings.clone();
@@ -84,6 +89,17 @@ impl Settings {
             self.folder
                 .send_replace(gsettings.string("receive-folder").into());
         }
+        for (name, set) in [
+            ("airdrop", &self.airdrop),
+            ("quick-share", &self.quick_share),
+        ] {
+            if key.is_none_or(|k| k == name) {
+                let on = gsettings.boolean(name);
+                if set.send_replace(on) != on {
+                    tracing::info!("{name}: {on}");
+                }
+            }
+        }
         if key.is_none_or(|k| k == "ask-before-receiving") {
             let ask = gsettings.boolean("ask-before-receiving");
             if self.ask.send_replace(ask) != ask {
@@ -101,6 +117,26 @@ impl Settings {
     pub fn ask(&self) -> watch::Receiver<bool> {
         self.ask.subscribe()
     }
+
+    /// Whether AirDrop is used, as set now.
+    pub fn airdrop(&self) -> watch::Receiver<bool> {
+        self.airdrop.subscribe()
+    }
+
+    /// Whether Quick Share is used, as set now.
+    pub fn quick_share(&self) -> watch::Receiver<bool> {
+        self.quick_share.subscribe()
+    }
+}
+
+/// Whether AirDrop is used.
+pub fn airdrop() -> bool {
+    SETTINGS.get().is_none_or(|s| *s.airdrop.borrow())
+}
+
+/// Whether Quick Share is used, when it is installed.
+pub fn quick_share() -> bool {
+    SETTINGS.get().is_none_or(|s| *s.quick_share.borrow())
 }
 
 /// Whether to ask before accepting a request. True until the settings are

@@ -21,8 +21,8 @@ If it says it is not enabled, as after installing in `~/.local`, `gnome-extensio
 
 1. Turn on the TuxDrop toggle in Quick Settings. Its subtitle shows the time left, and an icon shows in the top bar.
 2. On the iPhone, share a photo with AirDrop: the computer is listed under GNOME's device name.
-3. A notification shows the sender, the photo's name and size, and Decline and Accept. Accept: a second notification says the photo was received, and a click opens `~/TuxDrop` in Files with the photo selected.
-4. Send another photo and click Decline: nothing is written to `~/TuxDrop`.
+3. A notification shows the sender, the photo's name and size, and Decline and Accept. Accept: a second notification says the photo was received, and a click opens the Downloads folder in Files with the photo selected.
+4. Send another photo and click Decline: nothing is written to the Downloads folder.
 5. Send another photo and leave the notification: it goes away after 30 s, and the request is declined.
 6. Share a web page from Safari and accept it: a notification shows the link, and Open Link opens it in the default browser.
 7. In TuxDrop Settings, Notifications, turn off "Ask Before Receiving": a dialog asks first; choose Stop Asking. Turn the toggle on with "Visible for 10 Minutes": the menu says "Accepting without asking", and a photo shared from the iPhone arrives without a request, with the notification that says it was received. Pick "Visible Until Turned Off": the next photo asks again. Turn "Ask Before Receiving" back on.
@@ -100,6 +100,16 @@ With the iPhone nearby:
 4. Log out and back in. Select two files in Files, press Ctrl+C, then Super+Shift+V: the window opens with both in its card.
 5. Press Super+Shift+R: the toggle turns on for the period picked last. Press it again: it turns off.
 6. Remove both with the clear button: the shortcuts do nothing any more, at once.
+
+## Quick Share
+
+With `rquickshare-service` installed, and an Android device on the same network, visible to everyone in Quick Share:
+
+1. Turn the toggle on: the computer shows up on the Android device. Send it a photo, then a link, and accept each.
+2. `tuxdrop devices` lists the device as "Quick Share". Send it a file and a link.
+3. Cancel a large transfer from each side.
+4. Turn AirDrop off in the settings: Wi-Fi stays on in exclusive mode too, and steps 1 and 2 still work.
+5. Turn Quick Share off: the device goes away.
 
 ## When something goes wrong
 

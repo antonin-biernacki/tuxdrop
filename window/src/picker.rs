@@ -320,6 +320,7 @@ impl Picker {
             Event::Lost(id) => self.lost(&id),
             Event::Blocked(blocker) => self.blocked(&blocker),
             Event::TurnsWifiOff => self.confirm_wifi(),
+            Event::LeaveWifi { receiver } => self.ask_leave_wifi(receiver),
             Event::Failed(message) => self.show_problem(&message, None),
             // Already shown when the receiver was clicked.
             Event::Waiting => {}
@@ -426,6 +427,7 @@ impl Picker {
         let _ = self.commands.try_send(Command::Send {
             what: self.outgoing.borrow().clone(),
             receiver: id.to_owned(),
+            leave_wifi: None,
         });
         self.transfer
             .set_title(&gettext("Waiting for {name}").replace("{name}", name));
@@ -544,6 +546,45 @@ impl Picker {
                 picker.searching.set_description(Some(&hint));
             }
         });
+    }
+
+    /// Asks how to send to a device that shares no network, when the card
+    /// can't be on two.
+    fn ask_leave_wifi(self: &Rc<Self>, receiver: String) {
+        if self.stage.get() != Stage::Waiting {
+            return;
+        }
+        let dialog = adw::AlertDialog::new(
+            Some(&gettext("Disconnect Wi-Fi to Send Faster?")),
+            Some(&gettext(
+                "This computer can't be on your Wi-Fi network and on the device's at once. Wi-Fi comes back when the transfer ends. Over Bluetooth, Wi-Fi stays connected, but large files take long.",
+            )),
+        );
+        dialog.add_responses(&[
+            ("cancel", &gettext("Cancel")),
+            ("bluetooth", &gettext("Use Bluetooth")),
+            ("leave", &gettext("Disconnect Wi-Fi")),
+        ]);
+        dialog.set_default_response(Some("bluetooth"));
+        dialog.set_close_response("cancel");
+        let weak = Rc::downgrade(self);
+        dialog.connect_response(None, move |_, response| {
+            let Some(picker) = weak.upgrade() else { return };
+            // Cancelled meanwhile.
+            if picker.stage.get() != Stage::Waiting {
+                return;
+            }
+            if response == "cancel" {
+                picker.show_outcome(Sign::Cancelled, &gettext("Cancelled"), "");
+                return;
+            }
+            let _ = picker.commands.try_send(Command::Send {
+                what: picker.outgoing.borrow().clone(),
+                receiver: receiver.clone(),
+                leave_wifi: Some(response == "leave"),
+            });
+        });
+        dialog.present(Some(&self.window));
     }
 
     /// Asks before looking for devices turns off Wi-Fi, unless the user

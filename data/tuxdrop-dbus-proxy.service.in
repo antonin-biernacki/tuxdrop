@@ -14,6 +14,7 @@ RuntimeDirectoryMode=0700
 ExecStart=@DBUS_PROXY@ \
   unix:path=%t/bus %t/tuxdrop-bus/session --filter \
     --own=@APP_ID@ \
+    --talk=dev.mandre.rquickshare.Service \
     --call=org.gnome.SettingsDaemon.Rfkill=org.freedesktop.DBus.Properties.Get@/org/gnome/SettingsDaemon/Rfkill \
     --call=org.gnome.SettingsDaemon.Rfkill=org.freedesktop.DBus.Properties.GetAll@/org/gnome/SettingsDaemon/Rfkill \
     --call=org.gnome.SettingsDaemon.Rfkill=org.freedesktop.DBus.Properties.Set@/org/gnome/SettingsDaemon/Rfkill \

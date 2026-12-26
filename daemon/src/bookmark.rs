@@ -30,13 +30,15 @@ const NONE: &str = "none";
 const KEY: &str = "sidebar-bookmark";
 
 /// Bookmarks `folder` if the setting says so, moves the bookmark to it, or
-/// removes it. Failures are only logged: the bookmark is a convenience.
+/// removes it. The Downloads folder has its own place there, which is up to
+/// the user. Failures are only logged: the bookmark is a convenience.
 ///
 /// `old_state_dir` is the daemon's state directory, where 0.5's previews
 /// kept the state: taken over only when it names `folder`.
 pub fn update(folder: &Path, state_dir: &Path, old_state_dir: &Path) {
     let settings = crate::settings::open();
-    let wanted = settings.as_ref().is_none_or(|s| s.boolean(KEY));
+    let is_downloads = folder == crate::folder::downloads(&gio::glib::home_dir());
+    let wanted = !is_downloads && settings.as_ref().is_none_or(|s| s.boolean(KEY));
     if let Err(e) = take_over(folder, state_dir, old_state_dir) {
         tracing::debug!("cannot take over the old bookmark state: {e}");
     }

@@ -8,10 +8,20 @@
       <summary>Display name</summary>
       <description>The name nearby devices show. Empty: the device name set in GNOME, else the host name. At most 63 bytes, without control characters.</description>
     </key>
+    <key name="airdrop" type="b">
+      <default>true</default>
+      <summary>Use AirDrop</summary>
+      <description>Receive from and send to Apple devices with AirDrop, through owly and the Wi-Fi card.</description>
+    </key>
+    <key name="quick-share" type="b">
+      <default>true</default>
+      <summary>Use Quick Share</summary>
+      <description>Receive from and send to Android devices and others with Quick Share, over the network the computer is on. Needs rquickshare's service, and does nothing without it.</description>
+    </key>
     <key name="receive-folder" type="s">
       <default>''</default>
       <summary>Receive folder</summary>
-      <description>Absolute path of the folder received files go to. Empty: ~/@DOWNLOAD_DIR@. It must be in the home folder and not hidden. The daemon restarts to use a new folder once it is idle.</description>
+      <description>Absolute path of the folder received files go to. Empty: the Downloads folder, or ~/@DOWNLOAD_DIR@ if that can't be used. It must be in the home folder and not hidden. The daemon restarts to use a new folder once it is idle.</description>
     </key>
     <key name="sidebar-bookmark" type="b">
       <default>true</default>

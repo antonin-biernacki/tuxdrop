@@ -74,6 +74,12 @@ pub fn blocker(state: &str) -> Option<Blocker> {
             n_("TuxDrop needs a little setup on this computer."),
             section("needs-setup"),
         ),
+        "turned-off" => (
+            n_(
+                "AirDrop is turned off, and Quick Share is turned off or not installed. Turn one on in TuxDrop's settings.",
+            ),
+            section("quick-share"),
+        ),
         _ => return None,
     };
     Some(Blocker { reason, help })
@@ -101,6 +107,7 @@ mod tests {
             "wifi-disconnected",
             "wrong-network",
             "needs-setup",
+            "turned-off",
         ] {
             let b = blocker(state).unwrap();
             assert!(extension.contains(&format!("'{state}'")), "{state}");
@@ -135,6 +142,7 @@ mod tests {
             "wifi-disconnected",
             "wrong-network",
             "needs-setup",
+            "turned-off",
         ] {
             let Some(help) = blocker(state).unwrap().help else {
                 continue;
@@ -161,7 +169,7 @@ mod tests {
             .filter_map(|l| l.trim().strip_prefix("help: '"))
             .filter_map(|l| l.strip_suffix("',"))
             .collect();
-        assert_eq!(anchors.len(), 4, "the extension's help lines changed form");
+        assert_eq!(anchors.len(), 5, "the extension's help lines changed form");
         for anchor in anchors {
             assert!(
                 sections.iter().any(|s| s == anchor),

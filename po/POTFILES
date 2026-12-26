@@ -16,6 +16,7 @@ daemon/src/browse.rs
 daemon/src/compat.rs
 daemon/src/dbus.rs
 daemon/src/folder.rs
+daemon/src/quickshare.rs
 daemon/src/radio.rs
 daemon/src/send.rs
 daemon/src/transfers.rs
@@ -25,6 +26,7 @@ nautilus/tuxdrop.py.in
 shell-extension/compat.js
 shell-extension/notifications.js
 shell-extension/prefs.js
+shell-extension/requestDialog.js
 shell-extension/shortcuts.js
 shell-extension/visibility.js
 shell-extension/wifiDialog.js

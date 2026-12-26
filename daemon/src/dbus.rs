@@ -1,7 +1,7 @@
 //! The session D-Bus API of the daemon.
 
-use std::collections::HashMap;
-use std::sync::Arc;
+use std::collections::{HashMap, HashSet};
+use std::sync::{Arc, Mutex};
 
 use zbus::interface;
 use zbus::object_server::SignalEmitter;
@@ -9,12 +9,14 @@ use zbus::zvariant::{OwnedValue, Value};
 
 use crate::bluetooth::Bluetooth;
 use crate::browse::{self, BrowseError, Browsing};
-use crate::compat::Compatibility;
+use crate::compat::{self, Compatibility};
 use crate::folder::Folder;
+use crate::pause::Pause;
+use crate::quickshare::{self, QuickShare, Route};
 use crate::radio::StartError;
 use crate::receive::{Inbox, Notice};
 use crate::send::{self, SendError, Sending};
-use crate::visibility::Visibility;
+use crate::visibility::{self, Visibility};
 use tuxdrop_common::i18n::gettext;
 
 /// The object served at `tuxdrop_common::OBJECT_PATH`.
@@ -23,6 +25,10 @@ pub struct Daemon {
     pub inbox: Arc<Inbox>,
     pub browsing: Arc<Browsing>,
     pub sending: Arc<Sending>,
+    pub quick_share: Arc<QuickShare>,
+    pub pause: Arc<Pause>,
+    /// The programs whose next transfer may leave the Wi-Fi network in use.
+    pub leaving_wifi: Mutex<HashSet<String>>,
     pub compatibility: Arc<Compatibility>,
     pub bluetooth: Arc<Bluetooth>,
     pub radio: Arc<crate::radio::Radio>,
@@ -105,20 +111,115 @@ impl From<SendError> for Error {
     }
 }
 
+/// An error of rquickshare's service.
+fn quick_share_error(e: zbus::Error) -> Error {
+    if let zbus::Error::MethodError(name, message, _) = &e {
+        let message = message.clone().unwrap_or_default();
+        match name.as_str().rsplit('.').next() {
+            Some("Busy") => return Error::Busy(message),
+            Some("InvalidFiles") => return Error::InvalidFiles(message),
+            Some("InvalidUrl") => return Error::InvalidUrls(message),
+            Some("UnknownPeer") => return Error::UnknownPeer(message),
+            _ => {}
+        }
+    }
+    Error::Failed(gettext("Quick Share: {error}").replace("{error}", &e.to_string()))
+}
+
+impl Daemon {
+    /// Whether AirDrop is on, and nothing known stands in its way.
+    fn airdrop_ready(&self) -> bool {
+        crate::settings::airdrop() && self.compatibility.report().state == compat::State::Ready
+    }
+
+    /// Whether to try AirDrop: also when it can't work, for its error, if
+    /// there is no Quick Share to use instead.
+    fn tries_airdrop(&self) -> bool {
+        !self.pause.active()
+            && (self.airdrop_ready() || (crate::settings::airdrop() && !self.quick_share.ready()))
+    }
+
+    /// Before a transfer to `receiver` of Quick Share: AirDrop pauses if the
+    /// transfer moves to the receiver's own Wi-Fi network.
+    async fn make_way(&self, client: &str, receiver: &str) -> Option<crate::pause::Paused> {
+        let leaving = self.leaving_wifi.lock().unwrap().remove(client);
+        match self.quick_share.route(receiver).await {
+            Route::Hotspot => {}
+            Route::LeavingWifi if leaving => self.quick_share.may_leave_wifi().await,
+            _ => return None,
+        }
+        Some(self.pause.start().await)
+    }
+
+    fn nothing_on(&self) -> bool {
+        !crate::settings::airdrop() && !self.quick_share.ready()
+    }
+
+    /// One of the two is enough: what stops only one is logged.
+    fn either(
+        airdrop: Option<Result<(), Error>>,
+        quick_share: Option<Result<(), Error>>,
+    ) -> Result<(), Error> {
+        match (airdrop, quick_share) {
+            (Some(Ok(())), Some(Err(e))) => {
+                tracing::warn!("only AirDrop works: {e}");
+                Ok(())
+            }
+            (Some(Err(e)), Some(Ok(()))) => {
+                tracing::warn!("only Quick Share works: {e}");
+                Ok(())
+            }
+            (Some(result), _) | (None, Some(result)) => result,
+            (None, None) => Err(Error::NotNow(gettext(TURNED_OFF))),
+        }
+    }
+}
+
+/// As `tuxdrop_common::compat` says it.
+const TURNED_OFF: &str = "AirDrop is turned off, and Quick Share is turned off or not installed. Turn one on in TuxDrop's settings.";
+
 // The interface name has to be a literal here. A test checks that it still
 // matches `tuxdrop_common::DBUS_INTERFACE` after a rename.
 #[interface(name = "io.github.antonin_biernacki.TuxDrop.Daemon1")]
 impl Daemon {
-    /// Becomes visible to nearby Apple devices for `seconds`, 0 meaning
-    /// until `Stop`. When already visible, only the end changes.
+    /// Becomes visible to nearby devices for `seconds`, 0 meaning until
+    /// `Stop`, with AirDrop, Quick Share or both. When already visible, only
+    /// the end changes.
     async fn set_visible(&self, seconds: u32) -> Result<(), Error> {
-        self.visibility.set_visible(seconds).await?;
-        Ok(())
+        // AirDrop follows once it goes on.
+        if crate::settings::airdrop() {
+            self.pause.set_visible(Some(seconds));
+        }
+        let airdrop = async {
+            if !self.tries_airdrop() {
+                return None;
+            }
+            Some(
+                self.visibility
+                    .set_visible(seconds)
+                    .await
+                    .map_err(Error::from),
+            )
+        };
+        let folder = self.receive_folder();
+        let quick_share = async {
+            if !self.quick_share.ready() {
+                return None;
+            }
+            let result = self.quick_share.set_visible(seconds, &folder).await;
+            Some(result.map_err(quick_share_error))
+        };
+        let (airdrop, quick_share) = tokio::join!(airdrop, quick_share);
+        Self::either(airdrop, quick_share)
     }
 
     /// Stops being visible and gives the radio back.
     async fn stop(&self) {
-        self.visibility.stop("asked to stop").await;
+        self.pause.set_visible(None);
+        tokio::join!(
+            self.visibility.stop("asked to stop"),
+            self.quick_share.stop()
+        );
     }
 
     /// Looks for nearby receivers for `seconds`, 0 meaning that the caller
@@ -131,8 +232,27 @@ impl Daemon {
         seconds: u32,
     ) -> Result<(), Error> {
         let client = header.sender().map(|s| s.to_string()).unwrap_or_default();
-        self.browsing.browse(&client, seconds).await?;
-        Ok(())
+        if seconds == 0 {
+            self.browsing.leave(&client);
+            self.quick_share.leave(&client).await;
+            return Ok(());
+        }
+        let airdrop = async {
+            if !self.tries_airdrop() {
+                return None;
+            }
+            let result = self.browsing.browse(&client, seconds).await;
+            Some(result.map_err(Error::from))
+        };
+        let quick_share = async {
+            if !self.quick_share.ready() {
+                return None;
+            }
+            let result = self.quick_share.browse(&client, seconds).await;
+            Some(result.map_err(quick_share_error))
+        };
+        let (airdrop, quick_share) = tokio::join!(airdrop, quick_share);
+        Self::either(airdrop, quick_share)
     }
 
     /// The receivers found by the running or the last browse, as `PeerFound`
@@ -140,7 +260,26 @@ impl Daemon {
     /// no `PeerFound` again for them, so a client that joins it reads them
     /// here, after `Browse`.
     fn peers(&self) -> Vec<(String, String, String)> {
-        self.browsing.peers()
+        let mut peers = self.browsing.peers();
+        peers.extend(self.quick_share.peers());
+        peers
+    }
+
+    /// Whether a transfer to `receiver` is slow, over Bluetooth, unless
+    /// `MayLeaveWifi` lets it leave the Wi-Fi network in use: the card can't
+    /// be on the receiver's network as well.
+    async fn needs_wifi_left(&self, receiver: &str) -> bool {
+        match quickshare::receiver(receiver) {
+            Some(receiver) => self.quick_share.route(receiver).await == Route::LeavingWifi,
+            None => false,
+        }
+    }
+
+    /// Lets the caller's next `Send` leave the Wi-Fi network in use until the
+    /// transfer ends. It is joined again afterwards.
+    async fn may_leave_wifi(&self, #[zbus(header)] header: zbus::message::Header<'_>) {
+        let client = header.sender().map(|s| s.to_string()).unwrap_or_default();
+        self.leaving_wifi.lock().unwrap().insert(client);
     }
 
     /// Sends `files`, each the name the receiver sees and a file the
@@ -159,6 +298,12 @@ impl Daemon {
             .into_iter()
             .map(|(name, fd)| (name, std::os::fd::OwnedFd::from(fd)))
             .collect();
+        if let Some(receiver) = quickshare::receiver(receiver) {
+            let paused = self.make_way(&client, receiver).await;
+            let id = self.quick_share.send(&client, files, receiver).await;
+            self.quick_share.hold_until_sent(&id, paused);
+            return id.map_err(quick_share_error);
+        }
         Ok(self.sending.send(&client, files, receiver).await?)
     }
 
@@ -171,18 +316,34 @@ impl Daemon {
         receiver: &str,
     ) -> Result<u64, Error> {
         let client = header.sender().map(|s| s.to_string()).unwrap_or_default();
+        if let Some(receiver) = quickshare::receiver(receiver) {
+            let [url] = urls.as_slice() else {
+                return Err(Error::InvalidUrls(gettext(
+                    "Quick Share sends one link at a time.",
+                )));
+            };
+            let url = tuxdrop_common::share::check_url(url).map_err(Error::InvalidUrls)?;
+            // Too small for a network of its own.
+            let id = self.quick_share.send_url(&client, &url, receiver).await;
+            return id.map_err(quick_share_error);
+        }
         Ok(self.sending.send_urls(&client, urls, receiver).await?)
     }
 
     /// Cancels transfer `id`, which ends with `SendFailed`. Only the
     /// client that sent it may.
-    fn cancel(
+    async fn cancel(
         &self,
         #[zbus(header)] header: zbus::message::Header<'_>,
         id: u64,
     ) -> Result<(), Error> {
         let client = header.sender().map(|s| s.to_string()).unwrap_or_default();
-        if self.sending.cancel(id, &client) {
+        let cancelled = if quickshare::is_ours(id) {
+            self.quick_share.cancel(id, &client).await
+        } else {
+            self.sending.cancel(id, &client)
+        };
+        if cancelled {
             Ok(())
         } else {
             Err(Error::UnknownTransfer(
@@ -192,8 +353,13 @@ impl Daemon {
     }
 
     /// Accepts or declines the incoming request `id`.
-    fn answer(&self, id: u64, accept: bool) -> Result<(), Error> {
-        if self.inbox.answer(id, accept) {
+    async fn answer(&self, id: u64, accept: bool) -> Result<(), Error> {
+        let answered = if quickshare::is_ours(id) {
+            self.quick_share.answer(id, accept).await
+        } else {
+            self.inbox.answer(id, accept)
+        };
+        if answered {
             tracing::info!(id, accept, "answered");
             Ok(())
         } else {
@@ -310,14 +476,21 @@ impl Daemon {
     /// `off`, `starting`, `visible` or `stopping` (giving the radio back).
     #[zbus(property)]
     fn state(&self) -> &str {
-        self.visibility.state().as_str()
+        let airdrop = self.visibility.state();
+        if airdrop == visibility::State::Off && self.quick_share.visible_until().is_some() {
+            return visibility::State::Visible.as_str();
+        }
+        airdrop.as_str()
     }
 
     /// When visibility ends, in seconds since the Unix epoch. 0 when off,
     /// or when visible until `Stop`.
     #[zbus(property)]
     fn visible_until(&self) -> u64 {
-        self.visibility.visible_until()
+        if self.visibility.state() == visibility::State::Visible {
+            return self.visibility.visible_until();
+        }
+        self.quick_share.visible_until().unwrap_or(0)
     }
 
     /// The `ask-before-receiving` setting: false when requests are accepted
@@ -330,13 +503,13 @@ impl Daemon {
     /// Whether requests are accepted without asking now.
     #[zbus(property)]
     fn accepts_without_asking(&self) -> bool {
-        self.visibility.accepts_without_asking()
+        self.visibility.accepts_without_asking() || self.quick_share.accepts_without_asking()
     }
 
     /// Whether browsing is starting or running.
     #[zbus(property)]
     fn browsing(&self) -> bool {
-        self.browsing.active()
+        self.browsing.active() || self.quick_share.browsing()
     }
 
     /// Whether the daemon holds the radio, or is taking it: visible,
@@ -353,31 +526,70 @@ impl Daemon {
         self.transfers.any()
     }
 
-    /// Whether visibility can work now: `ready`, `no-card`, `not-ready`
-    /// or `unavailable` (owlyd can't be reached).
+    /// Whether visibility can work now, with AirDrop or Quick Share:
+    /// `ready`, or what stops AirDrop, such as `no-card` or `unavailable`
+    /// (owlyd can't be reached), or `turned-off`.
     #[zbus(property, name = "Compatibility")]
     fn compatibility_state(&self) -> &str {
-        self.compatibility.report().state.as_str()
+        if self.quick_share.ready() {
+            compat::State::Ready.as_str()
+        } else if self.nothing_on() {
+            compat::State::TurnedOff.as_str()
+        } else {
+            self.compatibility.report().state.as_str()
+        }
     }
 
     /// Why visibility can't work now, in one sentence. Empty when ready.
     #[zbus(property)]
     fn compatibility_reason(&self) -> String {
-        self.compatibility.report().reason
+        if self.quick_share.ready() {
+            String::new()
+        } else if self.nothing_on() {
+            gettext(TURNED_OFF)
+        } else {
+            self.compatibility.report().reason
+        }
+    }
+
+    /// Where AirDrop stands: `off` in the settings, `ready`, or what stops
+    /// it, in the words of `Compatibility`.
+    #[zbus(property, name = "AirDrop")]
+    fn air_drop(&self) -> &str {
+        if crate::settings::airdrop() {
+            self.compatibility.report().state.as_str()
+        } else {
+            "off"
+        }
+    }
+
+    /// Where Quick Share stands: `ready`, `off` in the settings, or
+    /// `missing`, when rquickshare's service isn't installed.
+    #[zbus(property, name = "QuickShare")]
+    fn quick_share_state(&self) -> &str {
+        self.quick_share.state().as_str()
     }
 
     /// Whether becoming visible turns off the Wi-Fi connection that is up.
+    /// Only AirDrop does.
     #[zbus(property)]
     fn turns_wifi_off(&self) -> bool {
-        self.compatibility.report().turns_wifi_off
+        self.tries_airdrop() && self.compatibility.report().turns_wifi_off
     }
 
     /// Where Bluetooth stands for browsing and sending: `ready`, `off`
     /// (turned on while needed, and off again afterwards), `blocked` (by a
     /// switch or a key) or `missing` (no adapter, or BlueZ isn't running).
+    /// `ready` too when Quick Share can be used, which works without.
     #[zbus(property, name = "Bluetooth")]
     fn bluetooth_state(&self) -> &str {
-        self.bluetooth.state().as_str()
+        use crate::bluetooth::State;
+        match self.bluetooth.state() {
+            State::Blocked | State::Stopped | State::Missing if self.quick_share.ready() => {
+                State::Ready.as_str()
+            }
+            state => state.as_str(),
+        }
     }
 
     /// The Wi-Fi card owly uses, from owlyd's report: `interface`,
@@ -436,7 +648,7 @@ impl Daemon {
     }
 
     /// Why the folder set in the settings is not used, and received files
-    /// go to `~/TuxDrop` instead, in one sentence, for example
+    /// go to the default folder instead, in one sentence, for example
     /// "/home/me/.ssh is in a hidden folder." Empty when it is used.
     #[zbus(property)]
     fn receive_folder_problem(&self) -> String {
@@ -456,6 +668,8 @@ pub async fn emit_changes(emitter: &SignalEmitter<'_>, daemon: &Daemon) {
     let _ = daemon.transferring_changed(emitter).await;
     let _ = daemon.compatibility_changed(emitter).await;
     let _ = daemon.compatibility_reason_changed(emitter).await;
+    let _ = daemon.air_drop_changed(emitter).await;
+    let _ = daemon.quick_share_changed(emitter).await;
     let _ = daemon.turns_wifi_off_changed(emitter).await;
     let _ = daemon.card_changed(emitter).await;
     let _ = daemon.bluetooth_changed(emitter).await;

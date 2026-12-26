@@ -235,6 +235,29 @@ fn power() -> &'static tokio::sync::Mutex<Power> {
     POWER.get_or_init(Default::default)
 }
 
+/// Keeps Bluetooth on without an advert, as an advert does, until dropped.
+pub struct Powered(zbus::Connection);
+
+impl Powered {
+    pub async fn new() -> Result<Self, Error> {
+        let conn = zbus::Connection::system()
+            .await
+            .map_err(|e| Error::NoAdapter(e.to_string()))?;
+        let adapter = find_adapter(&conn).await?;
+        power_on(&conn, &adapter).await?;
+        Ok(Self(conn))
+    }
+}
+
+impl Drop for Powered {
+    fn drop(&mut self) {
+        if let Ok(runtime) = tokio::runtime::Handle::try_current() {
+            let conn = self.0.clone();
+            runtime.spawn(async move { power_off(&conn).await });
+        }
+    }
+}
+
 /// Counts one more advert, turning the adapter on if it is off: BlueZ only
 /// advertises on a powered adapter.
 async fn power_on(conn: &zbus::Connection, adapter: &OwnedObjectPath) -> Result<(), Error> {

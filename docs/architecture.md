@@ -9,6 +9,7 @@ It does not implement AWDL or the AirDrop protocol itself.
 |---|---|---|---|
 | `owlyd` (from owly, unmodified) | Rust | System service, root with `CAP_NET_ADMIN` and `CAP_NET_RAW` | Takes the Wi-Fi card, runs AWDL, creates `awdl0`, gives the card back |
 | Session daemon (`daemon/`) | Rust, on the `owly-airdrop` library | systemd user service | Receiving, sending, discovery, pending requests, writing files |
+| `rquickshare-service` (from rquickshare, optional) | Rust | systemd user service | Speaks Quick Share: finds devices, sends and receives on the network the computer is on |
 | GNOME Shell extension (`shell-extension/`) | GJS | Inside GNOME Shell, and the Extensions app for its preferences | Quick Settings toggle, notifications, keyboard shortcuts, settings window |
 | `tuxdrop` command (`cli/`) | Rust | Command run by the user | `tuxdrop send`: lists nearby devices in the terminal, sends, shows the outcome |
 | Receiver picker (`window/`) | Rust, GTK4 and libadwaita | User application | Lists nearby devices, sends, shows progress |
@@ -20,6 +21,8 @@ tuxdrop command -------+
 Receiver picker --------+-- session D-Bus --> session daemon -- system D-Bus --> owlyd --> Wi-Fi card
 Nautilus extension -> receiver picker              |
                                                    +-- HTTPS over awdl0 --> iPhone, iPad, Mac
+                                                   |
+                                                   +-- session D-Bus --> rquickshare-service --> Android
 ```
 
 The daemon's D-Bus interface and the settings' keys are in [dbus-api.md](dbus-api.md). The D-Bus client and the sentences about compatibility are in `common/`, shared by the command and the receiver picker.
@@ -55,6 +58,17 @@ The report is refreshed when NetworkManager sees a device come or go, its global
 The daemon holds at most one lease from owlyd, shared by visibility, browsing and each transfer: the first one takes it, the last one to finish gives it back. The lease has no time limit of its own; the daemon keeps the timers, so that a visibility period or a browse can change while it runs. owlyd ends the lease when the daemon leaves the bus, including after a crash. When the radio goes down on its own (card unplugged, failure), `State` goes back to `off`.
 
 In exclusive mode, owlyd brings Wi-Fi back as root, which fails when the Wi-Fi password is in the user's keyring. The daemon notes the Wi-Fi connections that are up before taking the radio and brings them back up as the user afterwards, with `nmcli`. This code is adapted from owly's CLI.
+
+### Quick Share
+
+Quick Share works over the network the computer is on, so it leaves the radio and Wi-Fi alone. `quickshare.rs` is a client of rquickshare's D-Bus service, `dev.mandre.rquickshare.Service`, which D-Bus starts when it is first needed. The service is a program of its own because rquickshare is under the GPL and TuxDrop under the MIT license, and because the daemon's sandbox allows no IPv4.
+
+- `SetVisible` and `Browse` start both AirDrop and Quick Share. One is enough: what stops the other is logged. AirDrop isn't tried when it is known not to work and Quick Share does.
+- Its requests, receivers and transfers use the same signals as AirDrop's. The ids of its requests and transfers start at 2^52, and those of its receivers with `quickshare:`.
+- The service writes received files in the receive folder itself, and gets files to send as open descriptors.
+- When the service stops, its receivers are lost, and its requests and transfers fail.
+
+In exclusive mode, AirDrop turns Wi-Fi off, and with it the network Quick Share needs. Turn AirDrop off in the settings to use Quick Share alone.
 
 ### Receiving
 
@@ -97,7 +111,7 @@ The daemon also knows where Bluetooth stands before browsing (`Bluetooth`): the 
 The settings are in GSettings, schema `io.github.antonin_biernacki.TuxDrop`: their keys are listed in [dbus-api.md](dbus-api.md#settings). Any program in the session can write GSettings, so the daemon checks every value it reads, and uses the default instead of a bad one, with a line in its log:
 
 - Display name: spaces trimmed at both ends; no control character (line breaks, tabs, escape sequences); at most 63 bytes in UTF-8, the length of an mDNS label. It is only ever sent to other devices. A new name is used from the next visibility period, browse or transfer.
-- Receive folder: an absolute path, in the home folder but not the home folder itself, and not in a hidden folder (`~/.config`, `~/.ssh`): the daemon could otherwise write there. Links are resolved before checking. The folder is created if it doesn't exist, and must be writable. When it can't be used, files go to `~/TuxDrop`, `ReceiveFolderProblem` says why, and the extension shows it in a notification.
+- Receive folder: an absolute path, in the home folder but not the home folder itself, and not in a hidden folder (`~/.config`, `~/.ssh`): the daemon could otherwise write there. Links are resolved before checking. The folder is created if it doesn't exist, and must be writable. Without one, it is the user's Downloads folder, or `~/TuxDrop` where that can't be used, as when it links to another disk. When the folder set can't be used, files go to that default folder, `ReceiveFolderProblem` says why, and the extension shows it in a notification.
 
 A new receive folder is used once the daemon is idle: it then restarts, since the folder is mounted into its sandbox (see [security-model.md](security-model.md#receive-folder)).
 

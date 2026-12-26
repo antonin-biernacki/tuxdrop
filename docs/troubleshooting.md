@@ -74,3 +74,16 @@ A switch, a key or the firmware blocks Bluetooth, and no program can lift it. Tu
 
 - Look for a wireless switch on the computer, or a key with an airplane or a wireless icon.
 - `rfkill list bluetooth` shows "Hard blocked: yes" while it lasts.
+
+## Quick Share
+
+Quick Share needs rquickshare's service: see [its instructions](https://github.com/Martichou/rquickshare/tree/master/service). The settings say when it isn't installed. TuxDrop uses AirDrop, Quick Share or both, as set under Devices in the settings.
+
+If an Android device and the computer don't see each other:
+
+- **The network.** Both have to be on the same one. Guest networks and some routers keep devices apart.
+- **The device.** Its Quick Share must be set to be visible to everyone. To send to it, open its Quick Share page if it doesn't show up.
+- **The firewall.** Android devices connect to TCP port 8772. With ufw: `sudo ufw allow 8772/tcp`.
+- **AirDrop's mode.** With a Wi-Fi card in exclusive mode, AirDrop turns Wi-Fi off, and Quick Share loses its network. Turn AirDrop off in the settings meanwhile.
+
+Its logs are in `journalctl --user -u rquickshare-service`.

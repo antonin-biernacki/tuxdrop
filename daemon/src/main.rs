@@ -11,6 +11,8 @@ mod compat;
 mod dbus;
 mod extension;
 mod folder;
+mod pause;
+mod quickshare;
 mod radio;
 mod receive;
 mod sandbox;
@@ -99,6 +101,7 @@ async fn run() -> Result<ExitCode, String> {
         tracing::warn!("{problem} Receiving into {}.", folder.path.display());
     }
     let (notices, notices_rx) = tokio::sync::mpsc::unbounded_channel();
+    let received = notices.clone();
     let transfers = Arc::<transfers::Transfers>::default();
     let receiving = Arc::new(receive::Receiving::new(
         notices,
@@ -111,7 +114,20 @@ async fn run() -> Result<ExitCode, String> {
     ));
     receiving.watch_folder();
     let (found, found_rx) = tokio::sync::mpsc::unbounded_channel();
+    let (sent, sent_rx) = tokio::sync::mpsc::unbounded_channel();
     let session = Arc::new(OnceLock::new());
+    let quick_share = quickshare::QuickShare::start(
+        &connection,
+        quickshare::Notices {
+            received,
+            found: found.clone(),
+            sent: sent.clone(),
+        },
+        notifier(session.clone()),
+        transfers.clone(),
+    )
+    .await
+    .map_err(|e| format!("cannot follow Quick Share: {e}"))?;
     let radio = radio::Radio::new();
     let visibility =
         visibility::Visibility::new(notifier(session.clone()), radio.clone(), receiving.clone());
@@ -121,7 +137,6 @@ async fn run() -> Result<ExitCode, String> {
         notifier(session.clone()),
         state_dir()?,
     );
-    let (sent, sent_rx) = tokio::sync::mpsc::unbounded_channel();
     let sending = send::Sending::new(
         radio.clone(),
         browsing.clone(),
@@ -132,6 +147,8 @@ async fn run() -> Result<ExitCode, String> {
     let compatibility =
         compat::Compatibility::start(notifier(session.clone()), radio.clone()).await;
     let bluetooth = bluetooth::Bluetooth::start(notifier(session.clone())).await;
+    let pause = pause::Pause::new(visibility.clone(), browsing.clone());
+    let _ = quick_share.pause.set(pause.clone());
     connection
         .object_server()
         .at(
@@ -141,6 +158,9 @@ async fn run() -> Result<ExitCode, String> {
                 inbox: receiving.inbox.clone(),
                 browsing: browsing.clone(),
                 sending: sending.clone(),
+                quick_share: quick_share.clone(),
+                pause,
+                leaving_wifi: Default::default(),
                 compatibility,
                 bluetooth,
                 radio: radio.clone(),
@@ -169,6 +189,33 @@ async fn run() -> Result<ExitCode, String> {
             }
         });
     }
+    // Turned off in the settings, each stops being used at once.
+    {
+        let notify = notifier(session.clone());
+        let (mut airdrop, mut quick) = (settings.airdrop(), settings.quick_share());
+        let (visibility, browsing) = (visibility.clone(), browsing.clone());
+        let quick_share = quick_share.clone();
+        tokio::spawn(async move {
+            loop {
+                let changed = tokio::select! {
+                    changed = airdrop.changed() => changed,
+                    changed = quick.changed() => changed,
+                };
+                if changed.is_err() {
+                    return;
+                }
+                notify();
+                if !*airdrop.borrow_and_update() {
+                    browsing.stop("AirDrop was turned off");
+                    visibility.stop("AirDrop was turned off").await;
+                }
+                if !*quick.borrow_and_update() {
+                    quick_share.stop().await;
+                    quick_share.stop_browsing().await;
+                }
+            }
+        });
+    }
     // `Busy` follows the radio.
     {
         let notify = notifier(session.clone());
@@ -192,7 +239,7 @@ async fn run() -> Result<ExitCode, String> {
     forward(connection.clone(), notices_rx);
     forward(connection.clone(), found_rx);
     forward(connection.clone(), sent_rx);
-    follow_clients(connection.clone(), browsing.clone()).await;
+    follow_clients(connection.clone(), browsing.clone(), quick_share.clone()).await;
     tracing::info!(
         "tuxdrop-daemon {} serving {DBUS_NAME}",
         env!("CARGO_PKG_VERSION")
@@ -202,13 +249,13 @@ async fn run() -> Result<ExitCode, String> {
     let status = tokio::select! {
         _ = tokio::signal::ctrl_c() => ExitCode::SUCCESS,
         _ = term.recv() => ExitCode::SUCCESS,
-        () = folder_changed(&settings, &radio, &receiving.folder_gone) => {
+        () = folder_changed(&settings, &radio, &quick_share, &receiving.folder_gone) => {
             tracing::info!("the receive folder changed or was deleted: restarting");
             ExitCode::from(RESTART)
         }
     };
     tracing::info!("stopping");
-    tokio::join!(sending.shutdown(), browsing.shutdown());
+    tokio::join!(sending.shutdown(), browsing.shutdown(), quick_share.stop());
     visibility.stop("the daemon is stopping").await;
     radio.shutdown().await;
     // Leave the last signals, such as `SendFailed`, time to go out.
@@ -229,6 +276,7 @@ async fn run() -> Result<ExitCode, String> {
 async fn folder_changed(
     settings: &settings::Settings,
     radio: &radio::Radio,
+    quick_share: &quickshare::QuickShare,
     gone: &tokio::sync::Notify,
 ) {
     let mut set = settings.folder();
@@ -257,6 +305,10 @@ async fn folder_changed(
         if busy.wait_for(|b| !*b).await.is_err() {
             std::future::pending::<()>().await;
         }
+        quick_share.idle().await;
+        if *busy.borrow() {
+            continue;
+        }
         if radio.close_if_idle().await {
             return;
         }
@@ -268,7 +320,11 @@ async fn folder_changed(
 
 /// Ends the browse of a client that leaves the bus, such as a program
 /// that crashed, instead of letting it run until its end.
-async fn follow_clients(connection: zbus::Connection, browsing: Arc<browse::Browsing>) {
+async fn follow_clients(
+    connection: zbus::Connection,
+    browsing: Arc<browse::Browsing>,
+    quick_share: Arc<quickshare::QuickShare>,
+) {
     use futures_util::StreamExt;
     let rule = zbus::MatchRule::builder()
         .msg_type(zbus::message::Type::Signal)
@@ -295,6 +351,7 @@ async fn follow_clients(connection: zbus::Connection, browsing: Arc<browse::Brow
             };
             if name.starts_with(':') && new.is_empty() {
                 browsing.leave(name);
+                quick_share.leave(name).await;
             }
         }
     });

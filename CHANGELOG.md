@@ -9,13 +9,20 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Added
 
+- Quick Share, with Android devices and others, on the same network or nearby over Bluetooth, beside AirDrop: the same toggle, notifications, send window and command. It needs rquickshare's D-Bus service, and nothing changes without it. AirDrop and Quick Share can each be turned off under Devices in the settings (`airdrop` and `quick-share`). When AirDrop can't work on the computer, Quick Share still does. The daemon has two new properties, `AirDrop` and `QuickShare`.
+- Without a shared network, Quick Share moves from Bluetooth to a Wi-Fi network that the receiver opens, or the computer when it receives, while the computer stays on its own. AirDrop pauses meanwhile. With a card that can't be on two networks, the send window asks whether to disconnect Wi-Fi or to stay on Bluetooth. The daemon has two new methods, `NeedsWifiLeft` and `MayLeaveWifi`.
 - Keyboard shortcuts for "Send Clipboard" and for the Quick Settings toggle, none by default, set in a new Keyboard Shortcuts group of the General page of the settings. A shortcut must use Super, or Ctrl and Alt together, and one GNOME or the other shortcut already uses is refused. In Files, Ctrl+C then the clipboard shortcut sends the selected files. The settings are `shortcut-send-clipboard` and `shortcut-visibility`.
 
 ### Changed
 
+- Received files go to the Downloads folder by default, in place of `~/TuxDrop`, which is used only when the Downloads folder can't be, as when it links to another disk. A folder chosen in the settings stays. Files received before stay in `~/TuxDrop`. The Downloads folder keeps its own icon and its own place in the Files sidebar.
 - The README opens with a short video, from turning TuxDrop on to sending a photo both ways with an iPhone, in place of the screenshots.
 - In the send window, the sign that ends a sending turns to the theme's green once sent, or red when declined or failed, while its circle closes. A cancelled sending keeps the accent color.
 - The percent of the sending progress is in bold, before the sizes.
+
+### Fixed
+
+- A click on the notification of an incoming request asks with "Accept" and "Decline" in a dialog. It did nothing, and in the list of notifications GNOME folds the buttons away.
 
 ## [0.7.0] - 2026-12-16
 

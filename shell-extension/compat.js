@@ -55,5 +55,10 @@ export function blockers(_) {
             reason: () => _('TuxDrop needs a little setup on this computer.'),
             help: 'needs-setup',
         },
+        'turned-off': {
+            subtitle: () => _('Turned off'),
+            reason: () => _("AirDrop is turned off, and Quick Share is turned off or not installed. Turn one on in TuxDrop's settings."),
+            help: 'quick-share',
+        },
     };
 }
